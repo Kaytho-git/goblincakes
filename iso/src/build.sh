@@ -37,11 +37,13 @@ fi
 skopeo copy --retry-times 3 --remove-signatures "docker://$payload_image" "oci:$payload_dir:$payload_tag"
 
 # ── Live start: initramfs that boots from the ISO ──
-# The image's own kernel, read before the version lock goes: the installs below can pull a
-# newer kernel from Fedora next to it (7.3.6 next to 7.3.4 on 29 Nov) and Titanoboa only
-# copies one – the extra one is removed again after the last install (below)
-kernel=$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)
-[ -n "$kernel" ]
+# The image's own kernel = the folder with the kernel itself (vmlinuz), read before the version
+# lock goes. The base image also has a folder for a newer version without a kernel in it
+# (7.3.6 with a few files next to 7.3.4, 29 Nov) and Titanoboa only copies one: every other
+# folder is removed after the last install (below). Stops unless exactly one has a kernel.
+kernels=$(find /usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz -printf '%h\n' | xargs -rn1 basename)
+[ "$(printf '%s\n' "$kernels" | grep -c .)" = 1 ]
+kernel=$kernels
 dnf -y versionlock clear || :
 dnf install -y dracut-live
 DRACUT_NO_XATTR=1 dracut -v --force --zstd --reproducible --no-hostonly \
@@ -340,13 +342,13 @@ EOF
 
 # ── What Titanoboa needs to make the ISO ──
 dnf install -y grub2-efi-x64-cdboot xorriso isomd5sum
-# Only the image's kernel on the ISO (see "Live start" above): other kernels that the installs
-# pulled in go again – their packages without dependency checks (nothing runs on them, the live
-# system starts on the image's kernel) and their module folders
+# Only the image's kernel on the ISO (see "Live start" above): every other folder in
+# /usr/lib/modules goes – its packages without dependency checks (nothing runs on them, the live
+# system starts on the image's kernel) and the folder
 for dir in /usr/lib/modules/*/; do
     other=$(basename "$dir")
     [ "$other" = "$kernel" ] && continue
-    echo "Removing kernel $other (pulled in by the live system's installs; the image has $kernel)"
+    echo "Removing /usr/lib/modules/$other (not the image's kernel $kernel)"
     pkgs=$(rpm -qf "/usr/lib/modules/$other" --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null | grep -v 'not owned' | sort -u || :)
     [ -z "$pkgs" ] || rpm -e --nodeps --noscripts $pkgs
     rm -rf "/usr/lib/modules/$other"
