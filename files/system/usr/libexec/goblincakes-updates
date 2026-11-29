@@ -232,7 +232,10 @@ def staged_news(checksum):
     except (OSError, StopIteration):
         pass
     try:
-        kernels = sorted(d.name for d in (root / "usr/lib/modules").iterdir() if d.is_dir())
+        # Only folders with the kernel itself (a leftover folder without vmlinuz said "7.3.6"
+        # on 29 Nov), the highest version by number (7.10 after 7.9)
+        kernels = sorted((d.name for d in (root / "usr/lib/modules").iterdir() if (d / "vmlinuz").is_file()),
+                         key=lambda n: [int(x) if x.isdigit() else 0 for x in re.split(r"[.-]", n)])
         kernel = kernels[-1].split("-")[0] if kernels else ""
         if kernel and kernel != os.uname().release.split("-")[0]:
             lines.append(f"Ny Linux-kärna {kernel}")

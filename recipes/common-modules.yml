@@ -193,6 +193,13 @@ modules:
       # Computer name when none is set (user@goblincakes in the terminal)
       DEFAULT_HOSTNAME: goblincakes
 
+  # Only real kernels (a folder with vmlinuz) before the initramfs is built – the base image can
+  # bring a folder left over from a removed kernel (7.3.6 next to 7.3.4, 29 Nov). Stops the
+  # build unless exactly one kernel is left.
+  - type: script
+    scripts:
+      - remove-stray-kernels.sh
+
   # Rebuild the initramfs so the GOBLINCAKES boot screen (Plymouth) is used.
   # Keep this near the end: it picks up everything done before it.
   - type: initramfs

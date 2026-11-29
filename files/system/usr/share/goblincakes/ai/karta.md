@@ -75,6 +75,7 @@ Ord: uppdatering, uppdatera, update, grön pil, pilen, goblin update, automatisk
   ~/.local/state/goblincakes/idle-jobs/). Fedoras programlista och manualsidor (fedora-atomic-desktop-appstream-cache-refresh,
   -mandb-update) byggs bara om när imagen ändrats ("Skipped due to 'exec-condition'" i journalen = rätt). Tilläggsfilerna:
   /usr/lib/systemd/{system,user}/<tjänst>.d/goblincakes-*.conf. Kolla: `systemctl list-timers`, `systemd-analyze blame`.
+- "Ny Linux-kärna X" för en hämtad version: kärnan läses ur den mapp i dess /usr/lib/modules som har vmlinuz (högsta versionen); en mapp utan vmlinuz räknas inte (bygget tar bort sådana: remove-stray-kernels.sh). Kolla: `ls /usr/lib/modules/*/vmlinuz`.
 - Kolla: `rpm-ostree status` (vilken version, väntar en på omstart?), `journalctl --user -u goblincakes-updates`.
 - Notisen "GOBLINCAKES finns nu på Fedora N": goblincakes-fedora-check.service, startas efter varje uppdateringskoll. Kolla: `journalctl --user -u goblincakes-fedora-check`, `cat ~/.local/state/goblincakes/fedora-notified`.
 Kontroll: `cat ~/.cache/goblincakes/updates.json`
