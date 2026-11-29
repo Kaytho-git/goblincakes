@@ -37,9 +37,13 @@ fi
 skopeo copy --retry-times 3 --remove-signatures "docker://$payload_image" "oci:$payload_dir:$payload_tag"
 
 # ── Live start: initramfs that boots from the ISO ──
+# The image's own kernel, read before the version lock goes: the installs below can pull a
+# newer kernel from Fedora next to it (7.3.6 next to 7.3.4 on 29 Nov) and Titanoboa only
+# copies one – the extra one is removed again after the last install (below)
+kernel=$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n1)
+[ -n "$kernel" ]
 dnf -y versionlock clear || :
 dnf install -y dracut-live
-kernel=$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | head -1)
 DRACUT_NO_XATTR=1 dracut -v --force --zstd --reproducible --no-hostonly \
     --add "dmsquash-live dmsquash-live-autooverlay" \
     "/usr/lib/modules/$kernel/initramfs.img" "$kernel"
@@ -336,6 +340,18 @@ EOF
 
 # ── What Titanoboa needs to make the ISO ──
 dnf install -y grub2-efi-x64-cdboot xorriso isomd5sum
+# Only the image's kernel on the ISO (see "Live start" above): other kernels that the installs
+# pulled in go again – their packages without dependency checks (nothing runs on them, the live
+# system starts on the image's kernel) and their module folders
+for dir in /usr/lib/modules/*/; do
+    other=$(basename "$dir")
+    [ "$other" = "$kernel" ] && continue
+    echo "Removing kernel $other (pulled in by the live system's installs; the image has $kernel)"
+    pkgs=$(rpm -qf "/usr/lib/modules/$other" --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null | grep -v 'not owned' | sort -u || :)
+    [ -z "$pkgs" ] || rpm -e --nodeps --noscripts $pkgs
+    rm -rf "/usr/lib/modules/$other"
+done
+[ "$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d | wc -l)" = 1 ]
 mkdir -p /boot/efi
 cp -av /usr/lib/efi/*/*/EFI /boot/efi/
 cp -v /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/fbx64.efi
