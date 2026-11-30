@@ -16,6 +16,10 @@
       alike (the user: "som det andra"), and with the calendar on a form – Vad, Tid (empty = all day), Påminn mig
       15 min / 1 h / 1 dag (1 h chosen) – that runs desktop.py --clock-add: the event like Kakan's, Kakan
       reminds, the calendar's own reminder only as the backup (desktop.clock_add).
+    - Ändra (same evening, the user's wish): a click on one of the day's own events (not holidays – no colour)
+      fills the form (--clock-info: found in Personlig kalender? Kakan's reminder?) with Dag added; Spara /
+      Ta bort (a second click, "Säkert?") / Avbryt run --clock-edit (desktop.clock_edit: Kakan's reminder moves
+      with it or goes; Ångra in Goblin AI's log). Not in the file (Google, Outlook) = "ändra den i Merkuro".
 */
 import QtQuick
 import QtQuick.Layouts
@@ -37,6 +41,8 @@ Item {
     property bool busy: false
     property string said: ""
     property bool saidOk: true
+    property var editing: null      // the event being changed: {title, start, allDay} – null = Lägg in
+    property bool sure: false       // Ta bort clicked once
     readonly property var weekdays: ["sön", "mån", "tis", "ons", "tor", "fre", "lör"]
     readonly property var months: ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
     readonly property color frame: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
@@ -66,6 +72,23 @@ Item {
             const out = (data["stdout"] || "").trim();
             if (source === view.readyCommand) {
                 view.calendarOn = out === "on";
+            } else if (source.indexOf("--clock-info") >= 0) {
+                view.busy = false;
+                try {
+                    const r = JSON.parse(out);
+                    if (!r.found) {
+                        view.editing = null;
+                        view.said = "Den ligger inte i din egen kalender – ändra den i Merkuro.";
+                        view.saidOk = false;
+                    } else {
+                        view.remind = r.before > 0;
+                        if (r.before > 0)
+                            view.before = r.before;
+                        view.said = "";
+                    }
+                } catch (e) {
+                    view.editing = null;
+                }
             } else {
                 view.busy = false;
                 try {
@@ -75,6 +98,9 @@ Item {
                     if (r.ok) {
                         what.text = "";
                         when.text = "";
+                        dayField.text = "";
+                        view.editing = null;
+                        view.sure = false;
                     }
                 } catch (e) {
                     view.said = "Det gick inte: " + ((data["stderr"] || "").trim().split("\n").pop() || "inget svar");
@@ -142,6 +168,9 @@ Item {
                 continue;
             seen[key] = true;
             found.push({
+                start: e.isAllDay ? iso(from) : iso(from) + " " + pad(from.getHours()) + ":" + pad(from.getMinutes()),
+                allDay: e.isAllDay,
+                own: !!("" + e.eventColor),
                 sort: e.isAllDay ? 0 : from.getTime(),
                 when: e.isAllDay || !sameDay(from, day) ? "hela dagen" : pad(from.getHours()) + ":" + pad(from.getMinutes()),
                 title: e.title,
@@ -157,7 +186,63 @@ Item {
         return new Date(d.getFullYear(), d.getMonth() + 1, 1);
     }
 
+    function shell(command, args) {
+        return "python3 " + helper + " " + command + " '" + JSON.stringify(args).replace(/'/g, "'\\''") + "'";
+    }
+
+    function editEvent(ev) {
+        if (!calendarOn || busy)
+            return;
+        if (!ev.own) {
+            said = "En helgdag – den går inte att ändra.";
+            saidOk = true;
+            return;
+        }
+        editing = { title: ev.title, start: ev.start, allDay: ev.allDay };
+        sure = false;
+        what.text = ev.title;
+        dayField.text = iso(day);
+        when.text = ev.allDay ? "" : ev.start.slice(11);
+        busy = true;
+        said = "";
+        exec.connectSource(shell("--clock-info", { title: ev.title, start: ev.start }));
+    }
+
+    function cancelEdit() {
+        editing = null;
+        sure = false;
+        what.text = "";
+        when.text = "";
+        dayField.text = "";
+        said = "";
+    }
+
+    function save(remove) {
+        if (busy || !editing)
+            return;
+        if (remove && !sure) {
+            sure = true;
+            return;
+        }
+        if (!remove && !what.text.trim()) {
+            said = "Skriv vad det är.";
+            saidOk = false;
+            return;
+        }
+        busy = true;
+        said = remove ? "Tar bort …" : "Sparar …";
+        saidOk = true;
+        exec.connectSource(shell("--clock-edit", { title: editing.title, start: editing.start, newTitle: what.text.trim(),
+                                                   day: dayField.text.trim(), time: when.text.trim(),
+                                                   before: remind ? before : 0, delete: !!remove }));
+    }
+
     function openDay(d) {
+        editing = null;
+        sure = false;
+        what.text = "";
+        when.text = "";
+        dayField.text = "";
         // the hidden calendar loads the open day's month (13 Jan from November's view showed "Inget inlagt"),
         // next month again for KOMMANDE
         ahead.displayedDate = d ? new Date(d.getFullYear(), d.getMonth(), 1) : nextMonth();
@@ -269,26 +354,40 @@ Item {
             onClicked: chip.clicked()
         }
     }
-    component EventRow: RowLayout {
+    component EventRow: Item {
         id: row
         property string when
         property string title
         property color mark
+        property bool clickable: false
+        signal clicked
         Layout.fillWidth: true
-        spacing: Kirigami.Units.smallSpacing
-        Rectangle {
-            Layout.preferredWidth: 3
-            Layout.preferredHeight: 14
-            color: row.mark
+        implicitHeight: line.implicitHeight
+        RowLayout {
+            id: line
+            anchors.fill: parent
+            spacing: Kirigami.Units.smallSpacing
+            Rectangle {
+                Layout.preferredWidth: 3
+                Layout.preferredHeight: 14
+                color: row.mark
+            }
+            Label {
+                text: row.when
+                color: Kirigami.Theme.disabledTextColor
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+            }
+            Label {
+                text: row.title
+                Layout.fillWidth: true
+            }
         }
-        Label {
-            text: row.when
-            color: Kirigami.Theme.disabledTextColor
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-        }
-        Label {
-            text: row.title
-            Layout.fillWidth: true
+        MouseArea {
+            anchors.fill: parent
+            enabled: row.clickable
+            hoverEnabled: true
+            cursorShape: row.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: row.clicked()
         }
     }
 
@@ -375,6 +474,10 @@ Item {
                     when: modelData.when
                     title: modelData.title
                     mark: modelData.color
+                    opacity: view.editing && view.editing.title === modelData.title && view.editing.start === modelData.start ? 1
+                             : view.editing ? 0.5 : 1
+                    clickable: view.calendarOn
+                    onClicked: view.editEvent(modelData)
                 }
             }
 
@@ -388,14 +491,21 @@ Item {
                     id: what
                     hint: "Vad"
                     Layout.fillWidth: true
-                    onAccepted: view.add()
+                    onAccepted: view.editing ? view.save(false) : view.add()
+                }
+                Field {
+                    id: dayField
+                    visible: !!view.editing
+                    hint: "Dag"
+                    Layout.preferredWidth: 86
+                    onAccepted: view.save(false)
                 }
                 Field {
                     id: when
                     hint: "Tid"
                     maximumLength: 5
                     Layout.preferredWidth: 56
-                    onAccepted: view.add()
+                    onAccepted: view.editing ? view.save(false) : view.add()
                 }
             }
             RowLayout {
@@ -419,9 +529,31 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 Chip {
+                    visible: !view.editing
                     label: view.busy ? "…" : "Lägg in"
                     on: true
                     onClicked: view.add()
+                }
+            }
+            RowLayout {
+                visible: view.calendarOn && !!view.editing
+                Layout.fillWidth: true
+                spacing: 4
+                Item { Layout.fillWidth: true }
+                Chip {
+                    label: "Avbryt"
+                    onClicked: view.cancelEdit()
+                }
+                Chip {
+                    label: view.sure ? "Säkert? Ta bort" : "Ta bort"
+                    border.color: Kirigami.Theme.negativeTextColor
+                    on: false
+                    onClicked: view.save(true)
+                }
+                Chip {
+                    label: view.busy ? "…" : "Spara"
+                    on: true
+                    onClicked: view.save(false)
                 }
             }
             Label {
