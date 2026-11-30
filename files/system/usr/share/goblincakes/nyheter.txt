@@ -1,3 +1,4 @@
+2026-11-30  Kalendern i klockrutan: klicka på en dag för att se vad som händer då, och lägg in något direkt med tid. Kryssar du i Påminn mig (15 min, 1 h eller 1 dag innan) påminner Kakan dig – även mitt i ett spel.
 2026-11-30  Kalendern i klockrutan: med kalendern påslagen i Config syns dina egna händelser, och under månaden står KOMMANDE med det du har inlagt de närmaste veckorna. Slår du på kalendern bockas din kalender i, både i Merkuro och i klockrutan, så att det du lägger in syns direkt.
 2026-11-30  Goblin AI: frågar du när du spelade WoW senast svarar den lokala AI:n kort med datumen från dina egna siffror – utan att söka på nätet, och raidkvällen och nycklarna hålls isär. Är en fråga otydlig frågar den tillbaka i stället för att gissa.
 2026-11-30  Goblin AI: ber du den lokala AI:n göra något säger den först kort vad den ska göra (”Jag lägger in tandläkaren i kalendern.”), och när det är gjort börjar svaret med ”Klart –” eller ”Det gick inte –”.

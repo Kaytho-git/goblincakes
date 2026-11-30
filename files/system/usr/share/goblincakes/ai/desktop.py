@@ -1033,6 +1033,68 @@ def cal_list(days_text=""):
     return f"I kalendern de närmaste {days} dagarna:\n" + "\n".join(line for _, line in sorted(found))
 
 
+def clock_add(day, time_text, title, before):
+    """The clock box's Lägg in (30 Nov, the user's wish): the event in the calendar like Kakan's; with Påminn mig
+    (before = minutes) Kakan reminds – her service shows it at the time without the AI, also mid-game or while OBS
+    records (Plasma's Stör ej hides the calendar's own) – and the calendar's own reminder only when her service isn't
+    running or the reminder couldn't be added (the user's decision: KDE as the backup, never both).
+    All-day events: the reminder counts from 08:00 that day. → (ok, one line for the clock box)."""
+    import datetime as dt  # noqa: PLC0415
+    import subprocess  # noqa: PLC0415
+    title = " ".join((title or "").split())
+    time_text = (time_text or "").strip().replace(".", ":")
+    if not title:
+        return False, "Skriv vad det är."
+    if time_text and not re.fullmatch(r"([01]?\d|2[0-3])(:[0-5]\d)?", time_text):
+        return False, "Tiden skrivs som 18:30 (eller lämnas tom för hela dagen)."
+    if time_text and ":" not in time_text:
+        time_text += ":00"
+    when_text = f"{day} {time_text}".strip()
+    if not before:
+        said = cal_add(title, when_text, "ingen")
+        return said.startswith("Lade in"), said.replace(", utan påminnelse", "").replace(" i kalendern (Merkuro)", "")
+    start = dt.datetime.strptime(f"{day} {time_text or '08:00'}", "%Y-%m-%d %H:%M")
+    at = start - dt.timedelta(minutes=int(before))
+    if at <= dt.datetime.now():
+        said = cal_add(title, when_text, "ingen")
+        return said.startswith("Lade in"), f"{said.split(', utan')[0]} – för sent för en påminnelse {_fmt_before(int(before))}."
+    kakan = ""
+    running = subprocess.run(["systemctl", "--user", "is-active", "--quiet", "goblincakes-kakan-vakt.service"],
+                             check=False).returncode == 0
+    if running:
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import reminders  # noqa: PLC0415
+            kakan = reminders.remind(f"{at:%Y-%m-%d %H:%M} ; {title} ({_fmt_when(start, not time_text)})")
+        except Exception:  # noqa: BLE001 – her list couldn't be written: the calendar's own reminder instead
+            kakan = ""
+    if kakan.startswith("Påminner"):
+        said = cal_add(title, when_text, "ingen")
+        ok = said.startswith("Lade in")
+        if not ok:  # no event – no reminder for it either
+            try:
+                import reminders  # noqa: PLC0415
+                item = next((i for i in reminders.load() if i.get("text", "").startswith(title)
+                             and abs(i.get("at", 0) - at.timestamp()) < 1), None)
+                if item:
+                    reminders.remove(item["id"])
+            except Exception:  # noqa: BLE001
+                pass
+            return False, said
+        return True, f"{said.split(', utan')[0]} – {_ainame()} påminner {_fmt_before(int(before))}."
+    said = cal_add(title, when_text, str(int(before)))
+    return said.startswith("Lade in"), said.split(", påminnelse")[0] + f" – kalendern påminner {_fmt_before(int(before))}."
+
+
+def _ainame():
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import ainame  # noqa: PLC0415
+        return ainame.name()
+    except Exception:  # noqa: BLE001
+        return "Kakan"
+
+
 def calendar(rest, conversation=""):
     """`kalender visa [dagar]` or `kalender lägg <när> ; <titel> ; <påminnelse>`."""
     word, _, args = rest.strip().partition(" ")
@@ -1092,6 +1154,14 @@ def act(line, conversation=""):
 if __name__ == "__main__":  # trying it out: python3 desktop.py musik vad
     if sys.argv[1:2] == ["--kwin"]:  # _kwin's own process
         print(json.dumps(_kwin_here(json.loads(sys.stdin.read())) or {}))
+    elif sys.argv[1:2] == ["--clock-add"]:  # the clock box's Lägg in: {"day", "time", "title", "before"} → {"ok", "text"}
+        try:
+            a = json.loads(sys.argv[2])
+            ok, text = clock_add(str(a.get("day", "")), str(a.get("time", "")), str(a.get("title", "")),
+                                 int(a.get("before") or 0))
+        except Exception as e:  # noqa: BLE001 – the box shows the line whatever happened
+            ok, text = False, f"Det gick inte: {e}"
+        print(json.dumps({"ok": ok, "text": text}, ensure_ascii=False))
     elif sys.argv[1:2] == ["--cal-remove"]:  # Ångra for a calendar event
         print(cal_remove(sys.argv[2]))
     elif sys.argv[1:2] == ["--restore"]:  # Ångra for a window

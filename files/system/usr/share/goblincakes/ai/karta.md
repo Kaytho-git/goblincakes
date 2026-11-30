@@ -367,6 +367,8 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   Syns en händelse inte i Merkuro eller klockrutan fast den står i filen: kalendern är inte förbockad – Merkuro:
   ~/.config/merkuro.calendarrc Selection=c<nr>, klockrutan: ~/.config/plasmashellrc [PIMEventsPlugin] calendars=<nr>
   (tomt = inget visas; goblincakes-tweak apply calendar sätter dem en gång).
+  Klockrutans Lägg in: desktop.py --clock-add (clock_add) – händelsen som din, påminnelsen som din påminnelse (vakt.json);
+  kalenderns egen påminnelse bara om goblincakes-kakan-vakt inte kör.
   Påminnelser och bevakningar (ai/reminders.py, tjänsten goblincakes-kakan-vakt.service tittar var 15:e s):
   påminn <när> ; <text> (notis med ljud, även under spel, "Om 10 min"-knapp), bevaka steam|uppdatering|nedladdning|
   stängt X|startat X|sida X [ord] (väntar tills spelet är stängt), bevaka antifusk (stående, se Grafikkort), fråga <när> ; <frågan> (du svarar då, svaret som

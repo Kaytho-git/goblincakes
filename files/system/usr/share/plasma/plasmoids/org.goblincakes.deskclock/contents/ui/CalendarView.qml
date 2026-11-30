@@ -5,29 +5,46 @@
 
     Own events (30 Nov, the user: Kakan's "Julbord i Väderstad" was in the calendar but not here): "pimevents"
     = Akonadi's calendars (Merkuro's, Google too). The plugin only exists when the calendar is on in Config
-    (kdepim-addons) – without it the name is skipped and only the holidays show. Under the month: KOMMANDE, the
-    coming events from today: the month shown plus next month (a hidden Calendar with its own plugins – the month
-    view only loads the weeks it shows), holidays left out (they have no colour; calendar events have their
-    calendar's). Which Akonadi calendars the plugin shows is its own list – plasmashellrc [PIMEventsPlugin]
-    calendars, set by goblincakes-tweak (empty = nothing, like Merkuro's).
+    (kdepim-addons) – without it the name is skipped and only the holidays show. Which Akonadi calendars it shows
+    is its own list – plasmashellrc [PIMEventsPlugin] calendars, set by goblincakes-tweak (empty = nothing).
+
+    Under the month, one of two:
+    - KOMMANDE: the coming events from today – the month shown plus next month (a hidden Calendar with its own
+      plugins; the month view only loads the weeks it shows – an open day's month instead while a day is open), holidays left out (no colour; calendar events have
+      their calendar's colour).
+    - A day (a click on any day but today; Idag or "+ Lägg in idag" for today): everything that day, holidays
+      alike (the user: "som det andra"), and with the calendar on a form – Vad, Tid (empty = all day), Påminn mig
+      15 min / 1 h / 1 dag (1 h chosen) – that runs desktop.py --clock-add: the event like Kakan's, Kakan
+      reminds, the calendar's own reminder only as the backup (desktop.clock_add).
 */
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.workspace.calendar as PlasmaCalendar
 
 Item {
     id: view
     readonly property int maxRows: 5
+    readonly property string helper: "/usr/share/goblincakes/ai/desktop.py"
+    readonly property string readyCommand: "test -e \"${XDG_STATE_HOME:-$HOME/.local/state}/goblincakes/calendar-ready\" && echo on"
     property var upcoming: []
+    property var dayEvents: []
+    property var day: null          // the day shown under the month – null = KOMMANDE
+    property bool calendarOn: false // the calendar switched on in Config: the form and "+ Lägg in idag"
+    property int before: 60         // Påminn mig: minutes before
+    property bool remind: true
+    property bool busy: false
+    property string said: ""
+    property bool saidOk: true
     readonly property var weekdays: ["sön", "mån", "tis", "ons", "tor", "fre", "lör"]
     readonly property var months: ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
+    readonly property color frame: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
 
     PlasmaCalendar.EventPluginsManager {
         id: plugins
         enabledPlugins: ["holidaysevents", "pimevents"]
     }
-
     PlasmaCalendar.EventPluginsManager {
         id: aheadPlugins
         enabledPlugins: ["pimevents"]
@@ -37,11 +54,45 @@ Item {
         days: 7
         weeks: 6
         today: new Date()
-        displayedDate: { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1); }
+        displayedDate: view.nextMonth()
         Component.onCompleted: daysModel.setPluginsManager(aheadPlugins)
     }
 
+    P5Support.DataSource {
+        id: exec
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            const out = (data["stdout"] || "").trim();
+            if (source === view.readyCommand) {
+                view.calendarOn = out === "on";
+            } else {
+                view.busy = false;
+                try {
+                    const r = JSON.parse(out);
+                    view.said = r.text;
+                    view.saidOk = r.ok;
+                    if (r.ok) {
+                        what.text = "";
+                        when.text = "";
+                    }
+                } catch (e) {
+                    view.said = "Det gick inte: " + ((data["stderr"] || "").trim().split("\n").pop() || "inget svar");
+                    view.saidOk = false;
+                }
+            }
+            exec.disconnectSource(source);
+        }
+    }
+
     function pad(n) { return n < 10 ? "0" + n : "" + n; }
+    function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+    function dayName(d) { return weekdays[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()]; }
+    function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+
+    function eventsOn(d) {
+        return (month.daysModel.eventsForDate(d) || []).concat(ahead.daysModel.eventsForDate(d) || []);
+    }
 
     function readUpcoming() {
         const found = [];
@@ -49,33 +100,86 @@ Item {
         start.setHours(0, 0, 0, 0);
         const now = new Date();
         const seen = {};
-        // 62 days: the loaded grid is at most six weeks, so this covers it whichever month is shown
+        // 62 days: the shown grid (six weeks at most) + next month covers it
         for (let i = 0; i < 62 && found.length < 40; i++) {
-            const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-            const events = (month.daysModel.eventsForDate(day) || []).concat(ahead.daysModel.eventsForDate(day) || []);
-            for (const e of events) {
+            const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+            for (const e of eventsOn(d)) {
                 if (!e.title || !("" + e.eventColor))  // a holiday (no colour) – the month view marks those already
                     continue;
                 const from = new Date(e.startDateTime);
-                const to = new Date(e.endDateTime);
-                if (!e.isAllDay && to < now)
+                if (!e.isAllDay && new Date(e.endDateTime) < now)
                     continue;  // over today
                 const key = e.title + "|" + from.getTime();
                 if (seen[key])
                     continue;  // a several-day event comes on each of its days
                 seen[key] = true;
-                const shown = from < day ? day : from;
+                const shown = from < d ? d : from;
                 found.push({
                     sort: e.isAllDay ? new Date(shown.getFullYear(), shown.getMonth(), shown.getDate()).getTime() : shown.getTime(),
-                    when: (i === 0 ? "idag" : i === 1 ? "imorgon" : weekdays[shown.getDay()] + " " + shown.getDate() + " " + months[shown.getMonth()])
+                    when: (i === 0 ? "idag" : i === 1 ? "imorgon" : dayName(shown))
                           + (e.isAllDay ? "" : " " + pad(from.getHours()) + ":" + pad(from.getMinutes())),
                     title: e.title,
-                    color: e.eventColor || Kirigami.Theme.highlightColor
+                    color: "" + e.eventColor
                 });
             }
         }
         found.sort((a, b) => a.sort - b.sort);
         upcoming = found.slice(0, maxRows);
+        readDay();
+    }
+
+    function readDay() {
+        if (!day) {
+            dayEvents = [];
+            return;
+        }
+        const seen = {};
+        const found = [];
+        for (const e of eventsOn(day)) {
+            const from = new Date(e.startDateTime);
+            const key = e.title + "|" + from.getTime();
+            if (!e.title || seen[key])
+                continue;
+            seen[key] = true;
+            found.push({
+                sort: e.isAllDay ? 0 : from.getTime(),
+                when: e.isAllDay || !sameDay(from, day) ? "hela dagen" : pad(from.getHours()) + ":" + pad(from.getMinutes()),
+                title: e.title,
+                color: ("" + e.eventColor) || ("" + Kirigami.Theme.highlightColor)
+            });
+        }
+        found.sort((a, b) => a.sort - b.sort);
+        dayEvents = found;
+    }
+
+    function nextMonth() {
+        const d = new Date();
+        return new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    }
+
+    function openDay(d) {
+        // the hidden calendar loads the open day's month (13 Jan from November's view showed "Inget inlagt"),
+        // next month again for KOMMANDE
+        ahead.displayedDate = d ? new Date(d.getFullYear(), d.getMonth(), 1) : nextMonth();
+        day = d;
+        said = "";
+        readDay();
+    }
+
+    function add() {
+        if (busy || !day)
+            return;
+        if (!what.text.trim()) {
+            said = "Skriv vad det är.";
+            saidOk = false;
+            what.forceActiveFocus();
+            return;
+        }
+        const args = JSON.stringify({ day: iso(day), time: when.text.trim(), title: what.text.trim(), before: remind ? before : 0 });
+        busy = true;
+        said = "Lägger in …";
+        saidOk = true;
+        exec.connectSource("python3 " + helper + " --clock-add '" + args.replace(/'/g, "'\\''") + "'");
     }
 
     Timer {  // agendaUpdated comes once per day with data – read once they've all come
@@ -91,7 +195,102 @@ Item {
         target: ahead.daysModel
         function onAgendaUpdated() { later.restart(); }
     }
-    Component.onCompleted: later.restart()
+    Component.onCompleted: {
+        later.restart();
+        exec.connectSource(readyCommand);
+    }
+
+    component Label: Text {
+        color: Kirigami.Theme.textColor
+        font.pixelSize: 12
+        elide: Text.ElideRight
+    }
+    component Heading: Text {
+        color: Kirigami.Theme.disabledTextColor
+        font.pixelSize: 10
+        font.letterSpacing: 1
+        font.weight: Font.DemiBold
+    }
+    component Field: Rectangle {
+        id: field
+        property alias text: input.text
+        property alias maximumLength: input.maximumLength
+        property string hint: ""
+        signal accepted
+        implicitHeight: 24
+        color: "transparent"
+        border.width: 1
+        border.color: input.activeFocus ? Kirigami.Theme.highlightColor : view.frame
+        function forceActiveFocus() { input.forceActiveFocus(); }
+        TextInput {
+            id: input
+            anchors.fill: parent
+            anchors.leftMargin: 6
+            anchors.rightMargin: 6
+            verticalAlignment: TextInput.AlignVCenter
+            color: Kirigami.Theme.textColor
+            selectionColor: Kirigami.Theme.highlightColor
+            selectedTextColor: Kirigami.Theme.highlightedTextColor
+            font.pixelSize: 12
+            clip: true
+            onAccepted: field.accepted()
+        }
+        Text {
+            anchors.fill: input
+            verticalAlignment: Text.AlignVCenter
+            visible: !input.text && !input.activeFocus
+            text: field.hint
+            color: Kirigami.Theme.disabledTextColor
+            font.pixelSize: 12
+        }
+    }
+    component Chip: Rectangle {
+        id: chip
+        property string label
+        property bool on: false
+        property bool dim: false
+        signal clicked
+        implicitWidth: chipText.implicitWidth + 14
+        implicitHeight: 22
+        color: on ? Kirigami.Theme.highlightColor : "transparent"
+        border.width: 1
+        border.color: on ? Kirigami.Theme.highlightColor : view.frame
+        opacity: dim ? 0.45 : 1
+        Text {
+            id: chipText
+            anchors.centerIn: parent
+            text: chip.label
+            color: chip.on ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+            font.pixelSize: 11
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: chip.clicked()
+        }
+    }
+    component EventRow: RowLayout {
+        id: row
+        property string when
+        property string title
+        property color mark
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+        Rectangle {
+            Layout.preferredWidth: 3
+            Layout.preferredHeight: 14
+            color: row.mark
+        }
+        Label {
+            text: row.when
+            color: Kirigami.Theme.disabledTextColor
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 6
+        }
+        Label {
+            text: row.title
+            Layout.fillWidth: true
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -101,52 +300,137 @@ Item {
             id: month
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.minimumHeight: Kirigami.Units.gridUnit * 11
             today: new Date()
             showWeekNumbers: true
             eventPluginsManager: plugins
+            // Idag or a click on today = KOMMANDE again, any other day = that day
+            onCurrentDateChanged: view.sameDay(currentDate, new Date()) ? view.openDay(null) : view.openDay(new Date(currentDate))
         }
 
+        // KOMMANDE
         ColumnLayout {
-            visible: view.upcoming.length > 0
+            visible: !view.day && (view.upcoming.length > 0 || view.calendarOn)
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
             Layout.rightMargin: Kirigami.Units.largeSpacing
             Layout.bottomMargin: Kirigami.Units.smallSpacing
             spacing: 2
 
-            Text {
-                text: "KOMMANDE"
+            RowLayout {
+                Layout.fillWidth: true
+                Heading { text: "KOMMANDE"; Layout.fillWidth: true }
+                Chip {
+                    visible: view.calendarOn
+                    label: "+ Lägg in idag"
+                    onClicked: view.openDay(new Date())
+                }
+            }
+            Label {
+                visible: view.upcoming.length === 0
+                text: "Inget inlagt de närmaste veckorna."
                 color: Kirigami.Theme.disabledTextColor
-                font.pixelSize: 10
-                font.letterSpacing: 1
-                font.weight: Font.DemiBold
             }
             Repeater {
                 model: view.upcoming
-                delegate: RowLayout {
+                delegate: EventRow {
                     required property var modelData
+                    when: modelData.when
+                    title: modelData.title
+                    mark: modelData.color
+                }
+            }
+        }
+
+        // A day
+        ColumnLayout {
+            visible: !!view.day
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            spacing: 3
+
+            RowLayout {
+                Layout.fillWidth: true
+                Heading {
+                    text: view.day ? view.dayName(view.day).toUpperCase()
+                                     + (view.day.getFullYear() !== new Date().getFullYear() ? " " + view.day.getFullYear() : "") : ""
                     Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-                    Rectangle {
-                        Layout.preferredWidth: 3
-                        Layout.preferredHeight: 14
-                        color: modelData.color
-                    }
-                    Text {
-                        text: modelData.when
-                        color: Kirigami.Theme.disabledTextColor
-                        font.pixelSize: 12
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 7
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        text: modelData.title
-                        color: Kirigami.Theme.textColor
-                        font.pixelSize: 12
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
+                }
+                Chip {
+                    label: "Kommande"
+                    onClicked: { month.resetToToday(); view.openDay(null); }
+                }
+            }
+            Label {
+                visible: view.dayEvents.length === 0
+                text: "Inget inlagt."
+                color: Kirigami.Theme.disabledTextColor
+            }
+            Repeater {
+                model: view.dayEvents
+                delegate: EventRow {
+                    required property var modelData
+                    when: modelData.when
+                    title: modelData.title
+                    mark: modelData.color
+                }
+            }
+
+            // Lägg in (only with the calendar on – it needs Akonadi and Merkuro's file)
+            RowLayout {
+                visible: view.calendarOn
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                spacing: Kirigami.Units.smallSpacing
+                Field {
+                    id: what
+                    hint: "Vad"
+                    Layout.fillWidth: true
+                    onAccepted: view.add()
+                }
+                Field {
+                    id: when
+                    hint: "Tid"
+                    maximumLength: 5
+                    Layout.preferredWidth: 56
+                    onAccepted: view.add()
+                }
+            }
+            RowLayout {
+                visible: view.calendarOn
+                Layout.fillWidth: true
+                spacing: 4
+                Chip {
+                    label: (view.remind ? "✓ " : "") + "Påminn mig"
+                    on: view.remind
+                    onClicked: view.remind = !view.remind
+                }
+                Repeater {
+                    model: [[15, "15 min"], [60, "1 h"], [1440, "1 dag"]]
+                    delegate: Chip {
+                        required property var modelData
+                        label: modelData[1]
+                        on: view.remind && view.before === modelData[0]
+                        dim: !view.remind
+                        onClicked: { view.remind = true; view.before = modelData[0]; }
                     }
                 }
+                Item { Layout.fillWidth: true }
+                Chip {
+                    label: view.busy ? "…" : "Lägg in"
+                    on: true
+                    onClicked: view.add()
+                }
+            }
+            Label {
+                visible: view.said !== ""
+                text: view.said
+                color: view.saidOk ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+                elide: Text.ElideNone
+                Layout.fillWidth: true
             }
         }
     }
