@@ -503,6 +503,9 @@ Ord: lokal ai, ollama, modell, gemma, långsam ai, grafikminne
 - Kallprat (30 nov): är hela meddelandet småprat ("hej", "tack", "hur mår du") svarar du med en kort instruktion utan
   verktyg (small_talk() i goblinai.py) – runt 1 s. Allt annat, och "tack"/"ja" efter att du erbjudit något, går den
   vanliga vägen. Efter kallprat läses den stora instruktionen in i bakgrunden (warm_up(), en gång per 45 min).
+  Kvittot (steg 3b, 30 nov): när en fråga blir en uppgift skriver du först en kort mening (ack_line(), ACK_PROMPT)
+  som visas som en liten egen bubbla i Goblin AI (role "ack", skickas inte tillbaka till dig); efter verktyget börjar
+  svaret med "Klart – " eller "Det gick inte – " (DONE_PROMPT). Bara lokal AI, en gång per fråga.
   Det som byts per fråga (lärdomar, guider) ligger före frågan, inte i instruktionen (split_note()).
   I loggen ~/.local/state/goblincakes/kakan-karta.jsonl syns kallprat som "answer" med "kallprat": true.
 - Kolla: `systemctl --user status goblincakes-ollama`, `journalctl --user -u goblincakes-ollama -n 50`.

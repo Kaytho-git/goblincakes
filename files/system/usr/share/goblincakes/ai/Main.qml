@@ -2932,13 +2932,16 @@ Window {
                                                   : (backend.aiName || "Goblin AI").toUpperCase()
 
                     width: messagesView.width
-                    height: metaRow.height + 6 + (m.role === "user" ? userBox.height : m.role === "error" ? errorText.height : answer.height)
+                    height: metaRow.height + 6 + (m.role === "user" ? userBox.height : m.role === "error" ? errorText.height
+                                                  : m.role === "ack" ? ackText.height : answer.height)
 
                     // A log, like the sketch (1 Nov): a thin stripe (the accent for answers), then who · time · model
                     Rectangle {
                         width: 2
                         height: parent.height
-                        color: msgItem.m.role === "assistant" ? accent.color : msgItem.m.role === "error" ? accent.errorBright : "#1E2A40"
+                        color: msgItem.m.role === "assistant" || msgItem.m.role === "ack" ? accent.color
+                               : msgItem.m.role === "error" ? accent.errorBright : "#1E2A40"
+                        opacity: msgItem.m.role === "ack" ? 0.5 : 1
                     }
                     Row {
                         id: metaRow
@@ -2948,7 +2951,8 @@ Window {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: msgItem.who
-                            color: msgItem.m.role === "assistant" ? accent.text : msgItem.m.role === "error" ? accent.errorBright : "#E6ECF5"
+                            color: msgItem.m.role === "assistant" || msgItem.m.role === "ack" ? accent.text
+                                   : msgItem.m.role === "error" ? accent.errorBright : "#E6ECF5"
                             font.family: "Chakra Petch"
                             font.weight: Font.DemiBold
                             font.pixelSize: G.Type.label
@@ -3046,6 +3050,25 @@ Window {
                                 font.pixelSize: G.Type.small
                             }
                         }
+                    }
+
+                    // Steg 3b (30 Nov): her one sentence before the work – small, dim, no buttons (the user's choice a)
+                    TextEdit {
+                        id: ackText
+                        visible: msgItem.m.role === "ack"
+                        x: 16
+                        y: metaRow.height + 6
+                        width: msgItem.maxWidth
+                        height: visible ? implicitHeight : 0
+                        text: msgItem.m.role === "ack" ? msgItem.m.text : ""
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.Wrap
+                        color: "#8B98AD"
+                        selectionColor: accent.color
+                        font.family: "IBM Plex Sans"
+                        font.italic: true
+                        font.pixelSize: G.Type.small
                     }
 
                     Text {

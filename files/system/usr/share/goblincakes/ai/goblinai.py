@@ -2276,6 +2276,13 @@ def small_talk(messages, project=None, choice=""):
     left = [w for w in words.split() if w not in name.split() and w not in ("goblin", "ai")]
     if left or not SMALL_TALK.search(text):
         return ""
+    return local_answerer(messages, project, choice)
+
+
+def local_answerer(messages, project=None, choice=""):
+    """The local model that answers this question, or "" when a cloud service does (picked, or first in the order)."""
+    if LOCAL_PAUSED.exists():
+        return ""
     chosen = chosen_provider(choice)
     if chosen:
         return chosen[1] if chosen[0].get("local") else ""
@@ -2361,7 +2368,32 @@ def warm_up(messages, keys, project, model):
     threading.Thread(target=run, daemon=True).start()
 
 
-def ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None):
+# ── Steg 3b (30 Nov, the user: "så svarar hon att hon fixar det, fixar det, sen säger att nu är det klart") ──────────
+# When the question turns out to be a task (the first tool is about to run), she says in one short sentence what
+# she'll do – written with a short instruction like the small talk (~0.5 s), shown as its own small bubble. Only the
+# local AI (in the cloud it would be one more question), only once per question, never for her own follow-ups.
+ACK_PROMPT = """Du heter {name}. Användaren har bett dig om något, och du ska nu göra det här: {step}.
+Skriv EN kort mening i jag-form på svenska (högst 12 ord) som visar att du förstått och vad du gör nu – som en
+människa som säger "jag fixar det". Exempel: "Jag lägger in tandläkaren i kalendern." / "Jag kollar vilka tjänster
+som strular." / "Jag hämtar gårdagens raid från Warcraft Logs." Säg inte att det är klart, ställ ingen fråga, inga
+citattecken.{ok}"""
+ACK_OK = " Det du ska göra kräver användarens ok först: säg det, t.ex. \"Jag förbereder ändringen – jag behöver ditt ok först.\""
+NEEDS_OK = {"byt"}  # tools whose work waits for Tillåt (a change card)
+
+
+def ack_line(question, step, model, needs_ok=False):
+    """The one sentence before the work ("Jag lägger in det i kalendern."), or "" when it couldn't be made."""
+    prompt = ACK_PROMPT.format(name=ainame.name(), step=step, ok=ACK_OK if needs_ok else "")
+    try:
+        text = chat(LOCAL, "", model, [{"role": "system", "content": prompt}, {"role": "user", "content": question[:600]}])
+    except ServiceError:
+        return ""
+    line = next((x.strip(" \t\"'”“*-") for x in re.sub(r"```.*?(?:```|\Z)", "", text, flags=re.S).splitlines()
+                 if x.strip(" \t\"'”“*-")), "")
+    return line[:160]
+
+
+def ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None, ack=None):
     """Asks the services; the AI may use tools in between (web search with a Tavily key, the errors
     BugSack saved, a pull from Warcraft Logs) – it answers with the tool's code block, gets the result
     and answers again (at most STEP_LIMIT times).
@@ -2414,7 +2446,7 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
             QUICK.on = True
             answer, service = ask_once(messages, keys, status, notice, project, choice)
         else:
-            answer, service = _ask(messages, keys, status, notice, project, choice, steps)
+            answer, service = _ask(messages, keys, status, notice, project, choice, steps, ack)
     except Stopped:
         kakan_log("stopped")
         raise
@@ -3644,10 +3676,23 @@ def question_tools(keys, project, messages):
     return tools
 
 
-def _ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None):
+def _ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None, ack=None):
     steps = steps or Steps()
     messages = [dict(m) for m in messages]
     asked = next((m for m in reversed(messages) if m["role"] == "user"), {})
+    acked = [not ack or not isinstance(asked.get("content"), str) or asked["content"].startswith(OWN_TURNS)
+             or any(asked.get(k) for k in ("laga", "plan"))]
+
+    def acknowledge(step, tool=""):
+        """Steg 3b: the sentence before the first tool of the question (local AI only)."""
+        if acked[0]:
+            return
+        acked[0] = True
+        model = local_answerer(messages, project, choice)
+        if model:
+            line = ack_line(asked_text(asked["content"]), step, model, tool in NEEDS_OK)
+            if line:
+                ack(line)
     forced = asked.pop("search", False)  # the "Sök på nätet" button
     if asked.pop("rewrite", False):  # a quick button under an answer: only the text again – no tools
         return ask_once(messages, keys, status, notice, project, choice)
@@ -3877,6 +3922,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
         # Goblin AI searches first, with the question itself (Tavily takes plain questions)
         query = follow_query or " ".join(asked_text(asked.get("content")).split())[:300]
         activity("ask", "söker på nätet")
+        acknowledge(f"söker på nätet efter: {query[:120]}", "sök")
         if status:
             status("Söker på nätet…")
         steps.start(f"Söker på nätet: {query[:80]}")
@@ -3945,6 +3991,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
         tool, query = fight
         name = tools[tool]["name"]
         activity("ask", name[0].lower() + name[1:])
+        acknowledge(f"{name}: {query}", tool)
         if status:
             status(f"{name}: {query}…")
         steps.start(f"{name}: {query}", tool=tool)
@@ -3988,6 +4035,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
         # the AI picked the wrong tool and made up the rest. Not for an installed WoW add-on: "gear-tillägget"
         # read Gear Lever's and the food web app's journals (30 Oct) – investigate() lays its files out instead
         activity("ask", "letar i datorn")
+        acknowledge("letar i datorns loggar och filer efter det användaren frågar om", "leta")
         if status:
             status("Letar i datorn…")
         steps.start("Letar i datorn")
@@ -4270,6 +4318,8 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             # A WoW function asked about: the game's own list before a web search (the model test 7 Nov: every model
             # searched for C_Item.GetItemInfo and one listed itemQuality as a string – wowapi has the exact types)
             tool, query = "wowapi", api_name.group(0)
+        if tool in tools:
+            acknowledge(f"{tools[tool]['name']}: {query[:160]}", tool)
         messages.append({"role": "assistant", "content": answer})
         full = tokens(messages[:1] + messages[start:]) > local_budget() * 0.8
         if (used >= (LAGA_STEPS if getattr(LAST, "laga", False) else STEP_LIMIT) or full or repeats >= 2) and stopped_fetching:
@@ -7373,6 +7423,15 @@ def memory_prompt():
         f"- {i['text']}" for i in items)
 
 
+# Steg 3b (30 Nov): the answer after a task says it plainly, like a person – the klart-kontroll (receipt) still checks it
+DONE_PROMPT = """
+
+När du har gjort något åt användaren med ett verktyg (lagt in i kalendern, ställt en påminnelse, öppnat eller stängt
+något, ändrat en fil): börja svaret med "Klart – " och vad som faktiskt blev gjort, kort och konkret (t.ex. "Klart –
+'Tandläkaren' ligger den 4 dec kl 14:00."). Gick det inte: börja med "Det gick inte – " och varför. Väntar det på
+användarens Tillåt: säg det, inte klart. Har du bara läst eller tagit reda på något: svara som vanligt."""
+
+
 def system_prompt():
     text = SYSTEM_PROMPT.format(info=system_info()) + goblin_commands() + memory_prompt()
     name = ai_name()
@@ -7381,7 +7440,7 @@ def system_prompt():
                             f"Du heter {name} – användaren har döpt dig till det, så kalla dig {name} och svara "
                             f"när du blir tilltalad så. Du är hjälparen (Goblin AI) i GOBLINCAKES", 1)
     text += self_prompt()
-    text += REPORT_PROMPT + SOLVED_PROMPT
+    text += REPORT_PROMPT + SOLVED_PROMPT + DONE_PROMPT
     if images_possible(load_keys()):
         text += IMAGE_PROMPT
     return text

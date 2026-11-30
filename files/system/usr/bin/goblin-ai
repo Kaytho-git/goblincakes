@@ -384,6 +384,7 @@ class Backend(QObject):
     _planPrepared = Signal(str)  # /planering: the steps with a time made into lines (JSON)
     _statusText = Signal(str)
     _stepsText = Signal(str)  # the work loop's steps (JSON)
+    _ackText = Signal(str)  # steg 3b: her one sentence before the work ("Jag lägger in det i kalendern.")
     _keyResult = Signal(str, str, bool, str)  # provider id, key, ok, message
     modelChanged = Signal()
     _modelsLoaded = Signal(str)
@@ -439,6 +440,7 @@ class Backend(QObject):
         self._steps = "[]"  # what the AI has done for the question it works on (goblinai.Steps)
         self._stop = None  # the STOPP button's threading.Event for that question
         self._stepsText.connect(self._set_steps)
+        self._ackText.connect(self._on_ack)
         self._keyResult.connect(self._on_key_result)
         self._procs = {}
         self._local = "{}"
@@ -672,7 +674,8 @@ class Backend(QObject):
                     notice=self.notice.emit,
                     project=project,
                     choice=self._daily_model if self._daily_running else self._model,
-                    steps=steps)
+                    steps=steps,
+                    ack=None if self._daily_running else (lambda text: stop.is_set() or self._ackText.emit(text)))
                 if stop.is_set():  # STOPP was pressed while the last answer was on its way
                     return
                 self._pending_tools = goblinai.last_tools()
@@ -741,6 +744,15 @@ class Backend(QObject):
             self._game_timer.start(1500)
         self._quick_answered()
         return True
+
+    def _on_ack(self, text):
+        """Steg 3b (30 Nov): her short sentence before the work, as a small bubble of its own (the user's choice a).
+        Shown and saved with the chat, never sent back to the model (not in self._api)."""
+        if self._stop is None or self._stop.is_set():
+            return
+        shown = {"role": "ack", "text": text, "time": time.strftime("%H:%M")}
+        self._display.append(shown)
+        self.messageAdded.emit(json.dumps(shown))
 
     def _on_answer(self, answer, service):
         self._last_at = time.time()
