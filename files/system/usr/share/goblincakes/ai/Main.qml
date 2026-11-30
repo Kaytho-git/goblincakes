@@ -2901,6 +2901,28 @@ Window {
                             steps: JSON.parse(backend.steps)
                             visible: steps.length > 0
                         }
+                        // Steg 4 (30 Nov): her words as the local AI writes them – the finished answer (cards,
+                        // sources) replaces it; code blocks wait for it (goblinai.live_shown)
+                        Text {
+                            id: liveAnswer
+                            width: Math.min(860, parent.width)
+                            visible: backend.liveText !== ""
+                            height: visible ? implicitHeight : 0
+                            text: backend.liveText + (liveCursor.on ? " ▍" : "  ")
+                            textFormat: Text.MarkdownText
+                            wrapMode: Text.Wrap
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.body
+                            Timer {
+                                id: liveCursor
+                                property bool on: true
+                                interval: 530
+                                repeat: true
+                                running: liveAnswer.visible
+                                onTriggered: on = !on
+                            }
+                        }
                         Rectangle {
                             width: 160
                             height: 3

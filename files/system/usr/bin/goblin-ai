@@ -385,6 +385,8 @@ class Backend(QObject):
     _statusText = Signal(str)
     _stepsText = Signal(str)  # the work loop's steps (JSON)
     _ackText = Signal(str)  # steg 3b: her one sentence before the work ("Jag lägger in det i kalendern.")
+    _liveText = Signal(str)  # steg 4: the answer so far while the local AI writes it
+    liveChanged = Signal()
     _keyResult = Signal(str, str, bool, str)  # provider id, key, ok, message
     modelChanged = Signal()
     _modelsLoaded = Signal(str)
@@ -409,6 +411,8 @@ class Backend(QObject):
         self._projects = goblinai.load_projects()
         self._busy = False
         self._status = ""
+        self._live = ""  # steg 4: the growing answer under "KAKAN tänker" (never saved – the finished answer replaces it)
+        self._live_looked = False  # the quick box's question: the window already opened (or a game ran) at the first words
         self._quota = "{}"  # quota.json (refreshQuota)
         self._new_conversation()
         self._answered.connect(self._on_answer)
@@ -442,6 +446,7 @@ class Backend(QObject):
         self._stop = None  # the STOPP button's threading.Event for that question
         self._stepsText.connect(self._set_steps)
         self._ackText.connect(self._on_ack)
+        self._liveText.connect(self._on_live)
         self._keyResult.connect(self._on_key_result)
         self._procs = {}
         self._local = "{}"
@@ -499,8 +504,29 @@ class Backend(QObject):
 
     def _set_busy(self, busy, status=""):
         self._busy, self._status = busy, status
+        if not busy and self._live:
+            self._live = ""
+            self.liveChanged.emit()
         self.busyChanged.emit()
         self.statusChanged.emit()
+
+    @Property(str, notify=liveChanged)
+    def liveText(self):
+        return self._live
+
+    def _on_live(self, text):
+        """Steg 4 (30 Nov): her words as they come, shown under "KAKAN tänker" until the finished answer comes. A
+        question from the quick box opens the window at the first words (the user: ja) – not over a game."""
+        if self._stop is None or self._stop.is_set() or not self._busy:
+            return
+        shown = goblinai.live_shown(text)
+        if shown != self._live:
+            self._live = shown
+            self.liveChanged.emit()
+        if shown and self._quick_waiting and not self._live_looked:
+            self._live_looked = True
+            if not goblinai.game_running():
+                self._quick_answered()
 
     @Property(str, notify=statusChanged)
     def status(self):
@@ -664,6 +690,7 @@ class Backend(QObject):
             prompt += goblinai.SHOT_PROMPT
         messages[0] = {"role": "system", "content": prompt}
         stop = self._stop = threading.Event()
+        self._live_looked = False
         self._set_steps("[]")
         steps = goblinai.Steps(report=lambda items: stop.is_set() or self._stepsText.emit(json.dumps(items)), stop=stop)
 
@@ -676,7 +703,8 @@ class Backend(QObject):
                     project=project,
                     choice=self._daily_model if self._daily_running else self._model,
                     steps=steps,
-                    ack=None if self._daily_running else (lambda text: stop.is_set() or self._ackText.emit(text)))
+                    ack=None if self._daily_running else (lambda text: stop.is_set() or self._ackText.emit(text)),
+                    live=lambda text: stop.is_set() or self._liveText.emit(text))
                 if stop.is_set():  # STOPP was pressed while the last answer was on its way
                     return
                 self._pending_tools = goblinai.last_tools()

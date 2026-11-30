@@ -517,6 +517,9 @@ Ord: lokal ai, ollama, modell, gemma, långsam ai, grafikminne
   svaret med "Klart – " eller "Det gick inte – " (DONE_PROMPT). Bara lokal AI, en gång per fråga.
   Det som byts per fråga (lärdomar, guider) ligger före frågan, inte i instruktionen (split_note()).
   I loggen ~/.local/state/goblincakes/kakan-karta.jsonl syns kallprat som "answer" med "kallprat": true.
+  Ord för ord (steg 4, 30 nov): med lokal AI syns svaret i Goblin AI medan du skriver det (stream_request() i
+  goblinai.py, bara inom live_answer() – inte sökorden, kvittot eller sammanfattningar); kodblock syns först i det
+  färdiga svaret. Går läsningen sönder frågas du en gång till på vanliga sättet (raden "stream" i loggen ovan).
 - Kolla: `systemctl --user status goblincakes-ollama`, `journalctl --user -u goblincakes-ollama -n 50`.
 Kontroll: `systemctl --user is-active goblincakes-ollama`
 

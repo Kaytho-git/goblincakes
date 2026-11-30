@@ -370,6 +370,113 @@ class ServiceError(Exception):
     pass
 
 
+def live_target(provider):
+    """Steg 4 (30 Nov): where the answer's words go while she writes them – only the local AI (the cloud is quick
+    already), only inside live_answer() (the answer the user waits for – not the side jobs: search words, kvitto,
+    summaries), only when ask() got a live(text)."""
+    fn = getattr(LAST, "live", None)
+    return fn if fn and provider.get("local") and getattr(LAST, "live_on", False) else None
+
+
+class live_answer:
+    """with live_answer(): the chat() calls inside stream their words to ask()'s live (see live_target)."""
+    def __enter__(self):
+        self.before = getattr(LAST, "live_on", False)
+        LAST.live_on = True
+
+    def __exit__(self, *_):
+        LAST.live_on = self.before
+
+
+def live_clear():
+    fn = getattr(LAST, "live", None)
+    if fn:
+        fn("")
+
+
+def live_shown(text):
+    """What the growing answer shows: the text up to its first code block (a tool's, ```minne, a card – they come
+    with the finished answer), without a half-written fence at the end."""
+    text = text.split("```", 1)[0]
+    return re.sub(r"`{1,2}$", "", text).rstrip()
+
+
+def stream_request(provider, path, body, on_text):
+    """The local AI's answer as it is written (steg 4, 30 Nov): Ollama's server-sent events put together into the
+    same reply request() gives (content, tool_calls, finish_reason, usage), on_text(the text so far) on the way
+    (at most ~12 times a second). STOPP closes the connection as in stoppable_post. Raises Stopped, or anything
+    else for chat() to ask once more the usual way."""
+    import http.client
+    import socket
+    url = urllib.parse.urlsplit(provider["url"] + path)
+    conn = http.client.HTTPConnection(url.hostname, url.port, timeout=600)
+    stop = getattr(LAST, "stop", None)
+    finished = threading.Event()
+
+    def watch():
+        while not finished.wait(0.3):
+            if stop.is_set():
+                try:
+                    conn.sock and conn.sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                return
+    if stop is not None:
+        threading.Thread(target=watch, daemon=True).start()
+    content, calls, finish, usage, last = [], {}, None, {}, 0.0
+    on_text("")
+    try:
+        conn.request("POST", url.path, body=json.dumps({**body, "stream": True, "stream_options": {"include_usage": True}}).encode(),
+                     headers={"Content-Type": "application/json", "User-Agent": "goblincakes-ai"})
+        resp = conn.getresponse()
+        if resp.status >= 400:
+            raise OSError(f"fel {resp.status}")
+        for raw in resp:
+            line = raw.decode(errors="replace").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            chunk = json.loads(data)
+            usage = chunk.get("usage") or usage
+            for choice in chunk.get("choices") or []:
+                delta = choice.get("delta") or {}
+                if delta.get("content"):
+                    content.append(delta["content"])
+                    now = time.monotonic()
+                    if now - last > 0.08:
+                        on_text("".join(content))
+                        last = now
+                for tc in delta.get("tool_calls") or []:
+                    slot = calls.setdefault(tc.get("index", len(calls)),
+                                            {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+                    slot["id"] = tc.get("id") or slot["id"]
+                    fn = tc.get("function") or {}
+                    slot["function"]["name"] += fn.get("name") or ""
+                    args = fn.get("arguments")
+                    if isinstance(args, dict):
+                        slot["function"]["arguments"] = args
+                    elif args:
+                        slot["function"]["arguments"] += args
+                finish = choice.get("finish_reason") or finish
+        if stop is not None and stop.is_set():  # the closed connection only ends the reading – half an answer isn't one
+            raise Stopped()
+    except (OSError, http.client.HTTPException, ValueError):
+        if stop is not None and stop.is_set():
+            raise Stopped() from None
+        raise
+    finally:
+        finished.set()
+        conn.close()
+    text = "".join(content)
+    on_text(text)
+    message = {"content": text}
+    if calls:
+        message["tool_calls"] = [calls[k] for k in sorted(calls)]
+    return {"choices": [{"message": message, "finish_reason": finish}], "usage": usage}
+
+
 def stoppable_post(req, timeout, stop):
     """The local AI's question, cut off when STOPP is pressed: Ollama goes on writing for as long as the
     connection is open (29 Oct: a stopped qwen held the graphics card 10 min, gemma's question waited
@@ -2439,15 +2546,17 @@ def ack_line(question, step, model, needs_ok=False):
     return line[:160]
 
 
-def ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None, ack=None):
+def ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None, ack=None, live=None):
     """Asks the services; the AI may use tools in between (web search with a Tavily key, the errors
     BugSack saved, a pull from Warcraft Logs) – it answers with the tool's code block, gets the result
     and answers again (at most STEP_LIMIT times).
 
     choice: a model picked by the user ("<service id>:<model>", see model_choices) – "" = automatic.
     steps: a Steps – what is done is reported to it, and its stop ends the work (raises Stopped).
+    live(text): the answer so far while the local AI writes it (steg 4) – "" = nothing to show (a new round).
     Returns (answer, "service · model"); web sources are listed at the end of the answer.
     """
+    LAST.live, LAST.live_on = live, False
     LAST.tools, LAST.steps, LAST.done, LAST.cards, LAST.card_spans, LAST.cut_short = [], None, [], [], [], False
     LAST.sources, LAST.knowledge_card, LAST.remembered, LAST.earlier_sources = [], "", [], []  # kunskapsminnet (18 Nov)
     LAST.memory_moved = LAST.kunskap_on = False  # sent from ```minne to the kunskap card; the card offered (24 Nov)
@@ -2461,7 +2570,8 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
     chat_model = small_talk(messages, project, choice)
     if chat_model:
         try:
-            answer = small_talk_answer(messages, chat_model)
+            with live_answer():
+                answer = small_talk_answer(messages, chat_model)
             kakan_log("answer", kallprat=True)
             if messages[0]["role"] == "system":
                 warm_up(messages, keys, project, chat_model)
@@ -2490,7 +2600,8 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
             # The pages are there: one plain answer – no searching on top, no long thinking (a button
             # with links took 3–4 minutes)
             QUICK.on = True
-            answer, service = ask_once(messages, keys, status, notice, project, choice)
+            with live_answer():
+                answer, service = ask_once(messages, keys, status, notice, project, choice)
         else:
             answer, service = _ask(messages, keys, status, notice, project, choice, steps, ack)
     except Stopped:
@@ -3767,7 +3878,8 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                 ack(line)
     forced = asked.pop("search", False)  # the "Sök på nätet" button
     if asked.pop("rewrite", False):  # a quick button under an answer: only the text again – no tools
-        return ask_once(messages, keys, status, notice, project, choice)
+        with live_answer():
+            return ask_once(messages, keys, status, notice, project, choice)
     tools = question_tools(keys, project, messages)
     LAST.fixes = fixes_done(messages)
     LAST.mcp_names = {w: t["mcp"] for w, t in tools.items() if t.get("mcp")}
@@ -3776,7 +3888,8 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
         notice("Sökningen gick inte: " + ("ingen Tavily-nyckel (Inställningar → Tavily)" if not keys.get(SEARCH["env"])
                                           else "inte här (projektet söker inte, eller en bild är med)"))
     if not tools:
-        return ask_once(messages, keys, status, notice, project, choice)
+        with live_answer():
+            return ask_once(messages, keys, status, notice, project, choice)
     # chat() adds the tools: as real tool calls, or their code block prompts to the system prompt
     sources, used, searched = [], 0, False
     LAST.sources = sources  # the pages read in this answer – a kunskap card may only cite one of them (18 Nov)
@@ -4143,11 +4256,14 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             new = [st for st in steps.items[mark:] if st.get("text") == "Kontrollerar svaret" and st.get("state") == "fel"]
             log_check(new[-1].get("note") if new and new[-1].get("note") else re.sub(r"^\[Goblin AI[^\]]*\]\s*", "", sent)[:70],
                       question, service)
-        answer, service = ask_once(messages, keys, status, notice, project, choice, tools)
+        with live_answer():
+            answer, service = ask_once(messages, keys, status, notice, project, choice, tools)
         steps.check()
         mark = len(steps.items)
         request_ = tool_request(answer, tools)
         plain = not request_
+        if request_:
+            live_clear()  # a tool after all: the steps show what she does, the words she began wait for the answer
         if not request_:
             rewrites += 1
             if rewrites > CHECK_ROUNDS:
@@ -5242,8 +5358,20 @@ def chat(provider, key, model, messages, tools=None):
         # The facts are already fetched (a button): a short job – an overloaded server that keeps the
         # question for 50–90 s before saying so is left after 30 (20 Oct, Gemini)
         quick = getattr(QUICK, "on", False) and not provider.get("local")
+        live = live_target(provider)
+
+        def post(b):  # steg 4: the words as they come – a stream that breaks is asked once more the usual way
+            if live:
+                try:
+                    return stream_request(provider, "/chat/completions", b, live)
+                except Stopped:
+                    raise
+                except Exception as e:  # noqa: BLE001
+                    kakan_log("stream", error=str(e)[:120])
+                    live("")
+            return request(provider, key, "/chat/completions", b, **({"timeout": 30} if quick else {}))
         try:
-            reply = request(provider, key, "/chat/completions", body, **({"timeout": 30} if quick else {}))
+            reply = post(body)
         except ServiceError as e:
             # The model doesn't take tools after all (an OpenRouter free model, an odd Gemini one): code blocks
             if not native or not re.search(r"fel 4(?:00|04|22)", str(e)):
@@ -5251,7 +5379,7 @@ def chat(provider, key, model, messages, tools=None):
             native = False
             body = {k: v for k, v in body.items() if k != "tools"}
             body["messages"] = wire_messages(prepared(blocks))
-            reply = request(provider, key, "/chat/completions", body, **({"timeout": 30} if quick else {}))
+            reply = post(body)
         LAST.native = native
         if provider.get("local"):
             count_tokens(body["messages"], reply, body.get("tools"))
@@ -5263,9 +5391,9 @@ def chat(provider, key, model, messages, tools=None):
                 native = LAST.native = False
                 body = {k: v for k, v in body.items() if k != "tools"}
                 body["messages"] = wire_messages(prepared(blocks))
-                reply = request(provider, key, "/chat/completions", {**body, "reasoning_effort": "none"})
+                reply = post({**body, "reasoning_effort": "none"})
             elif body.get("reasoning_effort") != "none":
-                reply = request(provider, key, "/chat/completions", {**body, "reasoning_effort": "none"})
+                reply = post({**body, "reasoning_effort": "none"})
             text = reply["choices"][0]["message"].get("content") or ""
         calls = reply["choices"][0]["message"].get("tool_calls") or []
         if native and calls:  # the first call, as the code block _ask() looks for (one tool at a time)
