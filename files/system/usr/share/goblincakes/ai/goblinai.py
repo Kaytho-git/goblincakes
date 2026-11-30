@@ -4886,6 +4886,36 @@ def with_system(messages, extra):
     return [{"role": "system", "content": extra.strip()}] + list(messages)
 
 
+NOTE_TURN = "[Goblin AI – att tänka på i svaret på frågan nedan, användaren skrev inte det här]"
+
+
+def with_note(messages, extra):
+    """The part of the system prompt that changes with the question (lessons, solutions, guides): added to it, with
+    the fixed part remembered – the local AI gets it as a turn of its own instead (split_note, 30 Nov)."""
+    if not extra or not messages or messages[0]["role"] != "system":
+        return messages
+    first = messages[0]
+    return [{**first, "content": first["content"] + extra, "fixed": first.get("fixed", first["content"])}] + list(messages[1:])
+
+
+def split_note(messages):
+    """For the local AI (measured 30 Nov): the per-question text at the end of the system prompt came before the tools,
+    so a new lesson made Ollama read all ~15 600 tokens again – 15–20 s for "Hej Kakan!", under 1 s with the same start.
+    It goes right before the user's latest typed question instead (stays put while the tools answer below it)."""
+    first = messages[0] if messages else {}
+    fixed = first.get("fixed")
+    if fixed is None or not str(first.get("content", "")).startswith(fixed):
+        return messages
+    note = first["content"][len(fixed):].strip()
+    out = [{k: v for k, v in first.items() if k != "fixed"} | {"content": fixed}] + list(messages[1:])
+    if not note:
+        return out
+    users = [i for i, m in enumerate(out) if m["role"] == "user"]
+    typed = [i for i in users if isinstance(out[i]["content"], str) and not out[i]["content"].startswith(OWN_TURNS)]
+    at = (typed or users or [len(out)])[-1]
+    return out[:at] + [{"role": "user", "content": f"{NOTE_TURN}\n\n{note}"}] + out[at:]
+
+
 def native_tools(provider, model):
     """Whether the model gets the tools as real tool calls (else as code block prompts)."""
     return "tools" in local_caps(model) if provider.get("local") else provider["id"] in TOOL_SERVICES
@@ -4916,8 +4946,9 @@ def chat(provider, key, model, messages, tools=None):
     asked = messages
 
     def prepared(extra):  # the system prompt with the tools' part, cut to fit the local AI
-        full = with_system(asked, extra)
-        return fit_local(full) if provider.get("local") else full
+        if provider.get("local"):
+            return fit_local(with_system(split_note(asked), extra))
+        return with_system(asked, extra)
     if provider["id"] != "anthropic":
         native = bool(tools) and native_tools(provider, model)
         schemas = tool_schemas(tools) if native else []
@@ -5992,7 +6023,7 @@ def with_lessons(messages, project=None):
                              + ("" if i.get("confirmed") else
                                 f" (från {SOLUTION_SOURCES.get(i.get('source'), 'Claude')}, ej bekräftad – fråga "
                                 "användaren efteråt om det hjälpte)") for i in solved))
-    return [{**messages[0], "content": messages[0]["content"] + text}] + list(messages[1:])
+    return with_note(messages, text)
 
 
 # Build guides (punkt 19, 29 Oct): the local model wrote a clock widget in Plasma 5's format (metadata.desktop,
@@ -7187,11 +7218,11 @@ def with_guides(messages):
     if not messages or messages[0]["role"] != "system":
         return messages
     if laga_on(messages):
-        return with_system(messages, LAGA_GUIDE)
+        return with_note(messages, LAGA_GUIDE)
     said = user_said(messages)
     text = "".join(guide for patterns, guide in GUIDES
                    if all(p.search(said) for p in (patterns if isinstance(patterns, tuple) else (patterns,))))
-    return with_system(messages, text)
+    return with_note(messages, text)
 
 
 def memory_prompt():
