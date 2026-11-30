@@ -371,6 +371,8 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   kalenderns egen påminnelse bara om goblincakes-kakan-vakt inte kör.
   Ändra/Ta bort i klockrutan: desktop.py --clock-edit (clock_edit) – hittar händelsen på titel + start i Merkuros fil,
   flyttar din påminnelse med; Ångra = --cal-put (händelsen tillbaka, påminnelsen inte).
+  Dagsläget i hälsningen (ai/dagslage.py): python3 /usr/share/goblincakes/ai/dagslage.py visar raderna; samlat i
+  ~/.cache/goblincakes/dagslage.json, det du redan sagt i ~/.local/share/goblincakes/ai/dagslage-sett.json.
   Påminnelser och bevakningar (ai/reminders.py, tjänsten goblincakes-kakan-vakt.service tittar var 15:e s):
   påminn <när> ; <text> (notis med ljud, även under spel, "Om 10 min"-knapp), bevaka steam|uppdatering|nedladdning|
   stängt X|startat X|sida X [ord] (väntar tills spelet är stängt), bevaka antifusk (stående, se Grafikkort), fråga <när> ; <frågan> (du svarar då, svaret som

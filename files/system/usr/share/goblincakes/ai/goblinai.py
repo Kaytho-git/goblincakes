@@ -2297,8 +2297,9 @@ def local_answerer(messages, project=None, choice=""):
     return ""
 
 
-def small_talk_prompt():
-    """The short instruction for small talk: who she is, who the user is, the time, the memory's things."""
+def small_talk_prompt(day=""):
+    """The short instruction for small talk: who she is, who the user is, the time, the memory's things – and at the
+    conversation's first greeting what is new since she last said it (day = dagslage.prompt_lines, step 2b)."""
     name = ainame.name()
     gender = ai_gender()
     try:
@@ -2322,6 +2323,11 @@ def small_talk_prompt():
         text += ("\n\nDet här vet du om användaren. Det som kräver att något hämtas (en uppdatering, ett resultat, ett "
                  "värde) erbjuder du som en kort fråga, t.ex. \"Ska jag kolla hur det gick för …?\" – svara aldrig med "
                  "siffror eller resultat ur minnet:\n" + "\n".join(f"- {i['text']}" for i in items))
+    if day:
+        text += ("\n\nNytt sedan sist (Goblin AI har tagit fram det här åt dig just nu – det är sant). Hälsa och ta upp "
+                 "det kort i samma svar, högst tre saker och högst fyra meningar totalt; det som har \"erbjud\" frågar du "
+                 "om (\"…, vill du ha en analys?\") – gör ingenting förrän användaren säger ja. Nämn bara det som står "
+                 "här, inga andra siffror eller saker:\n" + day)
     return text
 
 
@@ -2330,13 +2336,50 @@ def small_talk_answer(messages, model):
     turns = [m for m in messages[1:-1] if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)
              and not m["content"].startswith(OWN_TURNS)][-8:]
     turns = [{"role": m["role"], "content": m["content"][:800]} for m in turns]
-    asked = [{"role": "system", "content": small_talk_prompt()}] + turns + [
+    day, keys = ("", [])
+    if not any(m["role"] == "assistant" for m in turns):  # the conversation's first greeting: dagsläget
+        try:
+            day, keys = dagslage_mod().prompt_lines()
+        except Exception:  # noqa: BLE001 – the greeting comes anyway
+            day, keys = "", []
+    day_refresh()  # older than 15 min: fresh in the background for the next greeting (this one gets what is there)
+    asked = [{"role": "system", "content": small_talk_prompt(day)}] + turns + [
         {"role": "user", "content": messages[-1]["content"]}]
     answer = chat(LOCAL, "", model, asked)
     answer = re.sub(r"```.*?(?:```|\Z)", "", answer, flags=re.S).strip()  # no cards from small talk
     if not answer:
         raise ServiceError("tomt svar")
+    if keys:
+        try:
+            dagslage_mod().mark_said(keys)
+        except Exception:  # noqa: BLE001
+            pass
     return answer
+
+
+def dagslage_mod():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import dagslage  # noqa: PLC0415
+    return dagslage
+
+
+_DAY_BUSY = threading.Lock()
+
+
+def day_refresh():
+    """Dagsläget collected again in a thread when it is older than 15 min – not during a game, one at a time (the
+    builds go over the net). Goblin AI's window calls it when it starts; the greeting when it is stale."""
+    def run():
+        try:
+            dagslage_mod().collect()
+        finally:
+            _DAY_BUSY.release()
+    try:
+        if game_running() or not dagslage_mod().stale() or not _DAY_BUSY.acquire(blocking=False):
+            return
+    except Exception:  # noqa: BLE001
+        return
+    threading.Thread(target=run, daemon=True).start()
 
 
 WARMED = {}  # (model, hash of the start) -> when it was read in by warm_up

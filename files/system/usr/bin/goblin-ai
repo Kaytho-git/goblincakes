@@ -436,6 +436,7 @@ class Backend(QObject):
         self._found.connect(self._on_found)
         if any(i.get("category") not in goblinai.CATEGORY_IDS for i in goblinai.load_lessons()):
             threading.Thread(target=self._sort_lessons, daemon=True).start()  # lessons from before the categories
+        goblinai.day_refresh()  # dagsläget for the first greeting (step 2b) – in a thread, not during a game
         self._statusText.connect(lambda text: self._set_busy(True, text))
         self._steps = "[]"  # what the AI has done for the question it works on (goblinai.Steps)
         self._stop = None  # the STOPP button's threading.Event for that question
