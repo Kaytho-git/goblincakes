@@ -11,6 +11,7 @@ tier; Gemini's own Google search needs a paid plan). Keys:
 import base64
 import getpass
 import difflib
+import hashlib
 import json
 import math
 import os
@@ -2328,6 +2329,38 @@ def small_talk_answer(messages, model):
     return answer
 
 
+WARMED = {}  # (model, hash of the start) -> when it was read in by warm_up
+WARM_FOR = 45 * 60  # Ollama keeps the model an hour from each question (keep_alive 1h) – warm again after this
+
+
+def warm_up(messages, keys, project, model):
+    """Steg 3 (30 Nov): while you small-talk, the whole instruction (~15 600 tokens, ~15 s to read) is read in in the
+    background – one request with exactly the start a real question gets (system prompt, tools) and a one-token
+    answer. Ollama keeps what it read, so the first task after "hej" doesn't wait for it. Not during a game (the
+    model is stopped then), once per start and model."""
+    def run():
+        try:
+            if LOCAL_PAUSED.exists():
+                return
+            tools = question_tools(keys, project, messages)
+            native = bool(tools) and native_tools(LOCAL, model)
+            extra = TOOLS_PROMPT if native else "".join(t["prompt"] for t in tools.values())
+            start = with_system([messages[0], {"role": "user", "content": "Hej"}], extra)
+            body = {"model": model, "messages": wire_messages(start), "keep_alive": "1h",
+                    "reasoning_effort": "none", "max_tokens": 1}
+            if native:
+                body["tools"] = tool_schemas(tools)
+            key = (model, hashlib.sha1(json.dumps([start[0]["content"], body.get("tools")], ensure_ascii=False)
+                                       .encode()).hexdigest())
+            if time.time() - WARMED.get(key, 0) < WARM_FOR:
+                return
+            WARMED[key] = time.time()
+            request(LOCAL, "", "/chat/completions", body)
+        except Exception:  # noqa: BLE001 – only a head start: the question reads it itself otherwise
+            pass
+    threading.Thread(target=run, daemon=True).start()
+
+
 def ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None):
     """Asks the services; the AI may use tools in between (web search with a Tavily key, the errors
     BugSack saved, a pull from Warcraft Logs) – it answers with the tool's code block, gets the result
@@ -2352,6 +2385,8 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
         try:
             answer = small_talk_answer(messages, chat_model)
             kakan_log("answer", kallprat=True)
+            if messages[0]["role"] == "system":
+                warm_up(messages, keys, project, chat_model)
             activity_done()
             return answer, f"{LOCAL['name']} · {chat_model}"
         except ServiceError:
@@ -3601,6 +3636,14 @@ def last_tools():
     return list(getattr(LAST, "tools", []))
 
 
+def question_tools(keys, project, messages):
+    """The tools a question gets (_ask, and warm_up's copy of the same start)."""
+    tools = tools_for(keys, project, messages)
+    if "byt" in tools and (not change_allowed(messages) or failed_card(messages)):
+        tools.pop("byt")  # A: no change asked for (or the last one failed) – no change cards to make
+    return tools
+
+
 def _ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None):
     steps = steps or Steps()
     messages = [dict(m) for m in messages]
@@ -3608,9 +3651,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
     forced = asked.pop("search", False)  # the "Sök på nätet" button
     if asked.pop("rewrite", False):  # a quick button under an answer: only the text again – no tools
         return ask_once(messages, keys, status, notice, project, choice)
-    tools = tools_for(keys, project, messages)
-    if "byt" in tools and (not change_allowed(messages) or failed_card(messages)):
-        tools.pop("byt")  # A: no change asked for (or the last one failed) – no change cards to make
+    tools = question_tools(keys, project, messages)
     LAST.fixes = fixes_done(messages)
     LAST.mcp_names = {w: t["mcp"] for w, t in tools.items() if t.get("mcp")}
     LAST.tools = []

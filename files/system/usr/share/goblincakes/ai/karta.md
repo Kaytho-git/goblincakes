@@ -221,7 +221,7 @@ Kontroll: `python3 /usr/share/goblincakes/dashboard/dash.py system` (även apps,
   Skrivbordets upplägg eller `goblin dashboard upplägg dashboard|klassiskt`; hjälparen /usr/libexec/goblincakes-desktop-layout
   (`status` = classic/dashboard). Dashboard = toppfältet och dockan borta, en panel uppe i mitten (alltid gömd – autohide,
   fram vid överkanten): widgetarna org.goblincakes.nowplaying (part=left: Steam + Discord, part=right: Spelas nu + du),
-  org.goblincakes.deskclock (batteri, nätverk nmcli, klocka/datum/vecka, ljud wpctl, headsetbatteri, du längst till höger (ditt namn): cupcaken Redo/Laddar/Ej laddad/Vilar – läser Ollamas /api/ps, klick = goblincakes-ollama wake) och ett litet
+  org.goblincakes.deskclock (batteri, nätverk nmcli, klocka/datum/vecka, ljud wpctl, headsetbatteri, du längst till höger (ditt namn): cupcaken Redo/Laddar/Ej laddad/Vilar – läser Ollamas /api/ps; Redo bara när din egen modell är laddad (vald vid Skicka, annars vardagsrollen i ollama.json), klick = goblincakes-ollama wake) och ett litet
   systemfält i en egen panel gömd uppe till höger (autohide; bara notiser + programmens ikoner – behövs för notiserna). Meta = Plasmas globala
   kortkommando goblin-dashboard/toggle (kglobalaccel; Meta tas från plasmashells "activate application launcher", Alt+F1
   blir kvar). Dashboarden lyssnar själv på det, så den måste köra (startas gömd vid inloggning; efter
@@ -502,7 +502,8 @@ Ord: lokal ai, ollama, modell, gemma, långsam ai, grafikminne
   Kolla: `curl -s localhost:11434/api/ps` (context_length).
 - Kallprat (30 nov): är hela meddelandet småprat ("hej", "tack", "hur mår du") svarar du med en kort instruktion utan
   verktyg (small_talk() i goblinai.py) – runt 1 s. Allt annat, och "tack"/"ja" efter att du erbjudit något, går den
-  vanliga vägen. Det som byts per fråga (lärdomar, guider) ligger före frågan, inte i instruktionen (split_note()).
+  vanliga vägen. Efter kallprat läses den stora instruktionen in i bakgrunden (warm_up(), en gång per 45 min).
+  Det som byts per fråga (lärdomar, guider) ligger före frågan, inte i instruktionen (split_note()).
   I loggen ~/.local/state/goblincakes/kakan-karta.jsonl syns kallprat som "answer" med "kallprat": true.
 - Kolla: `systemctl --user status goblincakes-ollama`, `journalctl --user -u goblincakes-ollama -n 50`.
 Kontroll: `systemctl --user is-active goblincakes-ollama`

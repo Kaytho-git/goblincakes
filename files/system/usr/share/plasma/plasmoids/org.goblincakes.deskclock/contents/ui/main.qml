@@ -51,7 +51,11 @@ PlasmoidItem {
     // ~/.config/goblincakes/utseende (platt/levande, no file = platt), read again when it changes
     readonly property string lookCommand: "cat \"$HOME/.config/goblincakes/utseende\" 2>/dev/null; "
         + "[ -e \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/goblincakes-gaming\" ] && echo spel; "
-        + "echo \"namn=$(head -c 40 \"$HOME/.config/goblincakes/ai-name\" 2>/dev/null)\"; true"
+        + "echo \"namn=$(head -c 40 \"$HOME/.config/goblincakes/ai-name\" 2>/dev/null)\"; "
+        // Kakan's own model (30 Nov): the one picked at Skicka (ai-model "ollama:<model>"), else the everyday role
+        + "echo \"modell=$(head -c 80 \"$HOME/.config/goblincakes/ai-model\" 2>/dev/null)\"; "
+        + "echo \"vardag=$(grep -o '\"vardag\": *\"[^\"]*\"' \"$HOME/.config/goblincakes/ollama.json\" 2>/dev/null"
+        + " | sed 's/.*\"\\([^\"]*\\)\"$/\\1/')\"; true"
     property bool living: false
     property string aiName: "Goblin AI"     // Goblin AI → name (ai-name)
     // Optimization P1 (11 Nov): while a game runs the reads are three times sparser – the game covers the row
@@ -63,6 +67,11 @@ PlasmoidItem {
     property bool kakanPaused: false
     property bool kakanAnswers: false
     property var kakanModels: []          // [{name, expires_at, size_vram}] from /api/ps
+    // Her own model (30 Nov, the user: "Redo" showed when any model was loaded – qwen while she uses gemma4):
+    // "" = not known (no choice, no everyday role) → any loaded model counts, as before
+    property string kakanModel: ""
+    readonly property bool kakanLoaded: kakanModels.some(m => kakanModel === "" || m.name === kakanModel
+                                                         || m.model === kakanModel)
     property bool kakanWaking: false      // clicked: "Laddar" until she is in memory (at most 5 min)
     // Goblin AI answers right now ($XDG_RUNTIME_DIR/goblincakes-ai/*.json, goblinai.activity) – while the local AI
     // rests for a game that goes to a cloud service: "Molnet" instead of "Vilar" (13 Nov, the user's wish)
@@ -72,7 +81,7 @@ PlasmoidItem {
     property string aiFolder: ""
     readonly property string kakan: !kakanInstalled ? ""
         : kakanPaused ? (kakanBusy ? "cloud" : "resting")
-        : kakanModels.length > 0 ? "ready"
+        : kakanLoaded ? "ready"
         : kakanWaking ? "loading"
         : kakanAnswers ? "idle" : "off"
     function readKakan() {
@@ -89,7 +98,7 @@ PlasmoidItem {
             }
             root.kakanAnswers = xhr.status === 200;
             root.kakanModels = models;
-            if (models.length > 0) {
+            if (root.kakanLoaded) {
                 root.kakanWaking = false;
             }
         };
@@ -112,7 +121,8 @@ PlasmoidItem {
             return "Laddas in i grafikminnet …";
         }
         if (kakan === "idle") {
-            return "Inte i minnet – första svaret tar en stund\nKlicka för att ladda henne och öppna Goblin AI";
+            const other = kakanModels.length > 0 ? " (" + kakanModels.map(m => m.name).join(", ") + " är laddad)" : "";
+            return "Inte i minnet" + other + " – första svaret tar en stund\nKlicka för att ladda henne och öppna Goblin AI";
         }
         return "Den lokala AI:n svarar inte\nKlicka för Goblin AI";
     }
@@ -185,6 +195,10 @@ PlasmoidItem {
                 root.gaming = lines.indexOf("spel") >= 0;
                 const named = lines.find(l => l.indexOf("namn=") === 0);
                 root.aiName = named && named.length > 5 ? named.slice(5) : "Goblin AI";
+                const picked = (lines.find(l => l.indexOf("modell=") === 0) || "modell=").slice(7);
+                const everyday = (lines.find(l => l.indexOf("vardag=") === 0) || "vardag=").slice(7);
+                // a cloud model picked: the local one isn't hers now – any loaded model counts
+                root.kakanModel = picked.indexOf("ollama:") === 0 ? picked.slice(7) : picked ? "" : everyday;
             } else if (source === root.aiFolderCommand) {
                 root.aiFolder = StandardPaths.writableLocation(StandardPaths.RuntimeLocation) + "/goblincakes-ai";
             } else if (source === root.batteryCommand) {
@@ -256,7 +270,7 @@ PlasmoidItem {
     }
     FolderListModel {
         folder: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/goblincakes"
-        nameFilters: ["utseende"]
+        nameFilters: ["utseende", "ai-model"]
         showDirs: false
         onCountChanged: root.run(root.lookCommand)
         onDataChanged: root.run(root.lookCommand)
