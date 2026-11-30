@@ -2238,6 +2238,96 @@ def json_call(text, tools):
     return word, body.strip() if word == "byt" else " ".join(body.split())
 
 
+# ── Kallprat (30 Nov, the user's wish: "kallprat som människor behöver som sen leder upp till en uppgift") ─────────
+# Small talk to the local AI gets a short instruction without tools: measured 30 Nov, "hej" with the whole
+# instruction (~15 600 tokens) = 15 s to read on a fresh model, the short one ~0.2 s. Only when the WHOLE message
+# is small talk – anything left over ("Hej Kakan! Vad är kronan värd?", "hur går det för Ducks?") takes the usual
+# way. Unsure = the usual way (slow rather than dumb). The chat so far comes along, so a task after it knows what
+# was said.
+SMALL_TALK = re.compile(
+    r"\b(?:hej\s*då|hejdå|god\s*natt|godnatt|vi\s+hörs|vi\s+ses|ses\s+sen|hej\s*hej|hejsan|hallå|tjena|tjenare|tja|"
+    r"hej|morsning|god\s*morgon|godmorgon|god\s*middag|god\s*kväll|godkväll|tack\s+så\s+mycket|tusen\s+tack|tackar|tack|"
+    r"hur\s+mår\s+du|hur\s+är\s+läget|läget|hur\s+har\s+du\s+det|hur\s+går\s+det|är\s+allt\s+bra|allt\s+bra|"
+    r"du\s+är\s+(?:bäst|grym|toppen|guld|en\s+stjärna)|bra\s+jobbat|snyggt|grymt|toppen|perfekt|kul|vad\s+kul|"
+    r"vad\s+gör\s+du|bara\s+bra|bra|fint)\b", re.I)
+# Words that may come with it ("hej du!", "tack så mycket igen", "hur mår du själv?") – never small talk alone
+SMALL_FILL = re.compile(r"\b(?:själv|med\s+dig|med\s+mig|igen|också|så\s+mycket|i\s+dag|idag|då|hörru|du|och|nu|men)\b",
+                        re.I)
+# Her last answer offered something ("vill du att jag kollar bygget?"): "tack"/"bra"/"toppen" may be the yes – the
+# usual way, she has the tools there
+OFFERED = re.compile(r"\b(?:vill\s+du|ska\s+jag|ska\s+vi|vill\s+ni|behöver\s+du)\b[^?]*\?", re.I)
+SMALL_TALK_MAX = 60  # characters – a longer message is more than a hello
+
+
+def small_talk(messages, project=None, choice=""):
+    """The local model to chat with when the latest message is only small talk, else ""."""
+    last = messages[-1] if messages else {}
+    text = last.get("content") if last.get("role") == "user" else None
+    if (not isinstance(text, str) or not text.strip() or len(text) > SMALL_TALK_MAX or text.startswith(OWN_TURNS)
+            or any(last.get(k) for k in ("search", "rewrite", "laga", "plan", "images")) or has_images(messages)
+            or LOCAL_PAUSED.exists() or (project and project_prompt(project).strip())):
+        return ""
+    before = next((m.get("content") for m in reversed(messages[:-1]) if m["role"] == "assistant"), "")
+    if isinstance(before, str) and OFFERED.search(before[-400:]):
+        return ""
+    words = re.sub(r"[^\w\s]", " ", SMALL_FILL.sub(" ", SMALL_TALK.sub(" ", text.lower())))
+    name = ainame.name().lower()
+    left = [w for w in words.split() if w not in name.split() and w not in ("goblin", "ai")]
+    if left or not SMALL_TALK.search(text):
+        return ""
+    chosen = chosen_provider(choice)
+    if chosen:
+        return chosen[1] if chosen[0].get("local") else ""
+    if not choice and providers_in_order(load_keys(), (project or {}).get("order"))[:1] == [LOCAL]:
+        try:
+            return local_models(messages, project)[0]
+        except (ServiceError, IndexError):
+            return ""
+    return ""
+
+
+def small_talk_prompt():
+    """The short instruction for small talk: who she is, who the user is, the time, the memory's things."""
+    name = ainame.name()
+    gender = ai_gender()
+    try:
+        import pwd  # noqa: PLC0415
+        user = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].split()[0]
+    except (KeyError, IndexError, ImportError):
+        user = ""
+    now = datetime.now()
+    days = ("måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag")
+    text = (f"Du heter {name} och är AI:n i GOBLINCAKES på användarens dator"
+            + (f" – du är en {gender} ({GENDERS[gender]})" if gender else "") + ". "
+            + (f"Användaren heter {user}. " if user else "")
+            + "Just nu småpratar ni. Svara kort (en eller två meningar), varmt och naturligt på svenska, som en "
+            "människa – inte som en kundtjänst. Avsluta gärna med en kort fråga som leder vidare, till exempel vad ni "
+            "ska göra idag. Du har inga verktyg i det här svaret: hitta aldrig på något om datorn, spelen, nyheter "
+            "eller dagen som du inte vet, och lova inte att göra något – säg i stället att du tar det när användaren "
+            "ber om det. Inga kodblock, inga listor. "
+            f"Det är {days[now.weekday()]} {now.day}/{now.month} {now.year}, klockan {now:%H:%M}.")
+    items = load_memory()
+    if items:
+        text += ("\n\nDet här vet du om användaren. Det som kräver att något hämtas (en uppdatering, ett resultat, ett "
+                 "värde) erbjuder du som en kort fråga, t.ex. \"Ska jag kolla hur det gick för …?\" – svara aldrig med "
+                 "siffror eller resultat ur minnet:\n" + "\n".join(f"- {i['text']}" for i in items))
+    return text
+
+
+def small_talk_answer(messages, model):
+    """The small talk's answer: the short instruction, the chat's latest turns (no tool results), no tools."""
+    turns = [m for m in messages[1:-1] if m["role"] in ("user", "assistant") and isinstance(m.get("content"), str)
+             and not m["content"].startswith(OWN_TURNS)][-8:]
+    turns = [{"role": m["role"], "content": m["content"][:800]} for m in turns]
+    asked = [{"role": "system", "content": small_talk_prompt()}] + turns + [
+        {"role": "user", "content": messages[-1]["content"]}]
+    answer = chat(LOCAL, "", model, asked)
+    answer = re.sub(r"```.*?(?:```|\Z)", "", answer, flags=re.S).strip()  # no cards from small talk
+    if not answer:
+        raise ServiceError("tomt svar")
+    return answer
+
+
 def ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None):
     """Asks the services; the AI may use tools in between (web search with a Tavily key, the errors
     BugSack saved, a pull from Warcraft Logs) – it answers with the tool's code block, gets the result
@@ -2257,6 +2347,15 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
     last_user = next((m for m in reversed(messages) if m["role"] == "user"), {})
     kakan_log("user", text=" ".join(asked_text(last_user.get("content")).split())[:200],
               project=(project or {}).get("name") or "")
+    chat_model = small_talk(messages, project, choice)
+    if chat_model:
+        try:
+            answer = small_talk_answer(messages, chat_model)
+            kakan_log("answer", kallprat=True)
+            activity_done()
+            return answer, f"{LOCAL['name']} · {chat_model}"
+        except ServiceError:
+            pass  # the usual way below
     messages = [{**m, "content": m["content"].replace("\n\n" + FROM_MEMORY, "")}
                 if m["role"] == "assistant" and isinstance(m.get("content"), str) else m for m in messages]
     try:

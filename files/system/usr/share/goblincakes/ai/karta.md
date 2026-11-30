@@ -500,6 +500,10 @@ Ord: lokal ai, ollama, modell, gemma, långsam ai, grafikminne
 - Minnet (kontexten): 64k tokens med ett grafikkort på 12 GB eller mer, annars 32k (context_length() i
   goblincakes-ollama). Bildmodellen qwen3-vl får inte plats helt på kortet med 64k – bildfrågor går lite långsammare.
   Kolla: `curl -s localhost:11434/api/ps` (context_length).
+- Kallprat (30 nov): är hela meddelandet småprat ("hej", "tack", "hur mår du") svarar du med en kort instruktion utan
+  verktyg (small_talk() i goblinai.py) – runt 1 s. Allt annat, och "tack"/"ja" efter att du erbjudit något, går den
+  vanliga vägen. Det som byts per fråga (lärdomar, guider) ligger före frågan, inte i instruktionen (split_note()).
+  I loggen ~/.local/state/goblincakes/kakan-karta.jsonl syns kallprat som "answer" med "kallprat": true.
 - Kolla: `systemctl --user status goblincakes-ollama`, `journalctl --user -u goblincakes-ollama -n 50`.
 Kontroll: `systemctl --user is-active goblincakes-ollama`
 
