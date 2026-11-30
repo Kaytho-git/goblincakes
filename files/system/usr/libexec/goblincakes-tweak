@@ -271,6 +271,28 @@ for o in outputs:
                 }); });" >/dev/null 2>&1 || true
         }
         installed() { rpm -q kdepim-addons >/dev/null 2>&1; }
+        merkuro_select() { # "Personlig kalender" ticked in Merkuro's list and in the clock's PIM events, once
+            # (30 Nov: Kakan's event was in Akonadi but neither showed it – both lists were empty, and empty =
+            # nothing). Its number from Akonadi's database; not found = left alone (the notice says to tick it).
+            # A list that already has something, or a change later, is theirs.
+            local done_flag="${XDG_STATE_HOME:-$HOME/.local/state}/goblincakes/calendar-selected"
+            local cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+            local sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/akonadi/mysql.socket" id=""
+            [ -e "$done_flag" ] && return 0
+            for _ in $(seq 30); do
+                id=$(mariadb -S "$sock" akonadi -N -B -e "SELECT c.id FROM CollectionTable c JOIN ResourceTable r
+                    ON r.id = c.resourceId WHERE r.name = 'akonadi_ical_resource_0' AND c.parentId IS NULL LIMIT 1" \
+                    2>/dev/null) && [ -n "$id" ] && break
+                sleep 2
+            done
+            case $id in ''|*[!0-9]*) return 0 ;; esac
+            grep -q '^Selection=.' "$cfg/merkuro.calendarrc" 2>/dev/null ||
+                kwriteconfig6 --file "$cfg/merkuro.calendarrc" --group GlobalCollectionSelection --key Selection "c$id"
+            # The clock box's calendar (plasmashell's own PIMEventsPlugin list) – read when plasmashell starts
+            [ -n "$(kreadconfig6 --file "$cfg/plasmashellrc" --group PIMEventsPlugin --key calendars)" ] ||
+                kwriteconfig6 --file "$cfg/plasmashellrc" --group PIMEventsPlugin --key calendars "$id"
+            mkdir -p "$(dirname "$done_flag")" && touch "$done_flag"
+        }
         wait_rpm_ostree() { # an update running (Config, goblin update, the automatic one): rpm-ostree
             # refuses a second job ("Transaction in progress") – wait for it, max 30 min
             for _ in $(seq 180); do
@@ -283,10 +305,11 @@ sys.exit(0 if json.load(sys.stdin).get("transaction") else 1)' || return 0
         finish_on() { # the packages are there: start it all, once
             setsid -f akonadictl start >/dev/null 2>&1 < /dev/null || true
             clock_plugin add
+            merkuro_select  # before Merkuro opens – it writes its own selection back when it closes
             setsid -f merkuro-calendar >/dev/null 2>&1 < /dev/null || true
             mkdir -p "$(dirname "$ready")" && touch "$ready"
             notify-send -a "GOBLINCAKES" -i view-calendar "Kalender med konton" \
-                "Lägg till dina kalendrar i Merkuro (Inställningar → kalenderkällor): Google loggar du in på direkt, Outlook/Hotmail med kalenderns ICS-länk (Outlook → Kalender → Dela → Publicera). Händelserna syns när du klickar på klockan." \
+                "Lägg till dina kalendrar i Merkuro (Inställningar → kalenderkällor) och bocka i dem i listan till vänster: Google loggar du in på direkt, Outlook/Hotmail med kalenderns ICS-länk (Outlook → Kalender → Dela → Publicera). Händelserna syns när du klickar på klockan." \
                 >/dev/null 2>&1 || true
         }
         case $cmd in
@@ -294,7 +317,7 @@ sys.exit(0 if json.load(sys.stdin).get("transaction") else 1)' || return 0
             apply)
                 [ -e "$flag" ] || exit 0
                 if installed; then
-                    [ -e "$ready" ] || finish_on
+                    if [ -e "$ready" ]; then merkuro_select; else finish_on; fi
                 elif ! rpm-ostree status --json 2>/dev/null | grep -q '"kdepim-addons"'; then
                     # Switched on before 11 Oct, when the packages were in the image: off again,
                     # with a word on how to get it back (it takes a download and a restart now)

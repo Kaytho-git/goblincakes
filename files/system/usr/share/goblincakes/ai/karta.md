@@ -364,6 +364,9 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   Spel (goblin plays ord, startar efter 8 s) och goblin-kommandon (läsande direkt, andra = Tillåt-kort).
   Kalendern: händelser skrivs i Merkuros fil (~/.config/akonadi_ical_resource_0rc → Path), Akonadi läser in dem själv;
   påminnelserna visas av kalendarac (pgrep kalendarac).
+  Syns en händelse inte i Merkuro eller klockrutan fast den står i filen: kalendern är inte förbockad – Merkuro:
+  ~/.config/merkuro.calendarrc Selection=c<nr>, klockrutan: ~/.config/plasmashellrc [PIMEventsPlugin] calendars=<nr>
+  (tomt = inget visas; goblincakes-tweak apply calendar sätter dem en gång).
   Påminnelser och bevakningar (ai/reminders.py, tjänsten goblincakes-kakan-vakt.service tittar var 15:e s):
   påminn <när> ; <text> (notis med ljud, även under spel, "Om 10 min"-knapp), bevaka steam|uppdatering|nedladdning|
   stängt X|startat X|sida X [ord] (väntar tills spelet är stängt), bevaka antifusk (stående, se Grafikkort), fråga <när> ; <frågan> (du svarar då, svaret som
