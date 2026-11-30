@@ -1170,6 +1170,8 @@ Ikoner för egna program: symbolen för programmet stor och i programmets egen f
 ### KWin-skriptets delar
 KWin-skriptet `files/system/usr/share/kwin/scripts/goblincakes-windows/` sköter: Config i mitten, spel/regler till skärm, rutor, webbappar, AppGrid, goblin graph/GoblinAmp-platser.
 
+- **Uppladdningen försöker igen (30 nov):** `retry_push_count: "2"` i build.yml (BlueBuild-actionens `--retry-push --retry-count`, standard 0). Orsak: dedea56 byggdes klart men ghcr.io svarade 400 (en HTML-sida) efter ~15 min uppladdning. Bara pushen görs om; värsta fallet ~30 min längre. Ej sett i ett riktigt omförsök än.
+
 ### Andra byggflöden
 `build-iso.yml` (ISO, söndagar, release `iso`), `build-usb-creator.yml` (release `usb-skaparen`), `build-firefox-theme.yml`, `build-chrome-theme.yml` (Chrome-tema, release `chrome-tema` – höj `version` i manifesten vid ändring). `build-thunderbird-theme.yml` (Thunderbird-tema, release `thunderbird-tema`, grep "Thunderbird-temat").
 

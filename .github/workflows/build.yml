@@ -117,6 +117,9 @@ jobs:
           pr_event_number: ${{ github.event.number }}
           skip_checkout: "true" # checked out above, with the news commits
           chunkah: ${{ matrix.chunkah }} # see the matrix above
+          # 30 Nov: ghcr.io answered 400 after a 15-min upload and the whole build failed – only the push is tried
+          # again (two more times), not the build
+          retry_push_count: "2"
 
           # enabled by default, disable if your image is small and you want faster builds
           maximize_build_space: true
