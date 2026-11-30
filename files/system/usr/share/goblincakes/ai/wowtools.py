@@ -1243,6 +1243,35 @@ def _v(x):
     return "–" if x is None else x
 
 
+def last_played(R):
+    """"När spelade jag wow senast?" (30 Nov): the latest raid evening and the latest key on their own lines with the
+    date – the whole summary had both under "din senaste statistik" as if they were one evening."""
+    runs = sorted((v for v in R.wow_history().values() if isinstance(v, dict) and v.get("started")),
+                  key=lambda v: -v["started"])
+    if not runs:
+        return "Inga WoW-kvällar sparade än – GoblinRecorder sparar dem när loggen hämtas från Warcraft Logs."
+    day = lambda v: time.strftime("%Y-%m-%d", time.localtime(v["started"]))  # noqa: E731
+    who = lambda v: str(v.get("player", "")).split("-")[0]  # noqa: E731
+    lines = ["Frågan gäller bara NÄR – svara kort med datumen nedan, ingen sammanställning av parses. Raidkvällen och "
+             "nyckeln är olika dagar: blanda inte ihop dem.",
+             f"Senast spelat (det som finns i Warcraft Logs): {day(runs[0])} ({who(runs[0])})"]
+    raid = next((v for v in runs if v.get("kind") != "mplus"), None)
+    if raid:
+        evening = [v for v in runs if v.get("kind") != "mplus" and day(v) == day(raid) and who(v) == who(raid)]
+        bosses = list(dict.fromkeys(v.get("name", "?") for v in reversed(evening)))
+        kills = sum(v.get("result") == "kill" for v in evening)
+        lines.append(f"Senaste raidkvällen: {day(raid)} ({who(raid)}, {raid.get('difficulty') or '?'}) – "
+                     f"{', '.join(bosses)}; {kills} kills av {len(evening)} pulls")
+    keys = [v for v in runs if v.get("kind") == "mplus"]
+    if keys:
+        latest = [v for v in keys if day(v) == day(keys[0])]
+        lines.append(f"Senaste nycklarna: {day(keys[0])} ({who(keys[0])}) – "
+                     + ", ".join(f"{v.get('name', '?')} +{v.get('level')} ({'i tid' if v.get('result') in ('kill', 'timed') else 'inte i tid'})"
+                                 for v in reversed(latest)))
+    lines.append("Spel utan logg till Warcraft Logs syns inte här.")
+    return "\n".join(lines)
+
+
 def wow_stats(query):
     """Goblin AI's ```wowstats tool (22 Oct, the user's wish): your parses per boss and dungeon, kills,
     item level – put together from GoblinRecorder's history (recorder.wow_overview), no calls."""
@@ -1253,6 +1282,8 @@ def wow_stats(query):
     except Exception:  # noqa: BLE001
         pass
     q = (query or "").lower()
+    if "senast spela" in q:
+        return last_played(R)
     days = int(m.group(1)) if (m := re.search(r"(\d+)\s*dag", q)) else 0
     folder = R.load_config()["folder"]
     o = R.wow_overview(folder, "", days)

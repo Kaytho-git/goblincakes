@@ -768,7 +768,10 @@ Svara då med BARA ett kodblock märkt ```sök med en kort sökfråga (gärna p�
 World of Warcraft latest patch notes
 ```
 Du får sedan sökresultaten och svarar användaren utifrån dem. Sök inte för sådant du redan vet säkert
-(allmän kunskap, recept, texter, Linux-kommandon). Högst {limit} sökningar per fråga."""
+(allmän kunskap, recept, texter, Linux-kommandon). Högst {limit} sökningar per fråga.
+Gäller frågan användaren själv ("när spelade jag…", "min senaste…") finns svaret i hens egna siffror, inte på
+nätet – sök inte då. Kan frågan betyda båda (t.ex. "hur går det i WoW?" – dina siffror eller nyheter om spelet?),
+fråga tillbaka med en kort mening i stället för att gissa eller göra båda."""
 
 SEARCH_LIMIT = 3
 
@@ -2771,6 +2774,17 @@ KEY_Q = re.compile(r"\b(?:senaste|sista|förra|vår|dagens|kvällens)\s+(?:m\+\s
                    r"|(?<!\w)m\+|\bmythic\s*(?:\+|plus)", re.I)
 
 
+# "När spelade jag wow senast?" (30 Nov): the search ran first ("senast") and the answer mixed the raid evening
+# with the key two weeks later – the tool's short answer instead, no search
+LAST_PLAYED = re.compile(r"\b(?:när|vilken dag|vilket datum)\b.{0,40}\b(?:spela\w*|körde|raid\w*)\b.{0,40}\bsenast\b"
+                         r"|\bsenast\b.{0,30}\b(?:spela\w*|körde)\b", re.I)
+WOW_WORDS = re.compile(r"\b(?:wow|warcraft|raid\w*|nyck\w*|keys?|m\+|mythic\w*|dungeon\w*)", re.I)
+
+
+def last_played_question(question):
+    return isinstance(question, str) and bool(LAST_PLAYED.search(question[:300]) and WOW_WORDS.search(question[:300]))
+
+
 # Only words about the fight itself – "länk" made "ge mig en länk till mina bilder map" fetch Ula'tek again (25 Oct)
 FOLLOW_UP = re.compile(r"\b(?:loggen|logg|pullen|killen|wipen|striden|bossen|raiden|samma pull)\b", re.I)
 
@@ -2786,6 +2800,8 @@ def own_fight(question, tools, messages=None):
         # Anti-cheat/Secure Boot: the map's part first (the model test 7 Nov: no model looked anything up and two of four
         # explained Secure Boot wrongly – "the game needs signed drivers")
         return "goblincakes", "anticheat secure boot easy anti-cheat"
+    if last_played_question(question) and "wowstats" in tools:
+        return "wowstats", "senast spelat"
     bosses = [b for b in own_bosses() if len(b) >= 4]
     boss = max((b for b in bosses if b in low), key=len, default="")
     if not boss and KEY_Q.search(low) and not PARSE_WORDS.search(low) and "warcraftlogs" in tools:
@@ -2988,7 +3004,7 @@ def own_data_question(question, tools):
         return False
     text = question[:600]
     if any(t in tools for t in OWN_TOOLS) and (OWN_DATA.search(text) or OWN_FIGHT.search(text) or KEY_Q.search(text)
-                                               or any(b in text.casefold() for b in own_bosses() if len(b) >= 4)):
+                                               or last_played_question(text) or any(b in text.casefold() for b in own_bosses() if len(b) >= 4)):
         return True
     if "sport" in tools:
         try:
@@ -3324,6 +3340,19 @@ SOURCE_NAMES = {"sport": "ESPN (lagens tabeller)", "wowstats": "dina WoW-siffror
                 "lagg": "lagmätningen (Meta+Shift+L)", "byggstatus": "GitHub (byggen och byggloggen)",
                 "wowapi": "WoW:s API (spelets lista och Blizzards dokumentation)",
                 "notis": "Goblin AI:s kontroll just nu (rösten / efter uppdateringen)"}
+
+
+def used_web_sources(sources, answer, question):
+    """The web pages, unless the answer came from the user's own numbers and says nothing from them (30 Nov: five
+    Reddit/FZ links under "När spelade jag wow senast?", answered from WoW Stats). A page counts as used when a
+    word of 5+ letters from its title or excerpt – not one from the question – is in the answer."""
+    own = [t for t, _, r in getattr(LAST, "done", []) if t in OWN_TOOLS and not str(r).startswith("gick inte")]
+    if not own or not sources or not isinstance(answer, str):
+        return sources
+    words = lambda t: {w.casefold() for w in re.findall(r"[^\W\d_]{5,}", t or "")}  # noqa: E731
+    asked = words(question if isinstance(question, str) else "")
+    said = words(re.sub(r"\]\([^)]*\)", "]", answer.split("**Källor:**", 1)[0]))
+    return [s for s in sources if (words(s.get("title", "")) | words(s.get("content", ""))) - asked & said]
 
 
 def local_sources():
@@ -4433,6 +4462,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                          + f"Användarens fråga var: \"{question}\"\n"
                          "Svara nu på den frågan utifrån det här (eller använd ett verktyg till)."})
     answer = strip_internal(answer)
+    sources = used_web_sources(sources, answer, question)
     for url in re.findall(r"https://www\.warcraftlogs\.com/reports/[\w#=]+",
                           " ".join(str(t) for _, _, t in getattr(LAST, "done", []))):
         if url not in (s["url"] for s in sources):
