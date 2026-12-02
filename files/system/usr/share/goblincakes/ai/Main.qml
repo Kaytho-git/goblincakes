@@ -1425,13 +1425,47 @@ Window {
                 id: panelHead
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: 36
-                Text {
+                // ▣ ◈ ◉ are drawn, not typed: IBM Plex Mono lacks them, and the fallback font's other measures put the
+                // glyph a bit high or low in the heading (2 Dec, the user: "sitter lite avigt"). Other marks ("/") stay text.
+                Item {
                     id: panelMark
+                    readonly property bool drawn: ["▣", "◈", "◉"].indexOf(panel.mark) >= 0
+                    readonly property real side: Math.round(G.Type.label * 0.85)
                     anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                    text: panel.mark
-                    color: accent.text
-                    font.family: "IBM Plex Mono"
-                    font.pixelSize: G.Type.label
+                    width: drawn ? side : panelMarkText.implicitWidth
+                    height: drawn ? side : panelMarkText.implicitHeight
+                    Text {
+                        id: panelMarkText
+                        visible: !panelMark.drawn
+                        text: panel.mark
+                        color: accent.text
+                        font.family: "IBM Plex Mono"
+                        font.pixelSize: G.Type.label
+                    }
+                    Item {   // ▣ ◉: a frame with a filled middle; ◈ the same turned 45°
+                        visible: panelMark.drawn
+                        anchors.centerIn: parent
+                        width: panel.mark === "◈" ? Math.round(panelMark.side * 0.75) : panelMark.side
+                        height: width
+                        rotation: panel.mark === "◈" ? 45 : 0
+                        antialiasing: true
+                        Rectangle {
+                            anchors.fill: parent
+                            color: "transparent"
+                            border.width: 1.5
+                            border.color: accent.text
+                            radius: panel.mark === "◉" ? width / 2 : 0
+                            antialiasing: true
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Math.round(parent.width * 0.42)
+                            height: width
+                            color: accent.text
+                            radius: panel.mark === "◉" ? width / 2 : 0
+                            antialiasing: true
+                        }
+                    }
                 }
                 Text {
                     anchors { left: panelMark.right; leftMargin: 8; right: panelNote.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
@@ -1494,15 +1528,28 @@ Window {
             property bool dim: false     // "+ Öppna mapp …"
             property bool showMark: !dim
             property bool gear: false    // ⚙ on hover (a Kakan project's settings)
+            property bool draggable: false   // MAPPAR: drag a row up or down to sort (2 Dec, the user's wish)
+            property bool dragging: false
+            property int dropEdge: 0     // where a dragged row would land: -1 = above this one, 1 = below, 0 = not here
             signal clicked()
             signal gearClicked()
+            signal dragMoved(real y)     // y in the row's parent
+            signal dropped()
             width: parent ? parent.width : 200
             height: 30
             color: chosen ? "#12203A" : prowArea.containsMouse || prowGearArea.containsMouse ? "#111A2A" : "transparent"
+            opacity: dragging ? 0.45 : 1
             Rectangle {
                 visible: prow.chosen
                 width: 2
                 height: parent.height
+                color: accent.color
+            }
+            Rectangle {   // the drop line
+                visible: prow.dropEdge !== 0
+                y: prow.dropEdge < 0 ? 0 : parent.height - height
+                width: parent.width
+                height: 2
                 color: accent.color
             }
             Rectangle {
@@ -1533,10 +1580,24 @@ Window {
             }
             MouseArea {
                 id: prowArea
+                property real pressY: 0
                 anchors.fill: parent
                 hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: prow.clicked()
+                preventStealing: prow.draggable   // the list's Flickable would take the drag (the wheel still scrolls)
+                cursorShape: prow.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                onPressed: mouse => pressY = mouse.y
+                onPositionChanged: mouse => {
+                    if (!prow.draggable || !pressed)
+                        return;
+                    if (!prow.dragging && Math.abs(mouse.y - pressY) > 6)
+                        prow.dragging = true;
+                    if (prow.dragging)
+                        prow.dragMoved(mapToItem(prow.parent, mouse.x, mouse.y).y);
+                }
+                onReleased: if (prow.dragging) prow.dropped()
+                onCanceled: if (prow.dragging) prow.dropped()
+                onClicked: if (!prow.dragging) prow.clicked()
+                onPressedChanged: if (!pressed) Qt.callLater(() => prow.dragging = false)
             }
             Text {
                 id: prowGear
@@ -1682,14 +1743,31 @@ Window {
                         width: projFlick.width
                         GroupLabel { text: "MAPPAR" }
                         Repeater {
+                            id: folderRep
+                            property int dragFrom: -1
+                            property int dragTo: -1
                             model: win.folders
                             PanelRow {
                                 id: folderRow
                                 required property var modelData
+                                required property int index
                                 text: modelData.name
                                 note: modelData.exists ? "" : "finns inte"
                                 chosen: folderMenu.visible && folderMenu.folder.path === modelData.path
+                                draggable: win.folders.length > 1
+                                dropEdge: folderRep.dragFrom < 0 || folderRep.dragTo !== index || folderRep.dragTo === folderRep.dragFrom ? 0
+                                        : folderRep.dragTo < folderRep.dragFrom ? -1 : 1
                                 onClicked: folderMenu.openAt(folderRow, modelData)
+                                onDragMoved: y => {
+                                    const first = folderRep.itemAt(0);
+                                    folderRep.dragFrom = index;
+                                    folderRep.dragTo = Math.max(0, Math.min(folderRep.count - 1, Math.floor((y - first.y) / height)));
+                                }
+                                onDropped: {
+                                    if (folderRep.dragFrom >= 0 && folderRep.dragTo >= 0 && folderRep.dragTo !== folderRep.dragFrom)
+                                        backend.moveFolder(folderRep.dragFrom, folderRep.dragTo);
+                                    folderRep.dragFrom = folderRep.dragTo = -1;
+                                }
                             }
                         }
                         PanelRow {

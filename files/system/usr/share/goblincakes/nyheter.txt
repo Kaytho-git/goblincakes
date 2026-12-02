@@ -1,3 +1,4 @@
+2026-12-02  Goblin AI: ändra ordning på dina mappar under Projekt genom att dra dem upp eller ner. Dashboarden visar dem i samma ordning. De små märkena framför Projekt, Modeller och Kakan sitter nu mitt i raden.
 2026-12-02  GoblinUp i dashboarden: sökrutan är borttagen eftersom WowUps sökning inte gav några träffar. Nya tillägg letar du upp med knappen "Hitta nya tillägg i WowUp", som öppnar WowUp – sök under Get Addons där.
 2026-11-30  Goblin AI: med din lokala AI ser du Kakans svar ord för ord medan hon skriver det, i stället för att allt kommer på en gång. Frågar du i snabbrutan (Meta+§) öppnas fönstret redan vid första ordet.
 2026-11-30  Kakan: säger du hej tar hon upp det som är nytt sedan sist – det du har i kalendern idag, gårdagens raid eller nyckel, CS2-matcher, bygget – och frågar om du vill att hon tittar närmare. Hon gör inget förrän du svarar ja.

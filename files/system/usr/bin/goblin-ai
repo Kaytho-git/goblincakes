@@ -2420,6 +2420,15 @@ class Backend(QObject):
             _save_folders(folders)
             self.foldersChanged.emit()
 
+    @Slot(int, int)
+    def moveFolder(self, src, dst):
+        """MAPPAR sorted by dragging (2 Dec): the row at src lands at dst, the order is saved."""
+        folders = _load_folders()
+        if 0 <= src < len(folders) and 0 <= dst < len(folders) and src != dst:
+            folders.insert(dst, folders.pop(src))
+            _save_folders(folders)
+            self.foldersChanged.emit()
+
     @Slot(str)
     def removeFolder(self, path):
         _save_folders([p for p in _load_folders() if p != path])
