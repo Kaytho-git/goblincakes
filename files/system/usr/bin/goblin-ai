@@ -2572,6 +2572,17 @@ class Backend(QObject):
         goblinai.save_projects(self._projects)
         self.projectsChanged.emit()
 
+    @Slot(str, str)
+    def moveProject(self, project_id, to_id):
+        """PROJEKT sorted by dragging (2 Dec): the project lands where to_id stands, the order is saved."""
+        ids = [p["id"] for p in self._projects]
+        if project_id in ids and to_id in ids and project_id != to_id:
+            dst = ids.index(to_id)
+            moved = self._projects.pop(ids.index(project_id))
+            self._projects.insert(dst, moved)
+            goblinai.save_projects(self._projects)
+            self.projectsChanged.emit()
+
     @Slot(str, bool)
     def deleteProject(self, project_id, with_chats):
         self._projects = [p for p in self._projects if p["id"] != project_id]
@@ -2727,7 +2738,10 @@ class Backend(QObject):
         old = self._project_of(self.LEARN_PROJECT)
         if old:
             project = dict(old, instructions=learn.TUTOR_PROMPT, order=order or old["order"])
-        self._projects = [p for p in self._projects if p["id"] != self.LEARN_PROJECT] + [goblinai.clean_project(project)]
+        if old:   # stays where the user put it (PROJEKT can be sorted, 2 Dec)
+            self._projects = [goblinai.clean_project(project) if p["id"] == self.LEARN_PROJECT else p for p in self._projects]
+        else:
+            self._projects = self._projects + [goblinai.clean_project(project)]
         goblinai.save_projects(self._projects)
         self.projectsChanged.emit()
 

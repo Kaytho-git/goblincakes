@@ -1786,14 +1786,31 @@ Window {
                             }
                         }
                         Repeater {
+                            id: projRep
+                            property int dragFrom: -1
+                            property int dragTo: -1
                             model: win.projects
                             PanelRow {
                                 required property var modelData
+                                required property int index
                                 readonly property bool active: modelData.id === backend.currentProject
                                 text: modelData.name
                                 note: modelData.order === "local-only" ? "lokalt" : (modelData.files || []).length ? modelData.files.length + " filer" : ""
                                 chosen: active
                                 gear: true
+                                draggable: win.projects.length > 1   // sorted like MAPPAR (2 Dec); "Inget projekt" stays first
+                                dropEdge: projRep.dragFrom < 0 || projRep.dragTo !== index || projRep.dragTo === projRep.dragFrom ? 0
+                                        : projRep.dragTo < projRep.dragFrom ? -1 : 1
+                                onDragMoved: y => {
+                                    const first = projRep.itemAt(0);
+                                    projRep.dragFrom = index;
+                                    projRep.dragTo = Math.max(0, Math.min(projRep.count - 1, Math.floor((y - first.y) / height)));
+                                }
+                                onDropped: {
+                                    if (projRep.dragFrom >= 0 && projRep.dragTo >= 0 && projRep.dragTo !== projRep.dragFrom)
+                                        backend.moveProject(win.projects[projRep.dragFrom].id, win.projects[projRep.dragTo].id);
+                                    projRep.dragFrom = projRep.dragTo = -1;
+                                }
                                 onClicked: {
                                     backend.selectProject(active ? "" : modelData.id);
                                     win.view = backend.hasKeys ? "chat" : "settings";
