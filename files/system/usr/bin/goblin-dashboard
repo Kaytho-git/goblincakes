@@ -149,7 +149,7 @@ class Backend(QObject):
 
     KEYS = ("apps", "bottom", "windows", "system", "top", "player", "quota", "projects", "project", "trayBox", "tools",
             "wow", "cs2", "builds", "buildSteps", "reports", "own", "browse", "batteries", "notices", "recorder",
-            "wowup", "wowupAct", "wowupHits", "blizzard")
+            "wowup", "wowupAct", "blizzard")
 
     def __init__(self):
         super().__init__()
@@ -256,8 +256,8 @@ class Backend(QObject):
 
     @Slot(str, str, str, str)
     def wowup(self, what, a="", b="", c=""):
-        """A GoblinUp button: check | update-all [client] | update <id> | search <client> <text> | install <client>
-        <text> <name> | open – in the background; wowupAct = {busy, what, name} while it runs, then the answer."""
+        """A GoblinUp button: check | update-all [client] | update <id> | ignore | remove | open – in the background;
+        wowupAct = {busy, what, name} while it runs, then the answer. (The search and install went 2 Dec.)"""
         if what == "open":
             self._later(lambda: None if "wowup" in self.test else dash.wowup_act("open", timeout=10).get("why"))
             return
@@ -265,14 +265,14 @@ class Backend(QObject):
             self.said.emit("GoblinUp gör redan något – vänta tills det är klart")
             return
         # update/remove/check: a = the add-on's id (check: or nothing = all), c = its name (only for the line
-        # "Uppdaterar …"); ignore: b = on|off; install: c = the hit's name
+        # "Uppdaterar …"); ignore: b = on|off
         if what in ("update", "remove", "check"):
             args = [what] + ([a] if a else [])
         elif what == "ignore":
             args = [what, a, b]
         else:
             args = [x for x in (what, a, b, c) if x]
-        label = c if what in ("update", "install", "remove", "ignore", "check") else b if what == "search" else ""
+        label = c if what in ("update", "remove", "ignore", "check") else ""
         self.data["wowupAct"] = json.dumps({"busy": True, "what": what, "name": label}, ensure_ascii=False)
         self.changed.emit("wowupAct")
 
@@ -284,8 +284,6 @@ class Backend(QObject):
                 out = dash.wowup_act(*args)
             out["what"] = what
             out.setdefault("name", label)
-            if what == "search":
-                self.arrived.emit("wowupHits", json.dumps(out, ensure_ascii=False))
             return dict(out, busy=False)
         self.job("wowupAct", work)
 

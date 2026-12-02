@@ -40,13 +40,11 @@ Window {
     property var tools: ({})
     property var wow: ({})
     property var blizzard: ({})        // Blizzard's API (18 Nov): {configured, chars {player: …}, world} – blizzard.py
-    // GoblinUp (18 Nov): WowUp's add-ons (goblincakes-wowup status), what a button is doing, the search's hits
+    // GoblinUp (18 Nov): WowUp's add-ons (goblincakes-wowup status), what a button is doing (the search went 2 Dec)
     property var wowup: ({})
     property var wowupAct: ({})
-    property var wowupHits: ({})
     property string upClient: ""       // the chosen game version (retail | forever …) – "" = the first
     property int upSel: 0              // the marked row
-    property bool upHits: false        // the search's hits instead of the list
     readonly property var upClients: wowup.clients || []
     readonly property var upCurrent: upClients.find(c => c.id === upClient) || upClients[0] || ({ "rows": [], "outside": [], "updates": 0 })
     readonly property var upRow: (upCurrent.rows || [])[upSel] || null
@@ -3122,7 +3120,7 @@ Window {
                 visible: win.mid === "goblinup"
                 anchors { top: searchRow.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom
                           leftMargin: 28; rightMargin: 28; bottomMargin: 16 }
-                onVisibleChanged: if (visible) { win.upHits = false; upList.forceActiveFocus(); }
+                onVisibleChanged: if (visible) upList.forceActiveFocus()
                 readonly property string state: win.wowup.game ? "game" : win.wowup.connected ? "on" : win.wowup.running ? "plain" : "off"
                 readonly property var cols: [Math.max(200, width - 640), 170, 220, 120, 130]
 
@@ -3144,7 +3142,7 @@ Window {
                                     minWidth: 92
                                     primary: modelData.id === win.upCurrent.id
                                     text: modelData.name + " · " + modelData.rows.length
-                                    onClicked: { win.upClient = modelData.id; win.upSel = 0; win.upHits = false; }
+                                    onClicked: { win.upClient = modelData.id; win.upSel = 0; }
                                 }
                             }
                         }
@@ -3189,18 +3187,12 @@ Window {
                             onClicked: win.upDo("open")
                         }
                     }
-                    G.FlatField {
-                        id: upSearch
+                    // Finding and installing new add-ons happens in WowUp's own window (2 Dec: WowUp's search
+                    // came back empty after WowUp had been hidden a while – even in its own window)
+                    FlatButton {
                         anchors.right: parent.right
-                        width: Math.min(360, parent.width - 560)
-                        height: 40
-                        fontSize: G.Type.body
-                        hint: "Sök eller installera tillägg …  (Enter)"
-                        onAccepted: if (text.trim() !== "" && !win.upBusy && upView.state !== "game") {
-                            win.upHits = true;
-                            win.upDo("search", win.upCurrent.id, text.trim());
-                        }
-                        Keys.onEscapePressed: { if (text !== "") text = ""; else upList.forceActiveFocus(); win.upHits = false; }
+                        text: "Hitta nya tillägg i WowUp"
+                        onClicked: win.upDo("open")
                     }
                 }
 
@@ -3210,7 +3202,7 @@ Window {
                     anchors { top: upActions.bottom; topMargin: 10 }
                     height: visible ? 22 : 0
                     spacing: 10
-                    visible: win.upBusy || win.wowupAct.ok === false || (win.wowupAct.ok === true && win.wowupAct.what !== "search")
+                    visible: win.upBusy || win.wowupAct.ok === false || win.wowupAct.ok === true
                     G.LiveTag { visible: win.upBusy; anchors.verticalCenter: parent.verticalCenter; tone: accent.text }
                     SubTitle {
                         anchors.verticalCenter: parent.verticalCenter
@@ -3220,15 +3212,14 @@ Window {
                                               "remove": "Tar bort " + (win.wowupAct.name || "") + " …",
                                               "update-all": "Uppdaterar alla …",
                                               "update": "Uppdaterar " + (win.wowupAct.name || "") + " …",
-                                              "search": "Söker …", "install": "Installerar " + (win.wowupAct.name || "") + " …" })[win.wowupAct.what]
+                                            })[win.wowupAct.what]
                                               + "   WowUp gör jobbet i bakgrunden"
                             : win.wowupAct.ok === false ? (win.wowupAct.why || "Det gick inte.")
                             : ({ "check": win.wowupAct.name ? win.wowupAct.name + ": " + (win.wowupAct.update ? "uppdatering finns (" + win.wowupAct.latest + ")" : "senaste versionen") : "Kollat.",
                                  "ignore": (win.wowupAct.name || "") + ": " + (win.wowupAct.result || "klart"),
                                  "remove": (win.wowupAct.name || "") + ": " + (win.wowupAct.result || "klart"),
                                  "update-all": "Uppdaterat.", "update": (win.wowupAct.name || "") + ": " + (win.wowupAct.result || "klart"),
-                                 "search": win.wowupAct.note || "",
-                                 "install": (win.wowupAct.name || "") + ": " + (win.wowupAct.result || "klart") })[win.wowupAct.what] || ""
+                               })[win.wowupAct.what] || ""
                     }
                 }
 
@@ -3236,18 +3227,16 @@ Window {
                 Row {
                     id: upCols
                     anchors { top: upNote.bottom; topMargin: 12 }
-                    visible: !win.upHits
                     HeadCell { width: upView.cols[0]; leftPadding: 12; horizontalAlignment: Text.AlignLeft; text: "TILLÄGG" }
                     HeadCell { width: upView.cols[1]; horizontalAlignment: Text.AlignLeft; text: "AV" }
                     HeadCell { width: upView.cols[2]; horizontalAlignment: Text.AlignLeft; text: "VERSION" }
                     HeadCell { width: upView.cols[3]; horizontalAlignment: Text.AlignLeft; text: "KÄLLA" }
                     HeadCell { width: upView.cols[4]; horizontalAlignment: Text.AlignLeft; text: "STATUS" }
                 }
-                Rectangle { id: upRule; anchors { top: upCols.bottom; topMargin: 8 } width: parent.width; height: 1; color: "#1E2A40"; visible: !win.upHits }
+                Rectangle { id: upRule; anchors { top: upCols.bottom; topMargin: 8 } width: parent.width; height: 1; color: "#1E2A40" }
 
                 ListView {
                     id: upList
-                    visible: !win.upHits
                     anchors { top: upRule.bottom; left: parent.left; right: parent.right; bottom: upDetail.top; bottomMargin: 12 }
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -3265,7 +3254,6 @@ Window {
                     }
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_R && !win.upBusy) { win.upDo("check"); event.accepted = true; }
-                        else if (event.key === Qt.Key_Slash) { upSearch.field.forceActiveFocus(); event.accepted = true; }
                         else if (event.key === Qt.Key_Escape) { if (upMenu.visible) upMenu.visible = false; else win.back(); event.accepted = true; }
                         else if (event.key === Qt.Key_Menu && win.upRow) { upMenu.openAt(Qt.point(upView.cols[0] / 2, upList.y + 40 * (win.upSel + 1) - upList.contentY), win.upRow); event.accepted = true; }
                     }
@@ -3336,55 +3324,7 @@ Window {
                     }
                     FastWheel { flick: upList }
                 }
-                FlatScrollBar { flick: upList; visible: !win.upHits }
-
-                // The search's hits (WowUp's Get Addons)
-                Item {
-                    id: upHitsBox
-                    visible: win.upHits
-                    anchors { top: upNote.bottom; topMargin: 12; left: parent.left; right: parent.right; bottom: upDetail.top; bottomMargin: 12 }
-                    Row {
-                        id: upHitsHead
-                        spacing: 12
-                        SubTitle { anchors.verticalCenter: parent.verticalCenter
-                                   text: "SÖKNING I WOWUP · " + win.upCurrent.name + (win.wowupHits.hits ? " · " + win.wowupHits.hits.length + " träffar" : "") }
-                        FlatButton { small: true; text: "Tillbaka till listan"; onClicked: { win.upHits = false; upList.forceActiveFocus(); } }
-                    }
-                    ListView {
-                        id: upHitList
-                        anchors { top: upHitsHead.bottom; topMargin: 12; left: parent.left; right: parent.right; bottom: parent.bottom }
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: win.upBusy && win.wowupAct.what === "search" ? [] : (win.wowupHits.hits || [])
-                        delegate: Rectangle {
-                            required property var modelData
-                            width: upHitList.width
-                            height: 52
-                            color: upHitArea.containsMouse ? "#101A2C" : "transparent"
-                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#141C2C" }
-                            MouseArea { id: upHitArea; anchors.fill: parent; hoverEnabled: true }
-                            Column {
-                                anchors { left: parent.left; leftMargin: 12; right: upHitDl.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                Cell { width: parent.width; horizontalAlignment: Text.AlignLeft; font.weight: Font.Medium; text: modelData.name }
-                                Cell { width: parent.width; horizontalAlignment: Text.AlignLeft; color: "#8B98AD"; font.pixelSize: 12
-                                       text: [modelData.author, modelData.provider, modelData.released].filter(x => x).join(" · ") }
-                            }
-                            Cell { id: upHitDl; anchors { right: upHitButton.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                                   width: 130; color: "#8B98AD"; font.family: "IBM Plex Mono"; font.pixelSize: 13; text: modelData.downloads }
-                            FlatButton {
-                                id: upHitButton
-                                anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                                small: true
-                                minWidth: 104
-                                enabledState: !modelData.installed && !win.upBusy
-                                text: modelData.installed ? "Installerat" : "Installera"
-                                onClicked: win.upDo("install", win.upCurrent.id, win.wowupHits.name || upSearch.text.trim(), modelData.name)
-                            }
-                        }
-                        FastWheel { flick: upHitList }
-                    }
-                    FlatScrollBar { flick: upHitList }
-                }
+                FlatScrollBar { flick: upList }
 
                 // The marked add-on
                 Rectangle {
@@ -3392,7 +3332,7 @@ Window {
                     anchors { bottom: upKeys.top; bottomMargin: 10 }
                     width: parent.width
                     height: visible ? 64 : 0
-                    visible: !!win.upRow && !win.upHits
+                    visible: !!win.upRow
                     color: "#0E1420"
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
@@ -3527,7 +3467,7 @@ Window {
                     anchors.bottom: parent.bottom
                     spacing: 18
                     Repeater {
-                        model: [["↑↓", "välj"], ["Enter", "uppdatera"], ["/", "sök"], ["R", "kolla"], ["Tab", "byt spelversion"], ["Esc", "tillbaka"]]
+                        model: [["↑↓", "välj"], ["Enter", "uppdatera"], ["R", "kolla"], ["Tab", "byt spelversion"], ["Esc", "tillbaka"]]
                         Text {
                             required property var modelData
                             textFormat: Text.StyledText

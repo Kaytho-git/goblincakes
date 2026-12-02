@@ -372,7 +372,8 @@ def _goblin(args):
         return ""  # only the check; fixa/ångra change kernel arguments
     if p[0] in {"tillägg", "tillagg", "addons", "addon", "goblinup", "up"} and (
             len(p) == 1 or p[1] in {"lista", "list", "status", "sök", "sok", "search", "uppdateringar", "patch"}):
-        return ""  # GoblinUp (18 Nov): the list, WowUp's search and the patch + list (25 Nov) only read; kolla/uppdatera/installera get Tillåt
+        return ""  # GoblinUp (18 Nov): the list and the patch + list (25 Nov) only read; "sök" only says where to search
+        # since 2 Dec (the search went); kolla/uppdatera/öppna get Tillåt
     return "" if p[0] in {"screen", "tile", "discord", "frames"} and len(p) == 1 else f"goblin {p[0]}"
 
 
@@ -499,7 +500,7 @@ READ = {
 LIBEXEC_READ = {
     "goblincakes-device-battery": only(), "goblincakes-discord-voice": only(), "goblincakes-ai-activity": only(),
     "goblincakes-gameguard": lambda a: "" if a == ["status"] else "gameguard ändrar",
-    "goblincakes-wowup": lambda a: "" if a in ([], ["status"], ["text"], ["text", "lista"]) or a[:2] in (["text", "sök"], ["search"])
+    "goblincakes-wowup": lambda a: "" if a in ([], ["status"], ["text"], ["text", "lista"]) or a[:2] == ["text", "sök"]
                          else "wowup ändrar",
     "goblincakes-vencord": lambda a: "" if a == ["status"] else "vencord ändrar",
     "goblincakes-ianseo": lambda a: "" if len(a) == 2 and a[0] in ("network", "internet") and a[1] in ("status", "url")

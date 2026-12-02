@@ -1739,9 +1739,10 @@ DESK_FNS = [
             "direkt (nyheter, screen, tile layouts, frames …) och `tile open <layout>` (fönsterlayouter); de som "
             "ändrar något (update, färg, dock reset …) blir ett Tillåt-kort åt användaren. WoW-tilläggen (GoblinUp, "
             "WowUp gör jobbet): `tillägg` = listan och vilka som har uppdateringar (direkt), `tillägg uppdateringar` = "
-            "spelets patch mot Blizzards senaste + tilläggen (direkt), `tillägg sök <text>` "
-            "(direkt), `tillägg uppdatera alla` / `tillägg uppdatera <namn>` / `tillägg installera <namn>` / "
-            "`tillägg kolla [namn]` / `tillägg ignorera <namn> [av]` / `tillägg ta bort <namn>` (Tillåt-kort). Inte medan WoW körs.",
+            "spelets patch mot Blizzards senaste + tilläggen (direkt), `tillägg uppdatera alla` / "
+            "`tillägg uppdatera <namn>` / `tillägg kolla [namn]` / `tillägg ignorera <namn> [av]` / "
+            "`tillägg ta bort <namn>` / `tillägg öppna` (Tillåt-kort). Inte medan WoW körs. Nya tillägg söker och "
+            "installerar användaren själv i WowUps fönster, fliken Get Addons – du kan inte söka eller installera.",
             {"kommando": ("Kommandot utan `goblin`, t.ex. `nyheter 5`, `screen`, `tile open raid`, `update`", True)},
             lambda a: f"goblin {look_arg(a, 'kommando')}"),
     look_fn("kalender_visa", "Visar vad som står i användarens kalender (Merkuro) de närmaste dagarna, med påminnelser.",

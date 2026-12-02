@@ -693,20 +693,19 @@ Ord: goblinup, uppdatera tilläggen, uppdatera addons, nya tillägg, installera 
   Blizzards öppna lista (eu.patch.battle.net:1119/<wow|wowf>/versions, sparas 10 min i ~/.cache/goblincakes/wow-patch.json)
   + WowUps tillägg (WowUp kollar först, ca 5 s). Patchen hämtar Battle.net – du kan inte installera den. Tilläggen:
   namnen, sedan "Ska jag uppdatera dem?" → `goblin tillägg uppdatera alla` (Tillåt). `goblincakes-wowup patch` = JSON.
-- Kommandot: `goblin tillägg` (listan), `goblin tillägg uppdateringar` (patch + tillägg), `goblin tillägg sök [forever] <text>`, `goblin tillägg uppdatera [namn|alla]`,
-  `goblin tillägg installera [forever] <namn>`, `goblin tillägg kolla [namn]`, `goblin tillägg ignorera <namn> [av]`,
-  `goblin tillägg ta bort <namn>`, `goblin tillägg öppna` (namn i både Retail och Forever = Retail; `forever <namn>`
-  = det i Forever). I dashboarden: högerklick på ett tillägg = Kolla, Uppdatera, Ignorera, Tilläggets sida, Ta bort. Du: listan och
-  sökningen direkt, resten blir ett Tillåt-kort.
+- Kommandot: `goblin tillägg` (listan), `goblin tillägg uppdateringar` (patch + tillägg), `goblin tillägg uppdatera [namn|alla]`,
+  `goblin tillägg kolla [namn]`, `goblin tillägg ignorera <namn> [av]`, `goblin tillägg ta bort <namn>`, `goblin tillägg öppna`
+  (namn i både Retail och Forever = Retail; `forever <namn>` = det i Forever). I dashboarden: högerklick på ett tillägg =
+  Kolla, Uppdatera, Ignorera, Tilläggets sida, Ta bort. Du: listan direkt, resten blir ett Tillåt-kort.
+- Nya tillägg: ingen sökning eller installation härifrån (borttagen 2 dec – WowUps sökning gav inga träffar när WowUp
+  legat dolt länge, inte ens i dess eget fönster). Användaren öppnar WowUp (dashboardens "Hitta nya tillägg i WowUp" eller
+  `goblin tillägg öppna`) och söker under Get Addons. `goblin tillägg sök` svarar bara det.
 - Hjälparen /usr/libexec/goblincakes-wowup (status = JSON). Läser ~/.config/WowUpCf/addons.json (WowUp skriver den efter
   varje kontroll; clientType 0 = Retail, 10 = Forever; providerName Unknown = "utanför WowUp", t.ex. användarens egna
   tillägg som inte kommer från WowUp – de uppdateras inte härifrån). Styr via Chromes fjärrstyrningsport, bara för den här
   datorn: WowUp startas med `--remote-debugging-port=9233 --remote-debugging-address=127.0.0.1 --disable-background-timer-throttling` (flaggan: utan den går GoblinUp väldigt långsamt när WowUp legat dolt > 5 min) (autostarten från Config,
   spelvakten, goblincakes-refresh.sh lägger till den i gamla autostartposter). Körs WowUp utan port startar hjälparen om
   det (SIGINT) med porten när en knapp trycks.
-- Sökningen (och installera, som söker först) fungerar bara en stund efter att användaren själv haft WowUp öppet
-  (CurseForge via Overwolf, reklamen ska ha synts). Annars svarar WowUp "No addons found": då öppnas WowUps fönster på
-  Get Addons och svaret säger att hen ska söka där – säg det, försök inte igen och gissa inte att tillägget inte finns.
 - Inget görs medan WoW körs (spelvakten stänger WowUp då). "Hittar inte WowUps knapp … WowUp kan ha bytt utseende" =
   en WowUp-uppdatering har ändrat fönstret: säg det och be användaren skicka till Claude – gissa inte.
 - Kolla: `goblincakes-wowup status`, `curl -s http://127.0.0.1:9233/json/version` (ska nämna WowUp),
