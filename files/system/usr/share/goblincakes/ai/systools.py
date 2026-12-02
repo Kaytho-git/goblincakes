@@ -466,10 +466,13 @@ def free_space():
 
 
 def find_places():
-    """FIND_PLACES + the plugged-in disks – punkt 3 (25 Oct): free paths."""
-    return FIND_PLACES + disks()
+    """FIND_PLACES + the plugged-in disks – punkt 3 (25 Oct): free paths. Flatpak's folders moved to another
+    disk (Config → Var programmen ligger, 2 Dec) are mounts that `find -xdev` stops at: searched on their own."""
+    moved = [p for p in (HOME / ".var/app", HOME / ".local/share/flatpak") if os.path.ismount(p)]
+    return FIND_PLACES + moved + disks()
 FIND_SKIP = ("/proc", "/sys", "/dev", "/run", str(HOME / ".cache"), str(HOME / ".local/share/Trash"),
-             str(HOME / ".ssh"), str(HOME / ".gnupg"), str(HOME / ".local/share/keyrings"))
+             str(HOME / ".ssh"), str(HOME / ".gnupg"), str(HOME / ".local/share/keyrings"),
+             "*/.goblincakes-program")  # the disk copy of the moved programs: found at their home paths instead
 # A key inside an ordinary file (recorder.json's cs2Token, OBS's password): the value is hidden
 SECRET_VALUE = re.compile(r"((?:token|secret|passw\w*|api[_-]?key|\w*key|auth\w*|cookie|bearer)\w*[\"']?\s*[:=]\s*[\"']?(?:(?:bearer|basic|token)\s+)?)"
                           r"([^\s\"',;}]{6,})", re.I)

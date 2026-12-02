@@ -1,0 +1,504 @@
+#!/usr/bin/env python3
+"""Flatpak programs and their data on another disk – GOBLINCAKES Config → Program →
+"Var programmen ligger" (2 Dec).
+
+    goblincakes-program-disk status [--json]   system disk, the disks that can take the programs, where they are
+    goblincakes-program-disk move <disk>        copy ~/.local/share/flatpak and ~/.var/app to <disk> (a mount
+                                                point) and mount them back on their old places
+    goblincakes-program-disk cleanup            remove the old copy on the system disk (after a restart)
+    goblincakes-program-disk back               copy them back to the system disk and stop mounting the disk copy
+
+Nothing changes the paths: Flatpak, Config, Kakan, Dashboard, the kids' mode and GoblinRecorder all use
+~/.local/share/flatpak and ~/.var/app directly, so the copies on the other disk are bind-mounted onto the
+same folders (/etc/fstab, a block between BEGIN/END below). The disk itself is mounted at boot on the place
+udisks gives it now (/run/media/<user>/<name>), so Steam libraries and everything else pointing there stay
+right; `nofail` + a short device timeout = the computer starts even without it. The empty folders under the
+mounts are made immutable (chattr +i): without the disk the programs are missing, but nothing gets installed
+on the system disk by mistake. The old folders stay as <folder>-gammal until `cleanup`.
+
+The copying runs as root (pkexec, polkit org.goblincakes.program-disk) because only root keeps the SELinux
+labels (flatpak_home_t …): copied as the user they become unlabeled_t (tried 2 Dec). Lines starting with
+"@@ " are status for the Config window.
+"""
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+SELF = os.path.realpath(__file__)  # /usr/libexec/… (polkit org.goblincakes.program-disk); the repo's copy when tried from there
+FSTAB = Path(os.environ.get("GOBLINCAKES_PROGRAM_DISK_FSTAB", "/etc/fstab"))
+BEGIN = "# BEGIN goblincakes-program-disk"
+END = "# END goblincakes-program-disk"
+DIRS = ((".local/share/flatpak", "flatpak"), (".var/app", "var-app"))  # in the home → name on the disk
+OLD = "-gammal"
+STORE = ".goblincakes-program"  # on the disk: <disk>/.goblincakes-program/<user>/<name>
+LINUX_FS = {"ext4", "ext3", "btrfs", "xfs", "f2fs"}
+MARGIN = 5 << 30  # free space left on the disk after the copy
+
+
+def say(text):
+    try:
+        print("@@ " + text, flush=True)
+    except OSError:  # the Config window went away: the work goes on (root_user ignores its signals)
+        pass
+
+
+def fail(text, code=1):
+    say(text)
+    try:
+        print(text, file=sys.stderr, flush=True)
+    except OSError:
+        pass
+    sys.exit(code)
+
+
+def run(args, **kw):
+    return subprocess.run(args, capture_output=True, text=True, stdin=subprocess.DEVNULL, **kw)
+
+
+def gb(n):
+    return f"{n / 1e9:.1f}".replace(".", ",") + " GB"
+
+
+# ── Reading the system ─────────────────────────────────────────
+
+def user_home(uid):
+    entry = pwd.getpwuid(uid)
+    return entry.pw_name, Path(os.path.realpath(entry.pw_dir))
+
+
+def mount_of(path):
+    """(target, source device without [subvol], fstype, uuid) of the file system holding path."""
+    out = run(["findmnt", "-n", "-J", "-o", "TARGET,SOURCE,FSTYPE,UUID", "-T", str(path)]).stdout
+    try:
+        fs = json.loads(out)["filesystems"][0]
+    except (ValueError, KeyError, IndexError):
+        return None
+    return fs["target"], re.sub(r"\[.*\]$", "", fs.get("source") or ""), fs.get("fstype") or "", fs.get("uuid") or ""
+
+
+def is_mountpoint(path):
+    return run(["findmnt", "-n", "--mountpoint", str(path)]).returncode == 0
+
+
+def du(path):
+    """Bytes in path (apparent size, hard links once – the Flatpak repo is full of them)."""
+    if not Path(path).exists():
+        return 0
+    out = run(["du", "-xsb", str(path)]).stdout.split()
+    return int(out[0]) if out and out[0].isdigit() else 0
+
+
+def free_bytes(path):
+    st = os.statvfs(path)
+    return st.f_bavail * st.f_frsize, st.f_blocks * st.f_frsize
+
+
+def fstab_lines():
+    try:
+        return FSTAB.read_text().splitlines()
+    except OSError:
+        return []
+
+
+def fstab_block():
+    """The lines between BEGIN and END (without them), or None."""
+    lines = fstab_lines()
+    if BEGIN not in lines or END not in lines:
+        return None
+    return lines[lines.index(BEGIN) + 1:lines.index(END)]
+
+
+def unescape(field):
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), field)
+
+
+def escape(path):
+    return str(path).replace("\\", "\\134").replace(" ", "\\040").replace("\t", "\\011")
+
+
+def moved_state(user, home):
+    """{"disk": mount point, "ours": True if the disk line is ours} from the fstab block, or None."""
+    block = fstab_block()
+    if block is None:
+        return None
+    disk, ours = "", False
+    for line in block:
+        if line.startswith("#") or not line.strip():
+            continue
+        f = line.split()
+        if len(f) >= 4 and "bind" in f[3].split(","):
+            req = [o for o in f[3].split(",") if o.startswith("x-systemd.requires-mounts-for=")]
+            if req:
+                disk = unescape(req[0].split("=", 1)[1])
+        elif len(f) >= 2:
+            ours = True
+    return {"disk": disk, "ours": ours}
+
+
+def in_fstab(mountpoint):
+    """Is something already mounted at mountpoint from /etc/fstab (outside our block)?"""
+    block = fstab_block() or []
+    for line in fstab_lines():
+        if line in block or line.startswith("#") or not line.strip():
+            continue
+        f = line.split()
+        if len(f) >= 2 and unescape(f[1]).rstrip("/") == str(mountpoint).rstrip("/"):
+            return True
+    return False
+
+
+def running_apps():
+    """Flatpak programs running now (all of them use ~/.var/app, the user's also ~/.local/share/flatpak)."""
+    out = run(["flatpak", "ps", "--columns=application"]).stdout.split()
+    names = []
+    for app in dict.fromkeys(out):
+        name = app.rsplit(".", 1)[-1]
+        for d in (Path.home() / ".local/share/flatpak/exports/share/applications",
+                  Path("/var/lib/flatpak/exports/share/applications")):
+            try:
+                for line in (d / f"{app}.desktop").read_text(errors="replace").splitlines():
+                    if line.startswith("Name="):
+                        name = line[5:].strip()
+                        break
+                break
+            except OSError:
+                continue
+        names.append(name)
+    return names
+
+
+def candidate_disks(user, home, need):
+    """Mounted disks that can take the programs: the user's /run/media disks (we mount them at boot)
+    and disks already in fstab under /mnt or /var/mnt."""
+    home_src = (mount_of(home) or ("", "", "", ""))[1]
+    out = run(["findmnt", "-J", "-l", "-o", "TARGET,SOURCE,FSTYPE"]).stdout
+    try:
+        fss = json.loads(out)["filesystems"]
+    except (ValueError, KeyError):
+        fss = []
+    disks = []
+    for fs in fss:
+        target = fs["target"]
+        if not (target.startswith(f"/run/media/{user}/") or re.match(r"^/(var/)?mnt/[^/]+$", target)) \
+                or "/." in target:
+            continue
+        if target.startswith("/run/") and target.count("/") != 4:
+            continue
+        source = re.sub(r"\[.*\]$", "", fs.get("source") or "")
+        if not source.startswith("/dev/") or source == home_src:
+            continue
+        try:
+            free, size = free_bytes(target)
+        except OSError:
+            continue
+        entry = {"path": target, "name": Path(target).name, "fstype": fs.get("fstype") or "",
+                 "free": free, "size": size, "ok": True, "why": "",
+                 "linux": (fs.get("fstype") or "") in LINUX_FS}
+        if entry["fstype"] not in LINUX_FS:
+            entry.update(ok=False, why=entry["fstype"].upper() + " kan inte ha Linux-program – bara ext4, btrfs eller xfs")
+        elif not target.startswith("/run/media/") and not in_fstab(target):
+            entry.update(ok=False, why="Monteras inte när datorn startar")
+        elif need and free < need + MARGIN:
+            entry.update(ok=False, why=f"För lite plats ({gb(free)} ledigt, behöver {gb(need + MARGIN)})")
+        disks.append(entry)
+    return disks
+
+
+def cmd_status(as_json):
+    user, home = pwd.getpwuid(os.getuid()).pw_name, Path(os.path.realpath(Path.home()))
+    free, size = free_bytes(home)
+    state = moved_state(user, home)
+    info = {"system": {"free": free, "size": size, "used": size - free,
+                       "percent": round(100 * (size - free) / size) if size else 0},
+            "moved": state is not None, "disk": (state or {}).get("disk", ""),
+            "mounted": False, "missing": False, "old": 0, "need": 0, "disks": [],
+            "running": running_apps()}
+    if state:
+        info["mounted"] = all(is_mountpoint(home / rel) for rel, _ in DIRS)
+        info["missing"] = not info["mounted"]
+        info["name"] = Path(info["disk"]).name
+        info["old"] = sum(du(str(home / rel) + OLD) for rel, _ in DIRS)
+    else:
+        info["need"] = sum(du(home / rel) for rel, _ in DIRS)
+        info["disks"] = candidate_disks(user, home, info["need"])
+    if as_json:
+        print(json.dumps(info))
+        return
+    s = info["system"]
+    print(f"Systemdisken: {s['percent']} % full ({gb(s['free'])} ledigt av {gb(s['size'])})")
+    if state:
+        print(f"Programmen ligger på {info['disk']}" + ("" if info["mounted"] else " – disken saknas just nu!"))
+        if info["old"]:
+            print(f"Gamla kopian på systemdisken: {gb(info['old'])} (goblincakes-program-disk cleanup tar bort den)")
+    else:
+        print(f"Programmen ligger på systemdisken: {gb(info['need'])}")
+        for d in info["disks"]:
+            print(f"  {d['path']}: {gb(d['free'])} ledigt" + ("" if d["ok"] else f" – {d['why']}"))
+    if info["running"]:
+        print("Igång (stängs före en flytt): " + ", ".join(info["running"]))
+
+
+# ── As root ─────────────────────────────────────────────────
+
+def rsync(src, dst, done, total, label, extra=()):
+    """Copy src/ into dst/ keeping hard links, ACLs, xattrs (SELinux labels) and owners; "@@" progress
+    over the whole move (done/total bytes before and in all)."""
+    Path(dst).mkdir(parents=True, exist_ok=True)
+    proc = subprocess.Popen(["rsync", "-aHAX", "--numeric-ids", "--info=progress2", "--no-inc-recursive",
+                             *extra, f"{src}/", f"{dst}/"],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                            env={**os.environ, "LC_ALL": "C"})
+    last, buf, tail = -1, b"", []
+    while True:
+        chunk = proc.stdout.read1(4096) if hasattr(proc.stdout, "read1") else proc.stdout.read(4096)
+        if not chunk:
+            break
+        buf += chunk
+        parts = re.split(rb"[\r\n]", buf)
+        buf = parts.pop()
+        for part in parts:
+            text = part.decode(errors="replace").strip()
+            m = re.match(r"^([\d,.]+)\s+(\d+)%", text)
+            if m:
+                copied = int(re.sub(r"[,.]", "", m.group(1)))
+                pct = min(99, int(100 * (done + copied) / total)) if total else 0
+                if pct != last:
+                    last = pct
+                    say(f"{label} {pct} %")
+            elif text:
+                tail = (tail + [text])[-5:]
+    if proc.wait() != 0:
+        print("\n".join(tail), file=sys.stderr)
+        return False
+    return True
+
+
+def differences(src, dst):
+    out = run(["rsync", "-aHAXn", "--numeric-ids", "--delete", "--out-format=%n", f"{src}/", f"{dst}/"])
+    return [l for l in out.stdout.splitlines() if l.strip() and l.strip() != "./"] if out.returncode == 0 else ["(rsync)"]
+
+
+def copy_checked(pairs, label):
+    """Copy every (src, dst) – files only in dst are removed – then check that nothing differs (a program
+    updating itself meanwhile = one more pass). False = not the same."""
+    total = sum(du(s) for s, _ in pairs) or 1
+    done = 0
+    for src, dst in pairs:
+        if not rsync(src, dst, done, total, label, ("--delete",)):
+            return False
+        done += du(src)
+    for _ in range(2):
+        diff = [d for s, t in pairs for d in differences(s, t)]
+        if not diff:
+            return True
+        say("Några filer ändrades under kopieringen – kopierar dem igen")
+        for src, dst in pairs:
+            if not rsync(src, dst, 0, 1, "Kopierar igen…", ("--delete",)):
+                return False
+    return False
+
+
+def write_block(lines):
+    """Replace (or add, or with lines=None remove) our block in fstab; the old one is kept as fstab.goblincakes-bak."""
+    old = fstab_lines()
+    if BEGIN in old and END in old:
+        old = old[:old.index(BEGIN)] + old[old.index(END) + 1:]
+    new = old + ([BEGIN, *lines, END] if lines is not None else [])
+    shutil.copy2(FSTAB, str(FSTAB) + ".goblincakes-bak")
+    tmp = Path(str(FSTAB) + ".goblincakes-ny")
+    tmp.write_text("\n".join(new) + "\n")
+    shutil.copymode(FSTAB, tmp)
+    run(["chcon", "--reference", str(FSTAB), str(tmp)])
+    os.replace(tmp, FSTAB)
+    run(["systemctl", "daemon-reload"])
+
+
+def immutable(path, on):
+    run(["chattr", "+i" if on else "-i", str(path)])
+
+
+def root_user():
+    uid = os.environ.get("PKEXEC_UID")
+    if os.geteuid() != 0 or not uid or not uid.isdigit():
+        fail("Körs bara genom pkexec (goblincakes-program-disk move/back/cleanup).", 2)
+    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM, signal.SIGPIPE):  # half a move is worse than none
+        signal.signal(sig, signal.SIG_IGN)
+    return int(uid), *user_home(int(uid))
+
+
+def root_move(disk):
+    uid, user, home = root_user()
+    disk = Path(os.path.realpath(disk))
+    if moved_state(user, home):
+        fail("Programmen ligger redan på en annan disk.")
+    choice = [d for d in candidate_disks(user, home, 0) if d["path"] == str(disk)]
+    if not choice or not is_mountpoint(disk):
+        fail(f"{disk} är inte en inkopplad disk som kan ta programmen.")
+    if not choice[0]["ok"]:
+        fail(choice[0]["why"])
+    sources = [home / rel for rel, _ in DIRS]
+    for src in sources:
+        if Path(str(src) + OLD).exists():
+            fail(f"{src}{OLD} finns redan – ta bort eller döp om den först.")
+        if is_mountpoint(src):
+            fail(f"{src} är redan en montering.")
+    say("Räknar hur mycket som ska flyttas…")
+    need = sum(du(s) for s in sources)
+    free, _ = free_bytes(disk)
+    if free < need + MARGIN:
+        fail(f"För lite plats på {disk.name}: {gb(free)} ledigt, behöver {gb(need + MARGIN)}.")
+    store = disk / STORE / user
+    if store.exists() and any(store.iterdir()):
+        fail(f"{store} finns redan på disken – ta bort den först.")
+    for src in sources:
+        if not src.exists():  # a new user without ~/.var/app yet
+            src.mkdir(parents=True)
+            os.chown(src, uid, pwd.getpwuid(uid).pw_gid)
+    (disk / STORE).mkdir(exist_ok=True)
+    os.chmod(disk / STORE, 0o755)
+    pairs = [(home / rel, store / name) for rel, name in DIRS]
+    if not copy_checked(pairs, "Kopierar programmen till " + disk.name + "…"):
+        shutil.rmtree(store, ignore_errors=True)
+        fail("Kopieringen gick inte att göra klart – inget är ändrat. Kopian på disken är borttagen.")
+    # The SELinux labels came along (the Flatpak folder is flatpak_home_t, not unlabeled_t)
+    label = run(["stat", "-c", "%C", str(store / "flatpak")]).stdout.strip()
+    if "unlabeled_t" in label:
+        shutil.rmtree(store, ignore_errors=True)
+        fail("Disken tog inte emot SELinux-märkningen – inget är ändrat.")
+
+    say("Ställer in att disken monteras när datorn startar…")
+    _, source, fstype, uuid = mount_of(disk)
+    lines = [f"# {user}: Flatpak-programmen och deras data ligger på {disk.name} "
+             "(GOBLINCAKES Config → Program → Var programmen ligger)"]
+    if not in_fstab(disk):
+        if not uuid:
+            fail("Disken har inget UUID – går inte att montera den när datorn startar.")
+        options = "nosuid,nodev,nofail,x-systemd.device-timeout=10s" + (",errors=remount-ro" if fstype.startswith("ext") else "")
+        lines.append(f"UUID={uuid} {escape(disk)} {fstype} {options} 0 0")
+    req = f"x-systemd.requires-mounts-for={escape(disk)}"
+    for (rel, name), src in zip(DIRS, sources):
+        lines.append(f"{escape(store / name)} {escape(src)} none bind,nofail,{req} 0 0")
+    write_block(lines)
+
+    say("Byter till kopian på " + disk.name + "…")
+    moved = []
+    for src in sources:
+        old = Path(str(src) + OLD)
+        st = src.stat()
+        os.rename(src, old)
+        src.mkdir()
+        os.chown(src, st.st_uid, st.st_gid)
+        os.chmod(src, st.st_mode & 0o7777)
+        run(["chcon", "--reference", str(old), str(src)])
+        immutable(src, True)
+        moved.append((src, old))
+        r = run(["mount", str(src)])
+        if r.returncode != 0 or not is_mountpoint(src):
+            print(r.stderr, file=sys.stderr)
+            for s, o in moved:   # back the way it was
+                run(["umount", str(s)])
+                immutable(s, False)
+                if not is_mountpoint(s):
+                    s.rmdir()
+                    os.rename(o, s)
+            write_block(None)
+            shutil.rmtree(store, ignore_errors=True)
+            fail("Det gick inte att montera kopian – allt är tillbaka som förut.")
+    say(f"Klart – programmen ligger nu på {disk.name}. Starta om och kolla att allt fungerar; "
+        "sedan kan den gamla kopian tas bort.")
+
+
+def root_cleanup():
+    uid, user, home = root_user()
+    if not moved_state(user, home):
+        fail("Programmen ligger på systemdisken – det finns ingen gammal kopia att ta bort.")
+    for rel, _ in DIRS:
+        if not is_mountpoint(home / rel):
+            fail("Kopian på den andra disken är inte monterad just nu – den gamla tas inte bort.")
+    for rel, _ in DIRS:
+        old = Path(str(home / rel) + OLD)
+        if old.is_dir() and not old.is_symlink() and not is_mountpoint(old):
+            say(f"Tar bort den gamla kopian ({rel})…")
+            r = run(["rm", "-rf", "--one-file-system", "--", str(old)])
+            if r.returncode != 0:
+                fail("Kunde inte ta bort " + str(old) + ": " + r.stderr.strip()[:200])
+    say("Klart – den gamla kopian är borttagen.")
+
+
+def root_back():
+    uid, user, home = root_user()
+    state = moved_state(user, home)
+    if not state:
+        fail("Programmen ligger redan på systemdisken.")
+    disk = Path(state["disk"])
+    sources = [home / rel for rel, _ in DIRS]
+    if not all(is_mountpoint(s) for s in sources):
+        fail(f"Disken {disk.name} är inte inkopplad – programmen kan inte hämtas tillbaka nu.")
+    store = disk / STORE / user
+    pairs = [(store / name, Path(str(home / rel) + OLD)) for rel, name in DIRS]
+    need = sum(du(s) for s, _ in pairs) - sum(du(o) for _, o in pairs)
+    free, _ = free_bytes(home)
+    if need > 0 and free < need + (2 << 30):
+        fail(f"För lite plats på systemdisken: {gb(free)} ledigt, behöver {gb(need + (2 << 30))}.")
+    if not copy_checked(pairs, "Kopierar tillbaka till systemdisken…"):
+        fail("Kopieringen tillbaka gick inte att göra klart – programmen ligger kvar på " + disk.name + ".")
+    say("Byter tillbaka till systemdisken…")
+    for src in sources:
+        r = run(["umount", str(src)])
+        if r.returncode != 0:
+            fail("Något använder programmen just nu – stäng dem och prova igen. (" + r.stderr.strip()[:120] + ")")
+    for src in sources:
+        immutable(src, False)
+        src.rmdir()
+        os.rename(str(src) + OLD, src)
+    write_block(None)
+    say(f"Tar bort kopian på {disk.name}…")
+    shutil.rmtree(store, ignore_errors=True)
+    try:
+        (disk / STORE).rmdir()
+    except OSError:
+        pass
+    say("Klart – programmen ligger på systemdisken igen.")
+
+
+# ── As the user: checks, then pkexec ─────────────────────────────
+
+def as_root(args, closed=True):
+    running = running_apps() if closed else []
+    if running:
+        fail("Stäng de här programmen först: " + ", ".join(running))
+    proc = subprocess.run(["pkexec", SELF, *args])
+    if proc.returncode in (126, 127):
+        fail("Avbrutet – inget är ändrat.", proc.returncode)
+    sys.exit(proc.returncode)
+
+
+def main(argv):
+    cmd = argv[0] if argv else "status"
+    if cmd == "status":
+        cmd_status("--json" in argv)
+    elif cmd == "move" and len(argv) == 2:
+        as_root(["root-move", argv[1]])
+    elif cmd == "cleanup":
+        as_root(["root-cleanup"], closed=False)
+    elif cmd == "back":
+        as_root(["root-back"])
+    elif cmd == "root-move" and len(argv) == 2:
+        root_move(argv[1])
+    elif cmd == "root-cleanup":
+        root_cleanup()
+    elif cmd == "root-back":
+        root_back()
+    else:
+        print(__doc__.strip().split("\n\n")[1])
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

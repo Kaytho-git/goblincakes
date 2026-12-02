@@ -21,7 +21,7 @@ Window {
 
     // Closed while installing or updating: hide and carry on, notify when finished, then quit
     onClosing: close => {
-        if (page === "install" || updateState === "running") {
+        if (page === "install" || updateState === "running" || backend.programDiskBusy) {
             close.accepted = false;
             hide();
         } else {
@@ -42,6 +42,18 @@ Window {
     property string gpuMessage: ""
     readonly property var anticheat: JSON.parse(backend.anticheat) // Grafik → Easy Anti-Cheat (goblincakes-anticheat check --json)
     property string anticheatMessage: ""
+    // Program → Var programmen ligger (goblincakes-program-disk status --json)
+    readonly property var programDisk: JSON.parse(backend.programDisk)
+    property string programDiskMessage: ""
+    readonly property bool programDiskBusy: backend.programDiskBusy
+    onProgramDiskBusyChanged: {
+        // Closed while moving: the window only hid – say it's finished, then quit
+        if (!programDiskBusy && !visible) {
+            backend.notifyHidden("Flytten av programmen är klar", programDiskMessage, false);
+            if (page !== "install" && updateState !== "running")
+                Qt.quit();
+        }
+    }
     readonly property string mainBrowser: backend.mainBrowser // app id, "" = Firefox
     readonly property var autostart: JSON.parse(backend.autostart) // installed app id → starts at login
     readonly property var fullscreen: JSON.parse(backend.fullscreen) // web app id → opens in fullscreen
@@ -65,6 +77,8 @@ Window {
     readonly property var systemApps: JSON.parse(backend.systemApps)
     property string appFilter: ""
     onTabChanged: {
+        if (tab === "apps")
+            backend.refreshProgramDisk();
         if (tab === "system")
             backend.refreshSystemApps();
         if (tab === "graphics")
@@ -72,6 +86,8 @@ Window {
     }
     Component.onCompleted: {
         zoomer.fit();
+        if (tab === "apps")
+            backend.refreshProgramDisk();
         if (tab === "system")
             backend.refreshSystemApps();
         if (tab === "graphics")
@@ -319,6 +335,9 @@ Window {
         }
         function onAnticheatProgress(text) {
             win.anticheatMessage = text;
+        }
+        function onProgramDiskProgress(text) {
+            win.programDiskMessage = text;
         }
         function onUpdateProgress(frac, title, status) {
             win.updateFrac = frac;
@@ -904,6 +923,217 @@ Window {
                             width: 110
                             text: "Ta bort"
                             onClicked: backend.removeWebapp(parent.modelData.id)
+                        }
+                    }
+                }
+            }
+
+            // ── Var programmen ligger: the Flatpak programs and their data on another disk ──
+            // goblincakes-program-disk copies them (as root, pkexec) and mounts them back on the same
+            // folders, so nothing else changes. Only on computers with another Linux disk (2 Dec).
+            Column {
+                id: pdSection
+                readonly property var pd: win.programDisk
+                readonly property bool loaded: pd.system !== undefined
+                readonly property var disks: pd.disks || []
+                readonly property var running: pd.running || []
+                property string confirm: ""   // "" | <disk path> | "cleanup" | "back"
+                function gbText(n) { return (n / 1e9).toFixed(1).replace(".", ",") + " GB"; }
+                visible: loaded && (!!pd.moved || disks.some(d => d.linux))
+                width: sections.width
+                spacing: 14
+                topPadding: 22
+                bottomPadding: 22
+
+                Text {
+                    text: "VAR PROGRAMMEN LIGGER"
+                    color: "#8B98AD"
+                    font.family: "Chakra Petch"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: G.Type.body
+                    font.letterSpacing: 2.5
+                }
+                Text {
+                    width: parent.width
+                    text: "Programmen från Flatpak och deras inställningar kan ligga på en annan disk än systemet. Det ger plats på systemdisken, och uppdateringar går lättare när den inte är full. Programmen fungerar som vanligt – bara filerna ligger någon annanstans."
+                    color: "#8B98AD"
+                    font.family: "IBM Plex Sans"
+                    font.pixelSize: G.Type.label
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.15
+                }
+
+                Rectangle {
+                    G.Light {}
+                    width: parent.width
+                    height: pdCol.height + 40
+                    color: "#0E1420"
+                    border.width: 1
+                    antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                    border.color: pdSection.confirm !== "" ? accent.color : pdSection.pd.missing ? accent.error : "#1E2A40"
+                    Column {
+                        id: pdCol
+                        x: 22
+                        y: 20
+                        width: parent.width - 44
+                        spacing: 14
+
+                        // The system disk
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: pdSection.loaded
+                                ? "Systemdisken: " + pdSection.pd.system.percent + " % full – " + pdSection.gbText(pdSection.pd.system.free) + " ledigt av " + pdSection.gbText(pdSection.pd.system.size)
+                                : ""
+                            color: pdSection.loaded && pdSection.pd.system.percent >= 85 ? accent.errorBright : "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: G.Type.body
+                        }
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            lineHeight: 1.15
+                            color: pdSection.pd.missing ? accent.errorBright : "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.body
+                            text: pdSection.pd.missing
+                                ? "Programmen ligger på disken " + pdSection.pd.name + ", men den är inte inkopplad just nu. Koppla in den och starta om datorn – tills dess startar inte Flatpak-programmen."
+                                : pdSection.pd.moved
+                                ? "Programmen och deras data ligger på disken " + pdSection.pd.name + "."
+                                  + (pdSection.pd.old > 0 ? " Den gamla kopian (" + pdSection.gbText(pdSection.pd.old) + ") ligger kvar på systemdisken tills du tar bort den. Starta om datorn först och kolla att programmen fungerar." : "")
+                                : "Programmen och deras data tar " + pdSection.gbText(pdSection.pd.need) + " på systemdisken. Välj en disk att flytta dem till:"
+                        }
+
+                        // The disks that can take them
+                        Repeater {
+                            model: pdSection.pd.moved ? [] : pdSection.disks.filter(d => d.linux)
+                            delegate: Rectangle {
+                                required property var modelData
+                                width: pdCol.width
+                                height: 64
+                                color: "#0B111B"
+                                border.width: 1
+                                antialiasing: true
+                                border.color: pdSection.confirm === modelData.path ? accent.color : "#1E2A40"
+                                Column {
+                                    anchors { left: parent.left; leftMargin: 16; right: diskBtn.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                                    spacing: 3
+                                    Text {
+                                        width: parent.width
+                                        elide: Text.ElideRight
+                                        text: modelData.name
+                                        color: "#E6ECF5"
+                                        font.family: "IBM Plex Sans"
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: G.Type.body
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        elide: Text.ElideRight
+                                        text: modelData.ok
+                                            ? pdSection.gbText(modelData.free) + " ledigt av " + pdSection.gbText(modelData.size) + " · " + modelData.fstype
+                                            : modelData.why
+                                        color: modelData.ok ? "#8B98AD" : accent.errorBright
+                                        font.family: "IBM Plex Sans"
+                                        font.pixelSize: G.Type.small
+                                    }
+                                }
+                                FlatButton {
+                                    id: diskBtn
+                                    anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                                    visible: modelData.ok
+                                    enabledState: !win.programDiskBusy && pdSection.running.length === 0
+                                    text: "Flytta hit…"
+                                    onClicked: { win.programDiskMessage = ""; pdSection.confirm = modelData.path; }
+                                }
+                            }
+                        }
+
+                        // What happens – asked once before anything is done
+                        Text {
+                            visible: pdSection.confirm !== ""
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            lineHeight: 1.15
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                            text: pdSection.confirm === "cleanup"
+                                ? "Den gamla kopian på systemdisken tas bort för gott. Gör det bara om du har startat om datorn och programmen fungerar."
+                                : pdSection.confirm === "back"
+                                ? "Programmen kopieras tillbaka till systemdisken (det tar några minuter) och kopian på " + pdSection.pd.name + " tas bort. Flatpak-programmen måste vara stängda. Du skriver ditt lösenord."
+                                : "Programmen och deras data (" + pdSection.gbText(pdSection.pd.need) + ") kopieras till " + pdSection.confirm.split("/").pop()
+                                  + ". Det tar en stund – du kan använda datorn under tiden, men inte Flatpak-programmen. Disken monteras sedan varje gång datorn startar. Den gamla kopian ligger kvar på systemdisken tills du tar bort den. Du skriver ditt lösenord."
+                        }
+
+                        Text {
+                            visible: pdSection.running.length > 0 && !win.programDiskBusy && pdSection.pd.missing !== true
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            color: "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                            text: "Stäng de här programmen först: " + pdSection.running.join(", ") + ". Tryck sedan Kolla igen."
+                        }
+                        Text {
+                            visible: win.programDiskMessage !== "" || (pdSection.loaded === false && backend.programDiskChecking)
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                            text: win.programDiskMessage !== "" ? win.programDiskMessage : "Kollar diskarna…"
+                        }
+
+                        Row {
+                            spacing: 12
+                            FlatButton {
+                                visible: pdSection.confirm !== ""
+                                enabledState: !win.programDiskBusy
+                                text: "Avbryt"
+                                onClicked: pdSection.confirm = ""
+                            }
+                            FlatButton {
+                                visible: pdSection.confirm !== ""
+                                enabledState: !win.programDiskBusy && (pdSection.confirm === "cleanup" || pdSection.running.length === 0)
+                                primary: true
+                                text: pdSection.confirm === "cleanup" ? "Ta bort gamla kopian" : pdSection.confirm === "back" ? "Flytta tillbaka" : "Flytta"
+                                onClicked: {
+                                    win.programDiskMessage = "";
+                                    if (pdSection.confirm === "cleanup")
+                                        backend.cleanupProgramDisk();
+                                    else if (pdSection.confirm === "back")
+                                        backend.backProgramDisk();
+                                    else
+                                        backend.moveProgramDisk(pdSection.confirm);
+                                    pdSection.confirm = "";
+                                }
+                            }
+                            FlatButton {
+                                visible: pdSection.confirm === "" && !!pdSection.pd.moved && pdSection.pd.old > 0 && !pdSection.pd.missing
+                                enabledState: !win.programDiskBusy
+                                text: "Ta bort gamla kopian…"
+                                onClicked: { win.programDiskMessage = ""; pdSection.confirm = "cleanup"; }
+                            }
+                            FlatButton {
+                                visible: pdSection.confirm === "" && !!pdSection.pd.moved && !pdSection.pd.missing
+                                enabledState: !win.programDiskBusy && pdSection.running.length === 0
+                                text: "Flytta tillbaka…"
+                                onClicked: { win.programDiskMessage = ""; pdSection.confirm = "back"; }
+                            }
+                            FlatButton {
+                                visible: pdSection.confirm === "" && (win.programDiskMessage.indexOf("Starta om") >= 0 || !!pdSection.pd.missing)
+                                primary: true
+                                text: "Starta om nu"
+                                onClicked: backend.reboot()
+                            }
+                            FlatButton {
+                                visible: pdSection.confirm === ""
+                                enabledState: !win.programDiskBusy && !backend.programDiskChecking
+                                text: backend.programDiskChecking ? "Kollar…" : "Kolla igen"
+                                onClicked: { win.programDiskMessage = ""; backend.refreshProgramDisk(); }
+                            }
                         }
                     }
                 }

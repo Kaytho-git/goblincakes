@@ -64,6 +64,7 @@ class IconProvider(QQuickImageProvider):
 TWEAK = os.environ.get("GOBLINCAKES_CONFIG_TWEAK", "/usr/libexec/goblincakes-tweak")
 GPU = os.environ.get("GOBLINCAKES_CONFIG_GPU", "/usr/libexec/goblincakes-gpu")
 ANTICHEAT = os.environ.get("GOBLINCAKES_CONFIG_ANTICHEAT", "/usr/libexec/goblincakes-anticheat")
+PROGRAM_DISK = os.environ.get("GOBLINCAKES_CONFIG_PROGRAM_DISK", "/usr/libexec/goblincakes-program-disk")
 BROWSER = os.environ.get("GOBLINCAKES_CONFIG_BROWSER", "/usr/libexec/goblincakes-browser")
 TERMINAL = os.environ.get("GOBLINCAKES_CONFIG_TERMINAL", "/usr/libexec/goblincakes-terminal")
 TERMINALS = ("ghostty", "konsole", "kitty")
@@ -281,6 +282,8 @@ class Config(QObject):
     gpuDone = Signal(bool)  # switch/undo finished, ok
     anticheatChanged = Signal()  # Grafik → Easy Anti-Cheat: the check (goblincakes-anticheat check --json), busy
     anticheatProgress = Signal(str)  # status line while fixing/undoing
+    programDiskChanged = Signal()  # Program → Var programmen ligger: status (goblincakes-program-disk status --json), busy
+    programDiskProgress = Signal(str)  # status line while moving / cleaning up / moving back
     catalogChanged = Signal()
     showTab = Signal(str)  # another start (e.g. the update arrow): show this window on that tab
     checkDone = Signal(str)  # "Kolla efter uppdateringar": goblincakes-updates' JSON ("" = failed)
@@ -362,6 +365,9 @@ class Config(QObject):
         self._anticheat = "{}"  # checked when the Grafik tab opens (pkexec + mokutil: not at start)
         self._anticheat_proc = None
         self._anticheat_checking = False
+        self._program_disk = "{}"  # read when the Program tab opens (du over ~38 GB takes a few seconds)
+        self._program_disk_proc = None
+        self._program_disk_checking = False
         self._poweroff = ""
         self._poweroff_timer = QTimer(self)  # the helper runs on its own (this window may close): read its state
         self._poweroff_timer.timeout.connect(self._read_poweroff)
@@ -1249,6 +1255,82 @@ class Config(QObject):
     @Slot()
     def undoAnticheat(self):
         self._anticheat_run(["undo"])
+
+    # ── Var programmen ligger (Program): the Flatpak programs on another disk ────────
+
+    @Property(str, notify=programDiskChanged)
+    def programDisk(self):
+        return self._program_disk
+
+    @Property(bool, notify=programDiskChanged)
+    def programDiskBusy(self):
+        return self._program_disk_proc is not None
+
+    @Property(bool, notify=programDiskChanged)
+    def programDiskChecking(self):
+        return self._program_disk_checking
+
+    @Slot()
+    def refreshProgramDisk(self):
+        """In the background: sizes, disks and running Flatpaks (nothing changes)."""
+        if self._program_disk_checking:
+            return
+        proc = QProcess(self)
+
+        def finished(*_):
+            try:
+                out = bytes(proc.readAllStandardOutput()).decode(errors="replace").strip()
+            except RuntimeError:  # the window closed while checking
+                return
+            self._program_disk_checking = False
+            self._program_disk = out if out.startswith("{") else "{}"
+            self.programDiskChanged.emit()
+
+        proc.finished.connect(finished)
+        proc.errorOccurred.connect(lambda e: finished() if e == QProcess.FailedToStart else None)
+        self._program_disk_checking = True
+        self.programDiskChanged.emit()
+        proc.start(PROGRAM_DISK, ["status", "--json"])
+
+    def _program_disk_run(self, args):
+        if self._program_disk_proc:
+            return
+        proc = QProcess(self)
+        proc.setProcessChannelMode(QProcess.MergedChannels)
+        last = [""]
+
+        def read():
+            for line in bytes(proc.readAllStandardOutput()).decode(errors="replace").splitlines():
+                print(line, flush=True)
+                if line.startswith("@@ "):
+                    last[0] = line[3:]
+                    self.programDiskProgress.emit(line[3:])
+
+        def finished(code, exit_status):
+            self._program_disk_proc = None
+            if (exit_status != QProcess.NormalExit or code != 0) and not last[0]:
+                self.programDiskProgress.emit("Det gick inte – inget är ändrat")
+            self.refreshProgramDisk()
+
+        proc.readyReadStandardOutput.connect(read)
+        proc.finished.connect(finished)
+        proc.errorOccurred.connect(lambda e: finished(-1, QProcess.CrashExit) if e == QProcess.FailedToStart else None)
+        self._program_disk_proc = proc
+        self.programDiskChanged.emit()
+        proc.start(PROGRAM_DISK, args)
+
+    @Slot(str)
+    def moveProgramDisk(self, disk):
+        """pkexec asks for the password; the helper copies, checks and mounts (may take many minutes)."""
+        self._program_disk_run(["move", disk])
+
+    @Slot()
+    def cleanupProgramDisk(self):
+        self._program_disk_run(["cleanup"])
+
+    @Slot()
+    def backProgramDisk(self):
+        self._program_disk_run(["back"])
 
     @Slot(result=str)
     def knownUpdates(self):

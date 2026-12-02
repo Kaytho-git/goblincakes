@@ -854,6 +854,13 @@ Ord: grafikkort, gpu, nvidia, drivrutin, amd, secure boot, variant, anticheat, e
 Ord: disk, diskar, hårddisk, usb, montera, automount, ägare, rättigheter
 - Alla diskar monteras vid inloggning (/usr/libexec/goblincakes-automount) under /run/media/$USER/<namn>;
   goblincakes-disk-owner gör användaren till ägare av nya Linux-diskar.
+- Program på en annan disk (2 dec): Config → Program → Var programmen ligger (/usr/libexec/goblincakes-program-disk,
+  `status` visar läget). Flatpak-programmen (~/.local/share/flatpak) och deras data (~/.var/app) kopieras till
+  <disk>/.goblincakes-program/<användare>/ och monteras tillbaka på samma ställen (blocket "goblincakes-program-disk" i
+  /etc/fstab; disken monteras då redan vid uppstart, på samma /run/media-plats). Sökvägarna är alltså desamma som förut.
+  Gamla kopian: ~/.local/share/flatpak-gammal och ~/.var/app-gammal tills "Ta bort gamla kopian".
+  Startar inga Flatpak-program och mapparna är tomma: disken saknas – kolla `findmnt ~/.var/app` och att disken är inkopplad.
+  Mapparna under monteringarna är låsta (chattr +i) så att inget installeras på systemdisken när disken saknas.
 
 ## Utseende och färg
 Ord: utseende, tema, färg, accent, accentfärg, låsskärm, inloggning, sddm, ikoner, typsnitt, fönsterram, namnlist, aurorae
