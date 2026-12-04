@@ -914,6 +914,19 @@ Ord: webbläsare, chrome, firefox, brave, webapp, webbapp
   Adressraden med fokus (Ctrl+L/Ctrl+T/klick) blir en ruta 50 px ner i Goblin AI-snabbfrågans stil
   (förslagen när man skriver); Esc stänger den. Står den fel/syns inte: Firefox har bytt namn på adressradens delar.
 
+## Musinställningar (Piper och OpenMouse)
+Ord: mus, musen, dpi, musknappar, polling, openmouse, piper, ratbag, musinställningar, spelmus
+- Piper (i imagen) ställer in Logitech-möss via ratbagd (libratbag, systemtjänst). Musen syns inte → `ratbagctl list`.
+- OpenMouse = webbappen openmouse.app i Chromium (Config → Program → System; filen
+  ~/.local/share/applications/goblincakes-webapp-openmouse.desktop). Den pratar med musen via WebHID, alltså /dev/hidraw*.
+- Behörigheten: /usr/lib/udev/rules.d/60-goblincakes-mice.rules ger den inloggade (`uaccess`) åtkomst till hidraw för
+  de märken OpenMouse stöder (tillverkarnumret, t.ex. 046d Logitech, 1532 Razer); Pulsar har 60-goblincakes-pulsar.rules.
+  Märken som bara använder en chiptillverkares nummer (t.ex. 258a Sinowealth, 1915 Nordic, 093a Pixart) är med avsikt
+  inte med – en sådan mus syns i OpenMouse men "Failed to open the device". Det är inget fel att laga själv: skicka till Claude
+  med `lsusb`-raden för musen.
+- Firefox kan inte (ingen WebHID). Razer-möss behöver även Razers Bridge-program från openmouse.app.
+Kontroll: `ls -l /dev/hidraw*` och `getfacl -p /dev/hidrawN` – musens nod ska ha en rad `user:<namn>:rw-`.
+
 ## Ljud
 Ord: ljud, pipewire, latens, mikrofon, headset, högtalare
 - PipeWire med låg latens: /usr/share/goblincakes/pipewire/. Kolla: `wpctl status`, `pactl list sinks short`.

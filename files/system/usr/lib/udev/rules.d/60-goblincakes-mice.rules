@@ -1,0 +1,16 @@
+# GOBLINCAKES: let the logged-in user configure gaming mice in OpenMouse (openmouse.app, WebHID in
+# Chromium – Config → Program → OpenMouse). Only the brands OpenMouse supports (its WebHID filters,
+# @openmouse/protocol 0.66.0, Dec 2026). Chip makers' shared vendor ids (Atmel, STMicro, Holtek,
+# Elan, Pixart, Realtek, Nordic, Sinowealth, …) are left out: thousands of ordinary keyboards and
+# touchpads use them. Pulsar (3710) and Keychron (3434) have their own rules files.
+SUBSYSTEM!="hidraw", GOTO="goblincakes_mice_end"
+# HyperX (HP), Microsoft, Logitech, HyperX (Kingston), A4Tech, ASUS, SteelSeries, Razer
+ATTRS{idVendor}=="03f0|045e|046d|0951|09da|0b05|1038|1532", TAG+="uaccess"
+# Redgear, Wallhack, Roccat, Corsair, MCHOSE, Rapoo, Cooler Master, Pulsar/Areson, Dareu, Thermaltake
+ATTRS{idVendor}=="1b80|1caa|1e7d|1b1c|2023|24ae|2516|25a7|260d|264a", TAG+="uaccess"
+# Xiaomi, 8BitDo, Moddo, Vaxee, Instant, Fantech/Angry Miao, Wooting, Endgame Gear, G-Wolves
+ATTRS{idVendor}=="2717|2dc8|2fe3|3057|30fa|3151|31e3|3367|33e4", TAG+="uaccess"
+# VGN/CompX/Lamzu Atlantis/Scyrox, Finalmouse, Lemokey, Ajazz, WLMouse, Bytech, ATK, Lamzu,
+# Hitscan, Glorious, Lamzu Inca, MCHOSE, Wallhack, MCHOSE (Realtek), Ajazz/Ksnake
+ATTRS{idVendor}=="3554|361d|362d|363c|36a7|372e|373b|373e|3770|3794|37b0|3837|3879|5253|a8a4|a8a5", TAG+="uaccess"
+LABEL="goblincakes_mice_end"
