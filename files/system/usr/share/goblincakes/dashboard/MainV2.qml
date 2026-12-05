@@ -23,9 +23,8 @@ DashWindow {
     // ── Levande: the glass (the plan's choice a, 5 Dec) – the desktop's picture (dash.wallpaper, the main screen's)
     // blurred and darkened behind everything; without a picture the soft Backdrop as the other windows ──
     readonly property bool glassOn: living && !!profile.wallpaper
-    readonly property color barColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.74) : "#0B1018"
-    // the menu, the programs at the bottom and SNABBREGLAGE: lighter on the glass, without frames (the user 5 Dec:
-    // "tona ner den, samma med vänstra ramen, ta bort ramarna")
+    // the top bar, the menu, the programs at the bottom and SNABBREGLAGE: lighter on the glass, without frames (the
+    // user 5 Dec: "tona ner den, samma med vänstra ramen, ta bort ramarna"; the top bar too – it was 74 %)
     readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"
     property int pageTurns: 0          // + 1 at each new page: the middle rises (G.Rise)
     onPageChanged: {
@@ -262,7 +261,7 @@ DashWindow {
         x: win.sideW
         width: parent.width - win.sideW
         height: 56
-        color: win.barColor
+        color: win.softColor   // the same tint as the menu and the programs (the user 5 Dec: "lägg den i samma tint")
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: search.text !== "" ? accent.color : "#1A2438" }
         Image {
             id: topLogo
