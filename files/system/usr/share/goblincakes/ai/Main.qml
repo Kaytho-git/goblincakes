@@ -1083,12 +1083,14 @@ Window {
             scale: uiScale  // 80 % like the window (goblin-ai main())
             transformOrigin: Item.TopLeft
             height: quickCol.height + 28
-            color: living ? "transparent" : "#0B1018"   // Levande: G.Backdrop's tone shows through
-            border.width: 2
+            // v2 (5 Dec, choice A): a tight tone as Dashboard v2's menu, no frame – a thin accent line on top instead
+            color: win.v2 ? "#111923" : living ? "transparent" : "#0B1018"   // Levande: G.Backdrop's tone shows through
+            border.width: win.v2 ? 0 : 2
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
-            G.Backdrop {}
+            G.Backdrop { visible: !win.v2 }
             G.Light {}
+            Rectangle { visible: win.v2; width: parent.width; height: 2; color: accent.color }
             ParallelAnimation {
                 id: quickRise
                 running: false
@@ -1105,16 +1107,36 @@ Window {
 
                 Item {
                     width: parent.width
-                    height: quickModel.height
+                    height: win.v2 ? 30 : quickModel.height
+                    // v2: her picture and name before the model
+                    Row {
+                        id: quickWho
+                        visible: win.v2
+                        width: visible ? implicitWidth + 14 : 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 10
+                        Avatar32 {}
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: backend.aiName || "Goblin AI"
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: G.Type.body
+                        }
+                    }
                     TextAction {
                         id: quickModel
+                        x: quickWho.width
+                        anchors.verticalCenter: parent.verticalCenter
+                        chip: win.v2
                         on: quick.picking
                         text: win.modelName(backend.model).toLowerCase() + " ▾"
                         onClicked: quick.togglePicking()
                     }
                     Text {
                         id: quickHelp
-                        anchors { right: parent.right; left: quickModel.right; leftMargin: 22 }
+                        anchors { right: parent.right; left: quickModel.right; leftMargin: 22; verticalCenter: win.v2 ? parent.verticalCenter : undefined }
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideLeft
                         text: quick.picking ? "↑↓ välj · enter använder · esc tillbaka"
@@ -1125,13 +1147,20 @@ Window {
                     }
                 }
 
-                Rectangle { width: parent.width; height: 1; color: accent.color }
+                Rectangle { visible: !win.v2; width: parent.width; height: 1; color: accent.color }
 
                 Item {
                     width: parent.width
-                    height: quickInput.height
+                    height: quickInput.height + (win.v2 ? 24 : 0)
+                    Rectangle {   // v2: the field, as the window's input
+                        visible: win.v2
+                        anchors.fill: parent
+                        color: Qt.rgba(0.9, 0.93, 0.96, 0.05)
+                        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: accent.color }
+                    }
                     Text {
                         id: quickMark
+                        x: win.v2 ? 14 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         text: "❯"
                         color: accent.text
@@ -1139,7 +1168,7 @@ Window {
                     }
                     TextInput {
                         id: quickInput
-                        anchors { left: quickMark.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
+                        anchors { left: quickMark.right; leftMargin: 12; right: parent.right; rightMargin: win.v2 ? 14 : 0; verticalCenter: parent.verticalCenter }
                         clip: true
                         color: "#E6ECF5"
                         selectionColor: accent.color
@@ -1162,7 +1191,7 @@ Window {
                     }
                 }
 
-                Rectangle { width: parent.width; height: 1; color: accent.color }
+                Rectangle { visible: !win.v2; width: parent.width; height: 1; color: accent.color }
 
                 Text {
                     id: quickNote
@@ -1239,10 +1268,13 @@ Window {
                                 readonly property bool chosen: modelData.id === backend.model
                                 width: quickPickCol.width
                                 height: 34
-                                color: quick.pickIndex === index || qpArea.containsMouse ? "#1A2438" : "transparent"
+                                readonly property bool hot: quick.pickIndex === index || qpArea.containsMouse
+                                color: win.v2 ? (chosen ? accent.dim : hot ? Qt.rgba(0.9, 0.93, 0.96, 0.07) : "transparent")
+                                              : hot ? "#1A2438" : "transparent"
                                 Behavior on color { enabled: quickBox.moving; ColorAnimation { duration: 120 } }
-                                G.Light { hovered: quick.pickIndex === qp.index || qpArea.containsMouse }
-                                Rectangle { visible: qp.chosen; width: 3; height: parent.height; color: accent.color }
+                                G.Light { hovered: !win.v2 && qp.hot }
+                                // v2: the accent line on the left for the chosen one and the one under the mouse/arrows (as the tiles)
+                                Rectangle { visible: qp.chosen || (win.v2 && qp.hot); width: 3; height: parent.height; color: accent.color }
                                 Text {
                                     anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
                                     text: qp.modelData.name + (qp.modelData.group ? "   " : "")
