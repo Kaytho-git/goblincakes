@@ -178,6 +178,8 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   bluetoothd), Stör ej = Plasmas eget i ~/.config/plasmanotifyrc [DoNotDisturb] Until (skrivs med kwriteconfig6 --notify),
   volym/mikrofon = wpctl. Läget: `python3 -c "import sys; sys.path.insert(0,'/usr/share/goblincakes/dashboard'); import dash; print(dash.quick())"`.
   v2:s profil: vald karaktär = dashboard.json "character".
+  v2:s glas (Stil: Levande): skrivbordsbilden suddad en gång till ~/.cache/goblincakes/dashboard/glass-*.png
+  (dash.wallpaper/glass_picture; ta bort filen så görs den om). Inget glas = bildspel eller färg som bakgrund.
 - Inställningar: ~/.config/goblincakes/dashboard.json (`views` = vyerna [{name, left, right, mid}], `view` = den som
   visas, `apps` = egna program nederst – saknas den används dockans fästa program). Ändras i GOBLINCAKES Config →
   DASHBOARD (eller knappen Anpassa i dashboarden); dashboarden läser om dem varje gång den visas. Projekten = samma lista som Goblin AI:s PROJEKT → MAPPAR

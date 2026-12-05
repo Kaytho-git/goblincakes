@@ -4,19 +4,42 @@
 // dock's programs under the middle. The same goblin-dashboard and the same views as Klassisk (parts/). Chosen in
 // Config → Dashboard (dashboard.json "look": "v2"). Step 2 (5 Dec): Översikt = SNABBREGLAGE + the AI map (the system
 // without an AI), the profile (parts/Profile.qml), the list at the top (Kvot, GoblinUp, Spelas nu), the build button,
-// the guides when WoW/CS2 is installed without stats. Step 3: Levande (the glass, the motion).
+// the guides when WoW/CS2 is installed without stats. Step 3 (5 Dec) – only with Stil: Levande: the glass (the
+// desktop's picture blurred and darkened behind, the bars see-through), the parts rise when it opens and the middle
+// at every new page, the rings glide. Platt is as before.
 import QtQuick
 import QtQuick.Window
 import "parts"   // the pieces, the views and DashWindow (the data) – shared with Main.qml
 import "../qml/Goblin" as G
 
 DashWindow {
-    G.Backdrop {}   // Stil: Levande – the soft background (qml/Goblin)
+    G.Backdrop { visible: living && !win.glassOn }   // Stil: Levande – the soft background (qml/Goblin); the glass instead when there is a picture
     id: win
     title: "GOBLINCAKES Dashboard"
     color: "#07090D"
     // Drawn at 94 % × the screen factor, full screen so never growing (docs/ux/norm.md 2) – as Main.qml
     G.Zoom { id: zoomer; win: win; growing: false }
+
+    // ── Levande: the glass (the plan's choice a, 5 Dec) – the desktop's picture (dash.wallpaper, the main screen's)
+    // blurred and darkened behind everything; without a picture the soft Backdrop as the other windows ──
+    readonly property bool glassOn: living && !!profile.wallpaper
+    readonly property color barColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.74) : "#0B1018"
+    property int pageTurns: 0          // + 1 at each new page: the middle rises (G.Rise)
+    onPageChanged: pageTurns++
+    // dash.glass_picture: a small blurred copy (160 × 90, made once per picture) drawn stretched and smooth – no shader
+    Item {
+        id: glass
+        anchors.fill: parent
+        z: -1   // behind everything, as G.Backdrop
+        visible: win.glassOn
+        Image {
+            anchors.fill: parent
+            fillMode: Image.Stretch
+            smooth: true
+            source: win.glassOn ? "file://" + win.profile.wallpaper : ""
+        }
+        Rectangle { anchors.fill: parent; color: "#07090D"; opacity: 0.62 }
+    }
 
     readonly property int sideW: 250
     // What the middle shows: "oversikt" (where it opens, and Esc), a guide ("guide:wow"/"guide:cs2" – only here), or
@@ -133,7 +156,7 @@ DashWindow {
         id: side
         width: win.sideW
         height: parent.height
-        color: "#0B1018"
+        color: win.barColor
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
         // The system tray as icons (parts/TrayIcons.qml, as Klassisk) – press = the small box under it
         TrayIcons {
@@ -151,6 +174,7 @@ DashWindow {
             y: 57
             width: parent.width - 1
             height: implicitHeight
+            G.Rise { order: 0; trigger: win.opened }
         }
         Rectangle { id: profileLine; y: profileBox.y + profileBox.height; width: parent.width - 1; height: 1; color: "#1A2438" }
         ListView {
@@ -160,6 +184,7 @@ DashWindow {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: win.menu
+            G.Rise { order: 1; trigger: win.opened }
             delegate: Rectangle {
                 id: item
                 required property var modelData
@@ -169,6 +194,7 @@ DashWindow {
                 width: menuList.width
                 height: sub ? 32 : 46
                 color: current ? accent.dim : itemArea.containsMouse ? "#121A28" : "transparent"
+                Behavior on color { enabled: typeof look !== "undefined" && !!look && look.motion === true; ColorAnimation { duration: 160 } }
                 Rectangle { visible: item.current; anchors.right: parent.right; width: 3; height: parent.height; color: accent.color }
                 Text {
                     anchors { left: parent.left; leftMargin: item.sub ? 44 : 24; right: parent.right; rightMargin: 12
@@ -222,7 +248,7 @@ DashWindow {
         x: win.sideW
         width: parent.width - win.sideW
         height: 56
-        color: "#0B1018"
+        color: win.barColor
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: search.text !== "" ? accent.color : "#1A2438" }
         Image {
             id: topLogo
@@ -356,6 +382,7 @@ DashWindow {
         Row {
             anchors.centerIn: parent
             spacing: 56
+            G.Rise { order: 1; trigger: win.opened }
             Row {
                 id: quotaItem
                 visible: !!strip.quotaService
@@ -495,6 +522,7 @@ DashWindow {
         Item {
             anchors.fill: parent
             visible: win.page === "oversikt"
+            G.Rise { order: 2; trigger: win.opened + win.pageTurns }
             QuickControls {
                 id: quickBox
                 win: dash
@@ -519,16 +547,19 @@ DashWindow {
             visible: win.page === "spelas"
             win: dash
             width: Math.min(parent.width, 520)
+            riseOrder: 2
         }
         GameGuide {
             visible: win.page.indexOf("guide:") === 0
             win: dash
             game: win.page.slice(6)
             anchors.fill: parent
+            G.Rise { order: 2; trigger: win.opened + win.pageTurns }
         }
         Item {
             anchors.fill: parent
             visible: !win.localPage
+            G.Rise { order: 2; trigger: win.opened + win.pageTurns }
             AppsView { id: appsView; win: dash; anchors.fill: parent }
             SystemView { win: dash; anchors { fill: parent; rightMargin: win.page === "system" ? 356 : 0 } }
             // GOBLINRECORDER beside the system (parts/RecorderFrame.qml, as Klassisk's right column)
@@ -574,6 +605,7 @@ DashWindow {
         id: bottomBar
         win: dash
         ownNames: false
+        color: win.barColor
         x: win.sideW
         width: parent.width - win.sideW
         anchors.bottom: parent.bottom

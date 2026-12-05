@@ -12,6 +12,7 @@ Item {
     property int stroke: 3
     width: side
     height: side
+    G.Glide on value {}   // Levande: the arc glides to a new value
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer

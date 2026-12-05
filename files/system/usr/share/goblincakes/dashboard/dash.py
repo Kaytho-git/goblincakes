@@ -977,8 +977,110 @@ def profile():
     except (OSError, ValueError, IndexError):
         up = 0
     uptime = f"{int(up // 86400)} d" if up >= 86400 else f"{int(up // 3600)} h" if up >= 3600 else f"{int(up // 60)} min"
-    return {"user": user, "picture": picture, "system": "GOBLINCAKES · Fedora " + fedora if fedora else "GOBLINCAKES",
+    return {"wallpaper": glass_picture(wallpaper()), "user": user, "picture": picture, "system": "GOBLINCAKES · Fedora " + fedora if fedora else "GOBLINCAKES",
             "built": built, "uptime": uptime, "apps": len(apps())}
+
+
+# ── v2 Levande (step 3, 5 Dec): the glass – the desktop's picture (the main screen's), drawn blurred behind ──
+def wallpaper():
+    """The desktop's picture as a file path, or "" (a slideshow, a colour, another plugin → no glass)."""
+    rc = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "plasma-org.kde.plasma.desktop-appletsrc"
+    try:
+        text = rc.read_text(errors="replace")
+    except OSError:
+        return ""
+    groups, name = {}, None
+    for line in text.splitlines():
+        if line.startswith("["):
+            name = line.strip()
+            groups.setdefault(name, {})
+        elif name and "=" in line:
+            k, v = line.split("=", 1)
+            groups[name][k.strip()] = v.strip()
+    found = []
+    for g, keys in groups.items():
+        m = re.fullmatch(r"\[Containments\]\[(\d+)\]", g)
+        if not m or keys.get("plugin") != "org.kde.plasma.folder" or keys.get("wallpaperplugin") != "org.kde.image":
+            continue
+        image = groups.get(f"{g}[Wallpaper][org.kde.image][General]", {}).get("Image", "")
+        if image:
+            found.append((keys.get("lastScreen", "9") != "0", image))   # the main screen (0) first
+    for _, image in sorted(found):
+        path = Path(image[7:] if image.startswith("file://") else image)
+        if path.is_dir():   # a wallpaper package: its biggest picture
+            pics = sorted((path / "contents/images").glob("*.*"), key=lambda p: p.stat().st_size if p.exists() else 0)
+            path = pics[-1] if pics else path
+        if path.is_file():
+            return str(path)
+    return ""
+
+
+def _box_blur(px, w, h, r, passes=3):
+    """A box blur on RGB bytes (w × h, 3 per pixel), `passes` times both ways (≈ a gaussian)."""
+    def line(src, start, step, n):
+        out = [0] * n
+        acc = [0, 0, 0]
+        idx = [start + min(max(i, 0), n - 1) * step for i in range(-r, r + 1)]
+        for k in idx:
+            acc[0] += src[k]; acc[1] += src[k + 1]; acc[2] += src[k + 2]
+        size = 2 * r + 1
+        res = []
+        for i in range(n):
+            res.append((acc[0] // size, acc[1] // size, acc[2] // size))
+            out_k = start + min(max(i - r, 0), n - 1) * step
+            in_k = start + min(max(i + r + 1, 0), n - 1) * step
+            for c in range(3):
+                acc[c] += src[in_k + c] - src[out_k + c]
+        return res
+    px = bytearray(px)
+    for _ in range(passes):
+        for y in range(h):
+            for x, v in enumerate(line(px, y * w * 3, 3, w)):
+                px[(y * w + x) * 3:(y * w + x) * 3 + 3] = bytes(v)
+        for x in range(w):
+            for y, v in enumerate(line(px, x * 3, w * 3, h)):
+                px[(y * w + x) * 3:(y * w + x) * 3 + 3] = bytes(v)
+    return px
+
+
+def glass_picture(path):
+    """The desktop's picture made small and blurred once (cached per picture and change): the dashboard draws it
+    stretched and soft behind the glass – no shader (a MultiEffect drew nothing in the dashboard window, 5 Dec)."""
+    if not path:
+        return ""
+    try:
+        st = Path(path).stat()
+    except OSError:
+        return ""
+    import hashlib   # (not hash(): it differs between runs)
+    key = hashlib.sha1(f"{path}|{int(st.st_mtime)}|{st.st_size}".encode()).hexdigest()[:12]
+    out = CACHE / "dashboard" / f"glass-{key}.png"
+    if out.exists():
+        return str(out)
+    try:
+        from PySide6.QtGui import QImage
+        from PySide6.QtCore import Qt
+    except ImportError:
+        return ""
+    img = QImage(path)
+    if img.isNull():
+        return ""
+    w, h = 160, 90
+    img = img.scaled(w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    img = img.copy((img.width() - w) // 2, (img.height() - h) // 2, w, h).convertToFormat(QImage.Format_RGB888)
+    stride = img.bytesPerLine()
+    raw = bytes(img.constBits())
+    px = b"".join(raw[y * stride:y * stride + w * 3] for y in range(h))
+    px = _box_blur(px, w, h, 3)
+    blurred = QImage(bytes(px), w, h, w * 3, QImage.Format_RGB888).copy()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for old in out.parent.glob("glass-*.png"):   # only the newest picture's copy is kept
+        old.unlink(missing_ok=True)
+    tmp = out.with_suffix(".tmp.png")
+    if not blurred.save(str(tmp)):
+        return ""
+    tmp.replace(out)
+    return str(out)
 
 
 # ── v2: what is installed – WoW/CS2 (the menu and the instructions when there are no stats yet), an AI for the map ──
