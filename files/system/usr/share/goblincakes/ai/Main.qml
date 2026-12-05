@@ -5292,7 +5292,7 @@ Window {
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                     width: 290
                     color: win.fill("#0B1018")
-                    Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: "#1E2A40" }
+                    Rectangle { visible: !win.v2; anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: "#1E2A40" }
 
                     Column {
                         id: planHead
@@ -5306,8 +5306,8 @@ Window {
                             text: win.course ? win.course.goal : ""
                             color: "#E6ECF5"
                             font.family: "Chakra Petch"
-                            font.weight: Font.Bold
-                            font.pixelSize: 17
+                            font.weight: win.v2 ? Font.DemiBold : Font.Bold
+                            font.pixelSize: win.v2 ? 20 : 17
                         }
                         Text {
                             text: win.course ? win.course.done + " av " + win.course.plan.length + " moment klara · " + win.course.level : ""
@@ -5317,12 +5317,13 @@ Window {
                         }
                         Rectangle {
                             width: parent.width
-                            height: 4
-                            color: "#1A2438"
+                            height: win.v2 ? 6 : 4
+                            color: win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : "#1A2438"
                             Rectangle {
                                 width: win.course && win.course.plan.length ? parent.width * win.course.done / win.course.plan.length : 0
                                 height: parent.height
                                 color: accent.color
+                                G.Glide on width {}
                             }
                         }
                         FlatButton {
@@ -5368,8 +5369,11 @@ Window {
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                                 height: 34
-                                color: planArea.containsMouse || planItem.active ? "#121B2B" : "transparent"
-                                Rectangle { visible: planItem.active; width: 2; height: parent.height; color: accent.color }
+                                // v2: as the menu – the open one in accent.dim with the accent line at the right
+                                color: win.v2 ? (planItem.active ? accent.dim : planArea.containsMouse ? Qt.rgba(0.9, 0.93, 0.96, 0.06) : "transparent")
+                                              : planArea.containsMouse || planItem.active ? "#121B2B" : "transparent"
+                                Behavior on color { enabled: win.v2 && typeof look !== "undefined" && !!look && look.motion === true; ColorAnimation { duration: 140 } }
+                                Rectangle { visible: planItem.active; x: win.v2 ? parent.width - width : 0; width: win.v2 ? 3 : 2; height: parent.height; color: accent.color }
                                 Text {
                                     anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                                     elide: Text.ElideRight
@@ -5430,8 +5434,8 @@ Window {
                                 text: win.learnModule ? win.learnModule.title : ""
                                 color: "#E6ECF5"
                                 font.family: "Chakra Petch"
-                                font.weight: Font.Bold
-                                font.pixelSize: 24
+                                font.weight: win.v2 ? Font.DemiBold : Font.Bold
+                                font.pixelSize: win.v2 ? 30 : 24
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -5480,9 +5484,16 @@ Window {
                                 width: lessonCol.width
                                 height: taskCol.height + 32
                                 color: win.fill("#0E1420")
-                                border.width: 1
+                                border.width: win.v2 ? 0 : 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: modelData.done ? "#3FB950" : win.testTask === modelData.id ? "#D29922" : "#1E2A40"
+                                // v2: no frame – done (green) or a test (yellow) as a line at the left
+                                Rectangle {
+                                    visible: win.v2 && (taskCard.modelData.done || win.testTask === taskCard.modelData.id)
+                                    width: 3
+                                    height: parent.height
+                                    color: taskCard.modelData.done ? "#3FB950" : "#D29922"
+                                }
                                 Column {
                                     id: taskCol
                                     x: 18
@@ -5509,9 +5520,17 @@ Window {
                                         width: parent.width
                                         height: Math.max(140, Math.min(360, editor.contentHeight + 24))
                                         color: win.fill("#07090D")
-                                        border.width: 1
+                                        border.width: win.v2 ? 0 : 1
                                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                         border.color: editor.activeFocus ? accent.color : "#1E2A40"
+                                        Rectangle {   // v2: the accent line at the top while you write (as the chat's input)
+                                            visible: win.v2
+                                            width: parent.width
+                                            height: 2
+                                            color: accent.color
+                                            opacity: editor.activeFocus ? 1 : 0
+                                            Behavior on opacity { enabled: typeof look !== "undefined" && !!look && look.motion === true; NumberAnimation { duration: 160 } }
+                                        }
                                         Text {
                                             anchors { right: parent.right; top: parent.top; margins: 6 }
                                             text: taskCard.modelData.file
