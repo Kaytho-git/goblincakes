@@ -2373,10 +2373,9 @@ Window {
                 }
                 Item { width: 6; height: 1 }
                 // Stäng chatten (the user 5 Dec): the chat stays in Historia, an empty one comes
-                FlatButton {
+                V2Button {   // the v2 look: no frame (the user 5 Dec)
                     anchors.verticalCenter: parent.verticalCenter
                     visible: win.view === "chat" && chatModel.count > 0
-                    small: true
                     text: "Stäng chatten"
                     enabledState: !backend.busy
                     onClicked: {
@@ -2384,9 +2383,8 @@ Window {
                         toast.show("Chatten finns kvar i Historia");
                     }
                 }
-                FlatButton {
+                V2Button {
                     anchors.verticalCenter: parent.verticalCenter
-                    small: true
                     primary: true
                     text: "+  Ny chatt"
                     enabledState: !backend.busy
