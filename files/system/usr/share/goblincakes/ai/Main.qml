@@ -23,19 +23,7 @@ Window {
     title: "Goblin AI"
     color: "#07090D"
     // v2 in Levande: the desktop's picture small and blurred (backend.glass – Dashboard v2's copy), darkened, behind all
-    Item {
-        id: glassBg
-        anchors.fill: parent
-        z: -1
-        visible: win.glassOn
-        Image {
-            anchors.fill: parent
-            fillMode: Image.Stretch
-            smooth: true
-            source: win.glassOn ? "file://" + backend.glass : ""
-        }
-        Rectangle { anchors.fill: parent; color: "#07090D"; opacity: 0.62 }
-    }
+    G.V2Glass { id: glassBg; on: win.glassOn; source: backend.glass }   // qml/Goblin since GoblinShare v2
     // Running terminals (the TERMINAL tab) end with the window: the first close only warns
     property bool closeAnyway: false
     onClosing: close => {
@@ -1670,33 +1658,8 @@ Window {
         // v2: a popup (the folder menu, /-list, model menu …) has no frame – a thin accent line on top instead (5 Dec)
         // v2 on the glass: a popup shows the glass under it, as the menu at the left, a little darker (the user 5 Dec:
         // "har inte glass look. Den kan följa samma mörka som ytterramen har med accenten kvar i top") – first in it
-        component V2PopGlass: Item {
-            id: popGlass
-            readonly property Item box: parent
-            visible: win.glassOn && !!box && box.visible
-            anchors.fill: parent
-            ShaderEffectSource {
-                anchors.fill: parent
-                sourceItem: glassBg
-                // where the popup is on the window (it moves: read again with its place and size)
-                sourceRect: {
-                    if (!popGlass.visible)
-                        return Qt.rect(0, 0, 1, 1);
-                    popGlass.box.x; popGlass.box.y; popGlass.box.width; popGlass.box.height; zoomRoot.zoom;
-                    const p = popGlass.box.mapToItem(glassBg, 0, 0);
-                    const q = popGlass.box.mapToItem(glassBg, popGlass.box.width, popGlass.box.height);
-                    return Qt.rect(p.x, p.y, q.x - p.x, q.y - p.y);
-                }
-            }
-            Rectangle { anchors.fill: parent; color: win.softColor }
-        }
-        component V2PopTop: Rectangle {
-            visible: win.v2
-            width: parent ? parent.width : 0
-            height: 2
-            z: 2
-            color: accent.color
-        }
+        component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn; tone: win.softColor; zoom: zoomRoot.zoom }
+        component V2PopTop: G.V2PopTop { visible: win.v2 }
         component PanelRow: Rectangle {
             id: prow
             property string text

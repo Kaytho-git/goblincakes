@@ -26,3 +26,8 @@ Zoom 1.0 Zoom.qml
 singleton Type 1.0 Type.qml
 Card 1.0 Card.qml
 Ring 1.0 Ring.qml
+V2Button 1.0 V2Button.qml
+V2Tile 1.0 V2Tile.qml
+V2Glass 1.0 V2Glass.qml
+V2PopGlass 1.0 V2PopGlass.qml
+V2PopTop 1.0 V2PopTop.qml
