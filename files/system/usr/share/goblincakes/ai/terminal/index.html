@@ -44,9 +44,16 @@ const q = new URLSearchParams(location.search);
 const accent = q.get("accent") || "#2F6FED";
 const fontSize = Number(q.get("size")) || 14;
 document.documentElement.style.setProperty("--accent", accent);
+// Goblin AI v2 on the glass (5 Dec): ?bg= a see-through tone – the page clear, xterm drawn with transparency
+const bg = q.get("bg") || "#0B1018";
+const glass = bg !== "#0B1018";
+if (glass) {
+  document.documentElement.style.background = "transparent";
+  document.body.style.background = "transparent";
+}
 document.documentElement.style.setProperty("--accent-text", q.get("accentText") || accent);
 const theme = {
-  background: "#0B1018", foreground: "#E6ECF5", cursor: accent, cursorAccent: "#0B1018",
+  background: bg, foreground: "#E6ECF5", cursor: accent, cursorAccent: "#0B1018",
   selectionBackground: accent + "66",
   black: "#1A2438", red: "#E5484D", green: "#4CC38A", yellow: "#F5D90A", blue: "#5B8DEF",
   magenta: "#B48EF0", cyan: "#4CCCE6", white: "#C7D0DD",
@@ -196,7 +203,7 @@ function make(folder, command) {
     fontFamily: "'IBM Plex Mono', 'DejaVu Sans Mono', monospace", fontSize: size, lineHeight: 1.1,
     cursorBlink: true, cursorStyle: "block", scrollback: 10000,
     // a wheel notch = ~6 rows (xterm's 1 ≈ 3 rows felt sluggish, 6 Nov); Alt+wheel 5× faster
-    scrollSensitivity: 2, theme: theme, allowProposedApi: true,
+    scrollSensitivity: 2, theme: theme, allowProposedApi: true, allowTransparency: glass,
     linkHandler: { activate: (e, uri) => terms.openUrl(uri) }
   });
   const fit = new FitAddon.FitAddon();

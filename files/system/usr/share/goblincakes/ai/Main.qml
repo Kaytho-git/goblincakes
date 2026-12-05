@@ -2506,7 +2506,7 @@ Window {
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.topMargin: 6
-                                color: termTab.on ? "#12203A" : termTabArea.containsMouse ? win.fill("#0E1420") : "transparent"
+                                color: termTab.on ? (win.v2 ? accent.dim : "#12203A") : termTabArea.containsMouse ? win.fill("#0E1420") : "transparent"   // v2: the chosen as the menu's
                             }
                             WaitDot {
                                 id: termDot
@@ -2579,7 +2579,7 @@ Window {
                     Rectangle {
                         anchors.fill: parent
                         anchors.topMargin: 6
-                        color: mapToggle.on ? "#12203A" : mapToggleArea.containsMouse ? win.fill("#0E1420") : "transparent"
+                        color: mapToggle.on ? (win.v2 ? accent.dim : "#12203A") : mapToggleArea.containsMouse ? win.fill("#0E1420") : "transparent"
                     }
                     Text {
                         id: mapToggleText
@@ -2621,7 +2621,7 @@ Window {
                     Rectangle {
                         anchors.fill: parent
                         anchors.topMargin: 6
-                        color: zoomRoot.filesOpen ? "#12203A" : filesToggleArea.containsMouse ? win.fill("#0E1420") : "transparent"
+                        color: zoomRoot.filesOpen ? (win.v2 ? accent.dim : "#12203A") : filesToggleArea.containsMouse ? win.fill("#0E1420") : "transparent"
                     }
                     Text {
                         id: filesToggleText

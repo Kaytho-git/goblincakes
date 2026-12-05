@@ -7,6 +7,8 @@ import QtWebChannel
 
 Item {
     id: root
+    // Goblin AI v2 on the glass (5 Dec): the terminal in the menu's tone, see-through – Main.qml's win, read once
+    readonly property bool glass: typeof win !== "undefined" && !!win && win.glassOn === true
     function show(sid) { web.runJavaScript("show(" + sid + ")"); web.forceActiveFocus(); }
     function focusWeb() { web.forceActiveFocus(); }
     function focusTerminal() { web.forceActiveFocus(); web.runJavaScript("focusCurrent()"); }
@@ -23,13 +25,14 @@ Item {
         height: root.height * zoomRoot.zoom
         scale: 1 / zoomRoot.zoom
         transformOrigin: Item.TopLeft
-        backgroundColor: "#0B1018"
+        backgroundColor: root.glass ? "transparent" : "#0B1018"
         webChannel: channel
         settings.focusOnNavigationEnabled: true
         // Set once: a reload would lose the tabs' screens (the shells live on in ptyterm.py)
         Component.onCompleted: url = Qt.resolvedUrl("terminal/index.html") + "?accent=" + encodeURIComponent(accent.color)
                                      + "&accentText=" + encodeURIComponent(accent.text)
                                      + "&size=" + Math.round(13 * zoomRoot.zoom)
+                                     + (root.glass ? "&bg=" + encodeURIComponent("rgba(11,16,24,0.42)") : "")
         onContextMenuRequested: request => request.accepted = true  // the page's own right click (copy/paste)
         onNewWindowRequested: request => Qt.openUrlExternally(request.requestedUrl)
         onNavigationRequested: request => {
