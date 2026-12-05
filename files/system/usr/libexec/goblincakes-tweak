@@ -185,6 +185,16 @@ for o in outputs:
                  if [ "$value" = on ]; then echo v2 > "$look_file"; else echo klassisk > "$look_file"; fi ;;
         esac ;;
 
+    share-v2)
+        # GoblinShare v2 (6 Dec): the cards and fields without frames, the glass – Klassisk is the default;
+        # the open window follows within a few seconds (goblin-share reads the file)
+        look_file="${XDG_CONFIG_HOME:-$HOME/.config}/goblincakes/share-utseende"
+        case $cmd in
+            status) [ "$(cat "$look_file" 2>/dev/null)" = v2 ] && echo on || echo off ;;
+            set) mkdir -p "$(dirname "$look_file")"
+                 if [ "$value" = on ]; then echo v2 > "$look_file"; else echo klassisk > "$look_file"; fi ;;
+        esac ;;
+
     discord-vencord)
         # Discord in GOBLINCAKES' look (Vencord + our theme) – only for those who choose it
         case $cmd in

@@ -1,3 +1,4 @@
+2026-12-06  GoblinShare v2: GoblinShare kan få samma stil som Dashboard v2 och Goblin AI v2 – korten och fälten utan ramar och skrivbordets bild som glas bakom, också i chattfönstret. Slå på i Config → Inställningar → Utseende → GoblinShare v2. Det vanliga utseendet är kvar som förval.
 2026-12-05  Goblin AI: när terminalen startar rullar GOBLINCAKES-loggan in medan allt laddas. Terminalen får också glaset direkt i stället för en svart bakgrund.
 2026-12-05  Dashboarden: efter en push syns det nya bygget inom en minut, även när dashboarden nyss hade frågat GitHub.
 2026-12-05  Goblin AI: har du commits som inte kommit upp på GitHub visar mappens meny "Pusha". Du ser vad som skickas och trycker Pusha – det går utan Claude, och krockar det händer ingenting.

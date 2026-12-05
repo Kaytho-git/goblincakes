@@ -22,6 +22,13 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 | Rutor som frågar (Pusha-rutan) | samma popup-mönster + knapparna två gånger: `FlatButton { visible: !win.v2 }` och `V2Button { visible: win.v2 }` | En ny funktion ska fungera i båda utseendena: Klassisk med ram och vanliga knappar, v2 med glas och ramlösa knappar |
 | Utfällbara menyrader | Projekt i Goblin AI v2, WoW och Projekt i Dashboard v2 | Underraderna syns bara när man är där (eller fällt ut), med en egen första sida (WoW: karaktärskorten) |
 
+### Delat i qml/Goblin sedan GoblinShare v2 (6 dec) – använd dem, kopiera inte
+- `G.V2Button`, `G.V2Tile`, `G.V2Glass { id: glassBg; on: win.glassOn; source: backend.glass }` (lägg `z: -0.5` om fönstret har `G.Backdrop {}` – annars ritas Backdrop över glaset), `G.V2PopGlass { glass; on; tone; zoom }`, `G.V2PopTop`. Goblin AI:s egna V2Button/V2Tile är tunna omslag.
+- **`v2: win.v2` på fönstrets `component FlatButton` och `component FlatField`:** då får alla knappar och fält v2-utseendet på en gång (inga dubbla knappar). Av som standard – andra fönster rörs inte.
+- `G.PageHeader { divider: !win.v2 }` tar bort strecket under rubriken.
+- Backend: `ui_look("<prog>-utseende", "GOBLIN_<PROG>_LOOK")` och `glass_async(done)` i `goblinapp.py` (se goblin-share: `uiLook`, `glass`, `_check_look` var 3:e s).
+- Fönstrets egna hjälpare (share/Main.qml): `win.tile(c, hot)` (kort: vit 4,5 %/9 %), `win.fieldTone`, `component V2Edge { on: … }` (accentlinjen till vänster där ramen var accentfärgad, under musen och i fält som skrivs i).
+
 ## 3. Användarens regler (rättelser under bygget – följ dem från början)
 1. **Inga ramar.** Inte runt huvudrutan, korten, popuperna, terminalen eller fälten, och inga skiljestreck bredvid menyer ("en ram jag inte är nöjd med", "ett strek i inställningar", "en ram i terminalen").
 2. **Inget mörkare än dashboardens vänstermeny** ("Tona ner det mörka").
@@ -34,6 +41,7 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 9. **v2 ska fungera som Klassisk.** Sortering, menyer och genvägar finns kvar. Bara utseendet byts.
 
 ## 4. Så provas det
+- **GoblinShare:** `python3 tools/shoot-share.py <mapp> status:<json> shot:…` – fönstret med påhittad status (datorer, beställningar, historik) i stället för tjänstens, `chat:<fp>` + `cset:messages=<json>` + `cshot:` för chattfönstret. `SHARELOOK=v2|klassisk`, `LOOK=levande|platt`.
 - **Bilder:** `python3 tools/shoot-ai.py <mapp> view:… shot:…` (stegen står överst i skriptet). Det körs offscreen på kopior av inställningarna och chattarna. Ta v2 liggande och stående (`SCREEN=1080x1920`). För långa sidor: `SCREEN=1920x2200 W=1920 H=2100`.
 - **Klassisk pixel-lik:** samma bilder före och efter (`git stash` / `git stash pop`), jämförda med `ImageChops.difference(...).getbbox()`. Bara markörens blink och "Repo <hash>"-raderna får skilja. Jämför med stash, inte med äldre bilder, för chattarna och kartan ändras under tiden.
 - **WebEngine (terminalen):** genomskinligt fungerar offscreen också. Är det svart, målar något under raderna (xterm.css `.xterm-viewport`). Prova på riktiga skärmen med ett litet testfönster med röd bakgrund.

@@ -638,6 +638,11 @@ Ord: goblinshare, share, dela, skicka fil, ta emot, localsend, airdrop, filer ti
   (`goblin share terminal <namn> <kod>`) → en terminal där. Medan den är öppen fungerar `ssh <namn> <kommando>` i vilken
   terminal som helst (ControlMaster, ~/.ssh/goblinshare.conf) – även för Claude Code. Stängs terminalen eller trycker hen
   Avsluta (fönstret/notisen, `goblin share hjälp avsluta`) är hjälparen ute; nästa gång en ny kod.
+- GoblinShare v2 (6 dec) – ett eget utseende, valbart i Config → Inställningar → Utseende → "GoblinShare v2" (filen
+  ~/.config/goblincakes/share-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova utan
+  att ändra valet: `GOBLIN_SHARE_LOOK=v2 goblin-share`). Samma flikar och knappar, men korten, rutorna, fälten och
+  popuperna utan ramar, och med Stil: Levande skrivbordets bild som glas bakom (också chattfönstret; samma suddade kopia som
+  Dashboard v2). Glaset saknas → Stil är Platt eller ingen skrivbordsbild. Filen: share/Main.qml (win.v2).
   Förutsättning hos den som får hjälp: "Tillåt hjälp via terminal" (Inställningar; första Be om hjälp slår på den;
   root-delen `goblincakes-tweak set share-ssh on|off`: /etc/ssh/sshd_config.d/10-goblincakes-share.conf = bara nycklar,
   ingen root; sshd och brandväggens ssh-tjänst tillbaka som de var vid av, minnet i /etc/goblincakes/share-ssh).
