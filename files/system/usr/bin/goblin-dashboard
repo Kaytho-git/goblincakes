@@ -149,7 +149,7 @@ class Backend(QObject):
 
     KEYS = ("apps", "bottom", "windows", "system", "top", "player", "quota", "projects", "project", "trayBox", "tools",
             "wow", "cs2", "builds", "buildSteps", "reports", "own", "browse", "batteries", "notices", "recorder",
-            "wowup", "wowupAct", "blizzard")
+            "wowup", "wowupAct", "blizzard", "quick", "profile", "installed")
 
     def __init__(self):
         super().__init__()
@@ -161,6 +161,8 @@ class Backend(QObject):
         self.kwin = KWinBridge()
         self.kwin.answered.connect(self._windows_answer)
         self.arrived.connect(self._arrived)
+        # Klassisk or v2 (Dashboard v2, 5 Dec) – v2 has no frames: it reads everything, and SNABBREGLAGE
+        self.look = os.environ.get("GOBLINCAKES_DASHBOARD_LOOK") or dash.look()
         saved = dash.settings()
         dash.claude_frame_once(saved)               # CLAUDE CODE (13 Nov) into JOBB once
         dash.goblinup_views(saved)                  # GoblinUp (18 Nov): its view + TILLÄGG while WowUp is there
@@ -177,7 +179,7 @@ class Backend(QObject):
             (2000, self.read_system), (1000, self.read_player), (3000, self.read_windows),
             (30000, self.read_quota), (5000, self.read_tray), (60000, self.read_stats),
             (30000, self.read_batteries), (5000, self.read_notices), (2000, self.read_recorder),
-            (20000, self.read_build_steps), (5000, self.read_wowup))]
+            (20000, self.read_build_steps), (5000, self.read_wowup), (3000, self.read_quick))]
 
     # ── Reading in the background ──
     def job(self, key, fn, into=""):
@@ -210,8 +212,33 @@ class Backend(QObject):
             self.changed.emit(key)
 
     def used(self):
-        """The frames in any view – the others are not read at all."""
+        """The frames in any view – the others are not read at all. v2 shows them all (its menu)."""
+        if self.look == "v2":
+            return {"projects", "system", "wow", "wowinfo", "cs2", "builds", "reports", "claude", "addons"}
         return {f for v in self._views for f in v["left"] + v["right"]}
+
+    # ── v2 (step 2, 5 Dec): SNABBREGLAGE every 3 s while shown, the profile and what is installed at each showing ──
+    def read_quick(self):
+        if self.look == "v2":
+            self.job("quick", (lambda: self.test["quick"]) if "quick" in self.test else dash.quick)
+
+    def read_profile(self):
+        if self.look == "v2":
+            self.job("profile", lambda: dict(self.test.get("profile") or dash.profile(), character=dash.character()))
+            self.job("installed", (lambda: self.test["installed"]) if "installed" in self.test else dash.installed)
+
+    @Slot(str, str)
+    def setQuick(self, what, value):
+        """A switch (on/off) or a slider (percent, mute/unmute) in SNABBREGLAGE – read again right after."""
+        self._later(lambda: dash.set_quick(what, value))
+        QTimer.singleShot(400, self.read_quick)
+
+    @Slot(str)
+    def chooseCharacter(self, player):
+        """Byt karaktär in the profile: saved in dashboard.json, Blizzard asked for it first."""
+        dash.set_character(player)
+        self.read_profile()
+        self.read_blizzard(self.used())
 
     def read_stats(self):
         """WOW STATS, CS2 STATS, BYGGEN, KAKAN (dashboard/stats.py): what is saved on the computer at once, then
@@ -246,6 +273,8 @@ class Backend(QObject):
                 players = json.loads(self.data.get("wow") or "{}").get("players") or stats.wow().get("players") or []
             except ValueError:
                 players = []
+            chosen = dash.character()   # v2's profile: the chosen character among the (at most 3) asked
+            players = sorted(players, key=lambda p: p.get("player") != chosen)
             return blizzard.refresh(players, want_world="wowinfo" in used)
         self.job("blizzard", work)
 
@@ -397,6 +426,8 @@ class Backend(QObject):
         self.read_notices()
         self.read_recorder()
         self.read_projects()
+        self.read_quick()
+        self.read_profile()
         QTimer.singleShot(400, self.read_stats)     # after the first picture
         QTimer.singleShot(150, self.read_windows)   # after the programs, for their names and icons
 
@@ -833,8 +864,7 @@ def main():
     use_accent(engine)
     # Klassisk (Main.qml) or v2 "Panelen" (MainV2.qml) – Config → Dashboard (dashboard.json "look", Dashboard v2 5 Dec);
     # GOBLINCAKES_DASHBOARD_LOOK=v2 tries it without changing the choice. Config ends this process when it changes.
-    look = os.environ.get("GOBLINCAKES_DASHBOARD_LOOK") or dash.look()
-    qml = SHARE / ("MainV2.qml" if look == "v2" and (SHARE / "MainV2.qml").exists() else "Main.qml")
+    qml = SHARE / ("MainV2.qml" if backend.look == "v2" and (SHARE / "MainV2.qml").exists() else "Main.qml")
     engine.load(QUrl.fromLocalFile(cached_qml(qml)))
     if not engine.rootObjects():
         return 1

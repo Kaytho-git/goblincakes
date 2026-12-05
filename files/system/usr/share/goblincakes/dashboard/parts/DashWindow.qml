@@ -49,6 +49,11 @@ Window {
         return (today ? "" : d.getDate() + "/" + (d.getMonth() + 1) + " ") + Qt.formatTime(d, "HH:mm");
     }
     property var cs2: ({})
+    // v2 (step 2, 5 Dec): SNABBREGLAGE {gaming, bluetooth|null, dnd, volume, mic}, the computer's user for the profile
+    // {user, picture, system, built, uptime, apps, character}, what is installed {wow, cs2, ai} – read only in v2
+    property var quick: ({})
+    property var profile: ({})
+    property var installed: ({})
     property var builds: ({})
     readonly property int buildRepoW: (builds.repos || 1) > 1 ? 160 : 0   // the REPO column with more than one repo
     property var buildSteps: ({})      // the open build in BYGGEN: {id, done, jobs [{name, kind, length, steps}]}
@@ -162,7 +167,7 @@ Window {
     Component.onCompleted: {
         for (const k of ["apps", "bottom", "windows", "system", "top", "player", "quota", "projects", "project",
                          "trayBox", "tools", "wow", "blizzard", "cs2", "builds", "reports", "own", "browse",
-                         "batteries", "notices", "recorder"])
+                         "batteries", "notices", "recorder", "quick", "profile", "installed"])
             load(k);
     }
     onVisibleChanged: {

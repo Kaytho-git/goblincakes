@@ -174,6 +174,10 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   avslutar den gömda dashboarden så att nästa Meta startar den andra. Båda bygger på dashboard/parts/ (DashWindow.qml =
   datan, *View.qml = mittens vyer, BottomBar.qml = programraden) – ett fel där syns i båda. Kolla valet:
   `python3 /usr/share/goblincakes/dashboard/dash.py config | grep '"look"'`
+- v2:s SNABBREGLAGE (Översikt): Spelläge = goblincakes-gameguard set on|off, Bluetooth = BlueZ (döljs utan adapter eller
+  bluetoothd), Stör ej = Plasmas eget i ~/.config/plasmanotifyrc [DoNotDisturb] Until (skrivs med kwriteconfig6 --notify),
+  volym/mikrofon = wpctl. Läget: `python3 -c "import sys; sys.path.insert(0,'/usr/share/goblincakes/dashboard'); import dash; print(dash.quick())"`.
+  v2:s profil: vald karaktär = dashboard.json "character".
 - Inställningar: ~/.config/goblincakes/dashboard.json (`views` = vyerna [{name, left, right, mid}], `view` = den som
   visas, `apps` = egna program nederst – saknas den används dockans fästa program). Ändras i GOBLINCAKES Config →
   DASHBOARD (eller knappen Anpassa i dashboarden); dashboarden läser om dem varje gång den visas. Projekten = samma lista som Goblin AI:s PROJEKT → MAPPAR

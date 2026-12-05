@@ -2102,6 +2102,8 @@ Window {
                                      && words.every(w => (a.name + " " + a.id).toLowerCase().indexOf(w) >= 0)).slice(0, 48);
         }
 
+        // v2 "Panelen" (5 Dec): the views, their frames and where it opens are Klassisk's – hidden while v2 is chosen
+        readonly property bool v2: !!info && info.look === "v2"
         onVisibleChanged: if (visible && !info) backend.loadDashboard()
         Component.onCompleted: if (visible) backend.loadDashboard()   // Config started on this tab (Anpassa)
         onSelChanged: { slot = "left"; slotIndex = 0; showName(); }
@@ -2255,7 +2257,7 @@ Window {
 
             // ── NÄR DASHBOARDEN ÖPPNAS (13 Nov, the user): the AI map (standard), the programs or where you were ──
             Column {
-                visible: !!dashView.info && !!dashView.info.starts
+                visible: !!dashView.info && !!dashView.info.starts && !dashView.v2
                 width: parent.width
                 spacing: 10
                 Text {
@@ -2313,7 +2315,7 @@ Window {
 
             // ── VYER ──
             Column {
-                visible: !!dashView.info
+                visible: !!dashView.info && !dashView.v2
                 width: parent.width
                 spacing: 10
                 Text {
@@ -2439,7 +2441,7 @@ Window {
 
             // ── RAMARNA: the view's places to the left and right, and what the chosen one shows ──
             Item {
-                visible: !!dashView.view
+                visible: !!dashView.view && !dashView.v2
                 width: parent.width
                 height: Math.max(slotsCol.height, optionsPanel.height)
 

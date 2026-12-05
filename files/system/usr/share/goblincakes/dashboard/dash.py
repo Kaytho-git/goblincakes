@@ -862,6 +862,154 @@ def set_volume(percent=None, mute=None):
         run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle" if mute == "toggle" else ("1" if mute else "0")])
 
 
+# ── v2 Översikt (Dashboard v2 step 2, 5 Dec): SNABBREGLAGE – Spelläge, Bluetooth, Stör ej, volume, microphone ──
+GAMEGUARD = Path(__file__).resolve().parents[3] / "libexec/goblincakes-gameguard"
+NOTIFY_RC = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "plasmanotifyrc"
+
+
+def _bluez_adapter():
+    """The first Bluetooth adapter's object path, or "" (no adapter, or bluetoothd not running – then it is hidden).
+    BlueZ over D-Bus: `bluetoothctl show` waits forever without bluetoothd."""
+    out = run(["busctl", "--system", "--json=short", "call", "org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
+               "GetManagedObjects"], timeout=2)
+    try:
+        objects = json.loads(out)["data"][0] if out.strip() else {}
+    except (ValueError, KeyError, IndexError):
+        return ""
+    return next((path for path, ifaces in sorted(objects.items()) if "org.bluez.Adapter1" in ifaces), "")
+
+
+def _source_volume():
+    out = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"])
+    m = re.search(r"Volume:\s*([\d.]+)", out)
+    return {"percent": round(float(m.group(1)) * 100), "muted": "MUTED" in out} if m else {}
+
+
+def dnd_until():
+    """Plasma's Stör ej: [DoNotDisturb] Until in plasmanotifyrc (KConfig's date "Y,M,D,h,m,s") – the epoch, or 0."""
+    try:
+        m = re.search(r"^\[DoNotDisturb\][^\[]*?^Until=([\d,.]+)", NOTIFY_RC.read_text(), re.M | re.S)
+    except OSError:
+        return 0
+    if not m:
+        return 0
+    try:
+        y, mo, d, h, mi, sec = (int(float(x)) for x in (m.group(1).split(",") + ["0"] * 6)[:6])
+        return time.mktime((y, mo, d, h, mi, sec, 0, 0, -1))
+    except (ValueError, OverflowError):
+        return 0
+
+
+def quick():
+    """{gaming, bluetooth (null = no adapter), dnd, volume {percent, muted}, mic {percent, muted}}."""
+    adapter = _bluez_adapter()
+    bt = None
+    if adapter:
+        out = run(["busctl", "--system", "--json=short", "get-property", "org.bluez", adapter, "org.bluez.Adapter1",
+                   "Powered"], timeout=2)
+        try:
+            bt = bool(json.loads(out)["data"])
+        except (ValueError, KeyError):
+            bt = None
+    v = volume()
+    return {"gaming": not (CONFIG / "gameguard-off").exists(), "bluetooth": bt, "dnd": dnd_until() > time.time(),
+            "volume": {"percent": v.get("percent", 0), "muted": v.get("muted", False)} if v else None,
+            "mic": _source_volume() or None}
+
+
+def set_quick(what, value):
+    """A switch or a slider in SNABBREGLAGE. value: "on"/"off", or a percent for volume/mic."""
+    on = value == "on"
+    if what == "gaming":
+        run([str(GAMEGUARD) if GAMEGUARD.exists() else "goblincakes-gameguard", "set", "on" if on else "off"], timeout=10)
+    elif what == "bluetooth":
+        adapter = _bluez_adapter()
+        if adapter:
+            run(["busctl", "--system", "set-property", "org.bluez", adapter, "org.bluez.Adapter1", "Powered", "b",
+                 "true" if on else "false"], timeout=5)
+    elif what == "dnd":
+        # What Plasma's own Stör ej writes (until turned off = a year ahead); --notify = plasmashell reads it again
+        if on:
+            t = time.localtime(time.time() + 365 * 86400)
+            run(["kwriteconfig6", "--file", "plasmanotifyrc", "--group", "DoNotDisturb", "--key", "Until", "--notify",
+                 f"{t.tm_year},{t.tm_mon},{t.tm_mday},{t.tm_hour},{t.tm_min},{t.tm_sec}"])
+        else:
+            run(["kwriteconfig6", "--file", "plasmanotifyrc", "--group", "DoNotDisturb", "--key", "Until", "--notify",
+                 "--delete", ""])
+    elif what in ("volume", "mic"):
+        node = "@DEFAULT_AUDIO_SINK@" if what == "volume" else "@DEFAULT_AUDIO_SOURCE@"
+        if value in ("mute", "unmute"):
+            run(["wpctl", "set-mute", node, "1" if value == "mute" else "0"])
+        else:
+            run(["wpctl", "set-volume", node, f"{max(0, min(100, int(float(value)))) / 100:.2f}"])
+
+
+# ── v2: the profile without WoW (or without a Blizzard key) – the computer's user ──
+def profile():
+    """{user, picture, system, built, uptime, apps}."""
+    import pwd  # noqa: PLC0415
+    try:
+        pw = pwd.getpwuid(os.getuid())
+        user = (pw.pw_gecos or "").split(",")[0].strip() or pw.pw_name
+        login = pw.pw_name
+    except KeyError:
+        user = login = os.environ.get("USER", "")
+    picture = next((str(p) for p in (HOME / ".face.icon", HOME / ".face", Path("/var/lib/AccountsService/icons") / login)
+                    if p.is_file() and os.access(p, os.R_OK)), "")
+    fedora = ""
+    try:
+        fedora = next((l.split("=", 1)[1].strip('"') for l in Path("/etc/os-release").read_text().splitlines()
+                       if l.startswith("VERSION_ID=")), "")
+    except OSError:
+        pass
+    built = ""
+    try:   # the running image's build day ("4 dec") – rpm-ostree, as Config's version line (files in /usr are 1970)
+        booted = next((d for d in json.loads(run(["rpm-ostree", "status", "--json", "--booted"], timeout=10) or "{}")
+                       .get("deployments", []) if d.get("booted")), {})
+        if booted.get("timestamp"):
+            t = time.localtime(booted["timestamp"])
+            months = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"]
+            built = f"{t.tm_mday} {months[t.tm_mon - 1]}"
+    except ValueError:
+        pass
+    try:
+        up = float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        up = 0
+    uptime = f"{int(up // 86400)} d" if up >= 86400 else f"{int(up // 3600)} h" if up >= 3600 else f"{int(up // 60)} min"
+    return {"user": user, "picture": picture, "system": "GOBLINCAKES · Fedora " + fedora if fedora else "GOBLINCAKES",
+            "built": built, "uptime": uptime, "apps": len(apps())}
+
+
+# ── v2: what is installed – WoW/CS2 (the menu and the instructions when there are no stats yet), an AI for the map ──
+def installed():
+    wow = any((HOME / "Games/WoW").glob("*/AddOns"))   # goblincakes-wow-links: one folder per WoW version
+    roots = [HOME / ".local/share/Steam", HOME / ".steam/steam", HOME / ".var/app/com.valvesoftware.Steam/.local/share/Steam"]
+    libraries = list(roots)
+    for root in roots:
+        try:
+            text = (root / "steamapps/libraryfolders.vdf").read_text(errors="replace")
+        except OSError:
+            continue
+        libraries += [Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', text)]
+    cs2 = any((lib / "steamapps/common/Counter-Strike Global Offensive").is_dir() for lib in libraries)
+    # an AI on the map: Claude Code or Codex has written sessions, or Kakan (Ollama) – else Översikt shows the system
+    ai = (HOME / ".claude/projects").is_dir() or (HOME / ".codex/sessions").is_dir() or bool(shutil.which("ollama"))
+    return {"wow": wow, "cs2": cs2, "ai": ai}
+
+
+def character(saved=None):
+    """The character chosen for v2's profile (dashboard.json "character", a WoW Stats player) – "" = the last played."""
+    saved = settings() if saved is None else saved
+    return saved.get("character") or ""
+
+
+def set_character(player):
+    saved = settings()
+    saved["character"] = player
+    save_settings(saved)
+
+
 def clipboard():
     """The clipboard history (Klipper), newest first – long texts on one line."""
     answer = busctl("call", "org.kde.klipper", "/klipper", "org.kde.klipper.klipper", "getClipboardHistoryMenu")

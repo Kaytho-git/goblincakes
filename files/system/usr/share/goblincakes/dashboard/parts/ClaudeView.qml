@@ -6,9 +6,10 @@ import "../../qml/Goblin" as G
 Item {
     id: view
     property var win   // the dashboard window
+    property bool always: false   // v2's Översikt shows it whatever the middle showed last
     Item {
         id: claudeView
-        visible: win.mid === "claude"
+        visible: view.always || win.mid === "claude"
         anchors.fill: parent
         Row {
             id: claudeHead

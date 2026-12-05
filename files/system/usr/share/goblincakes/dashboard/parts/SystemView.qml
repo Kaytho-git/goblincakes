@@ -6,9 +6,10 @@ import "../../qml/Goblin" as G
 Item {
     id: view
     property var win   // the dashboard window
+    property bool always: false   // v2's Översikt shows it whatever the middle showed last
     Flickable {
         id: sysView
-        visible: win.mid === "system"
+        visible: view.always || win.mid === "system"
         anchors.fill: parent
         contentHeight: sysColumn.implicitHeight
         clip: true

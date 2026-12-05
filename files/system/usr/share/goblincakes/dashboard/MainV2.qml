@@ -2,8 +2,9 @@
 // the mockup's proposal A, docs/mockups/dashboard-v2.html): the menu to the left, the search line and the clock at the
 // top, the middle changes with the menu (Esc → Översikt), GOBLINCAKES' own programs without names above the
 // dock's programs under the middle. The same goblin-dashboard and the same views as Klassisk (parts/). Chosen in
-// Config → Dashboard (dashboard.json "look": "v2"). Step 2: Översikt (snabbreglage + the AI map), the profile, the list
-// at the top (Kvot, GoblinUp, Spelas nu), the build button; step 3: Levande (the glass, the motion).
+// Config → Dashboard (dashboard.json "look": "v2"). Step 2 (5 Dec): Översikt = SNABBREGLAGE + the AI map (the system
+// without an AI), the profile (parts/Profile.qml), the list at the top (Kvot, GoblinUp, Spelas nu), the build button,
+// the guides when WoW/CS2 is installed without stats. Step 3: Levande (the glass, the motion).
 import QtQuick
 import QtQuick.Window
 import "parts"   // the pieces, the views and DashWindow (the data) – shared with Main.qml
@@ -18,14 +19,19 @@ DashWindow {
     G.Zoom { id: zoomer; win: win; growing: false }
 
     readonly property int sideW: 250
-    // What the middle shows: "oversikt" (where it opens, and Esc), otherwise a view – backend.mid, as in Klassisk
+    // What the middle shows: "oversikt" (where it opens, and Esc), a guide ("guide:wow"/"guide:cs2" – only here), or
+    // a view – backend.mid, as in Klassisk
     property string page: "oversikt"
+    readonly property bool localPage: page === "oversikt" || page.indexOf("guide:") === 0
+    readonly property bool hasAi: !!installed.ai
+    property bool buildsOpen: false    // the box behind the build button
     query: search.text
-    claudeWanted: visible && page !== "oversikt" && mid === "claude"
+    claudeWanted: visible && (page === "oversikt" ? hasAi : !localPage && mid === "claude")
 
     function go(to) {
-        if (to === "oversikt") {
-            page = "oversikt";
+        buildsOpen = false;
+        if (to === "oversikt" || to.indexOf("guide:") === 0) {
+            page = to;
             return;
         }
         backend.setMid(to);
@@ -34,7 +40,9 @@ DashWindow {
     function showApps() { go("apps"); search.forceActiveFocus(); }
     // Esc: the search first, then back to Översikt, last the dashboard itself
     onBackWanted: {
-        if (search.text !== "")
+        if (buildsOpen)
+            buildsOpen = false;
+        else if (search.text !== "")
             search.text = "";
         else if (page !== "oversikt")
             page = "oversikt";
@@ -42,6 +50,7 @@ DashWindow {
             win.hide();
     }
     onVisibleChanged: {
+        buildsOpen = false;
         if (visible) {
             page = "oversikt";
             search.text = "";
@@ -49,9 +58,10 @@ DashWindow {
         }
     }
     // The view the backend shows can change from elsewhere (a frame, Kakan's notice): the menu follows
-    onMidChanged: if (page !== "oversikt") page = mid
+    onMidChanged: if (!localPage) page = mid
 
-    // ── The menu: only what there is (WoW/CS2 only when there are stats, Byggen only with GitHub – the plan) ──
+    // ── The menu: only what there is (WoW/CS2 only when installed – a guide until there are stats –, Byggen only
+    // with GitHub, the plan). The AI map is on Översikt. ──
     function short(path) { return path.split("/").filter(s => s).pop() || path; }
     readonly property var menu: {
         const m = [{ "name": "Översikt", "to": "oversikt" }, { "name": "Program", "to": "apps" }];
@@ -64,9 +74,13 @@ DashWindow {
                 m.push({ "name": "Senaste raiden", "to": "raid", "sub": true });
             if (wowup.installed)
                 m.push({ "name": "Tillägg", "to": "goblinup", "sub": true });
+        } else if (installed.wow) {
+            m.push({ "name": "WoW", "to": "guide:wow" });
         }
         if (cs2.count)
             m.push({ "name": "CS2", "to": "cs2" });
+        else if (installed.cs2)
+            m.push({ "name": "CS2", "to": "guide:cs2" });
         m.push({ "name": "System", "to": "system" });
         if (projects.length > 0) {
             m.push({ "name": "Projekt", "to": "project:" + projects[0].path });
@@ -78,7 +92,6 @@ DashWindow {
             m.push({ "name": "Byggen", "to": "builds" });
         if ((reports.rows || []).length > 0)
             m.push({ "name": ai, "to": "reports" });
-        m.push({ "name": "AI-kartan", "to": "claude" });
         return m;
     }
     // The marked row: the last one that leads to the page (a row under WoW/Projekt rather than the heading itself)
@@ -94,10 +107,14 @@ DashWindow {
             return "Översikt";
         if (menuAt >= 0)
             return menu[menuAt].name;
+        if (page === "claude")
+            return "AI-kartan";
+        if (page.indexOf("guide:") === 0)
+            return page === "guide:wow" ? "WoW" : "CS2";
         return page.indexOf("project:") === 0 ? short(page.slice(8)) : page;
     }
 
-    // ── Left: the logo, the menu and how to leave ──
+    // ── Left: the logo, the profile, the menu and how to leave ──
     Rectangle {
         id: side
         width: win.sideW
@@ -121,9 +138,17 @@ DashWindow {
             }
         }
         Rectangle { y: 56; width: parent.width - 1; height: 1; color: "#1A2438" }
+        Profile {
+            id: profileBox
+            win: dash
+            y: 57
+            width: parent.width - 1
+            height: implicitHeight
+        }
+        Rectangle { id: profileLine; y: profileBox.y + profileBox.height; width: parent.width - 1; height: 1; color: "#1A2438" }
         ListView {
             id: menuList
-            anchors { top: logoRow.bottom; topMargin: 12; bottom: sideFoot.top; bottomMargin: 8 }
+            anchors { top: profileLine.bottom; topMargin: 8; bottom: sideFoot.top; bottomMargin: 8 }
             width: parent.width - 1
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -187,7 +212,7 @@ DashWindow {
         }
         TextInput {
             id: search
-            anchors { left: prompt.right; leftMargin: 12; right: clockBox.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
+            anchors { left: prompt.right; leftMargin: 12; right: buildButton.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
             focus: true
             clip: true
             color: "#E6ECF5"
@@ -216,6 +241,44 @@ DashWindow {
                 font: search.font
             }
         }
+        // BYGGEN (only with GitHub): the latest build's colour – green, yellow while it runs, red – press = the box
+        Rectangle {
+            id: buildButton
+            readonly property var last: (win.builds.rows || [])[0] || null
+            visible: !!win.builds.builder && !!last
+            anchors { right: clockBox.left; rightMargin: visible ? 24 : 0; verticalCenter: parent.verticalCenter }
+            width: visible ? buildRow.implicitWidth + 28 : 0
+            height: 36
+            color: win.buildsOpen || buildArea.containsMouse ? "#12203A" : "transparent"
+            border.width: 1
+            antialiasing: true
+            border.color: win.buildsOpen ? accent.color : "#1E2A40"
+            Row {
+                id: buildRow
+                anchors.centerIn: parent
+                spacing: 10
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 10
+                    height: 10
+                    color: buildButton.last ? win.resultColor(buildButton.last.kind) : "#8B98AD"
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Byggen"
+                    color: "#C3CCDA"
+                    font.family: "IBM Plex Sans"
+                    font.pixelSize: G.Type.small
+                }
+            }
+            MouseArea {
+                id: buildArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: win.buildsOpen = !win.buildsOpen
+            }
+        }
         Column {
             id: clockBox
             anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
@@ -237,14 +300,121 @@ DashWindow {
         }
     }
 
-    // ── The view's heading (step 2: Kvot, GoblinUp and Spelas nu centred in this list) ──
+    // ── The view's heading, and in the middle of the list Kvot, GoblinUp and Spelas nu – each only when it is there ──
     Item {
         id: strip
         x: win.sideW
         y: topBar.height
         width: parent.width - win.sideW
-        height: 72
+        height: 88
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
+        // KVOT: Claude/ChatGPT's first window (5 h) of the first service that answers – only when signed in
+        readonly property var quotaService: (win.quota.services || []).find(q => !q.error && (q.windows || []).length > 0) || null
+        readonly property real quotaPct: quotaService ? quotaService.windows[0].percent : 0
+        readonly property int upTotal: win.upClients.reduce((n, c) => n + (c.rows || []).length, 0)
+        Row {
+            anchors.centerIn: parent
+            spacing: 56
+            Row {
+                visible: !!strip.quotaService
+                spacing: 12
+                Ring {
+                    value: strip.quotaPct / 100
+                    text: Math.round(strip.quotaPct) + "%"
+                    color: strip.quotaPct >= 90 ? "#F06B6B" : strip.quotaPct >= 75 ? "#F0B232" : accent.color
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text { text: "Kvot"; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.body }
+                    Text {
+                        text: strip.quotaService ? strip.quotaService.name + " · " + strip.quotaService.windows[0].label : ""
+                        color: "#8B98AD"
+                        font.family: "IBM Plex Sans"
+                        font.pixelSize: G.Type.meta
+                    }
+                }
+            }
+            // GOBLINUP: the add-ons' updates (WowUp) – press = GoblinUp in the middle
+            Item {
+                visible: !!win.wowup.installed
+                width: upRow.implicitWidth
+                height: upRow.implicitHeight
+                Row {
+                    id: upRow
+                    spacing: 12
+                    Ring {
+                        value: strip.upTotal ? (win.wowup.updates || 0) / strip.upTotal : 0
+                        text: String(win.wowup.updates || 0)
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text { text: "GoblinUp"; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.body }
+                        Text {
+                            text: (win.wowup.updates || 0) === 1 ? "uppdatering av " + strip.upTotal : "uppdateringar av " + strip.upTotal
+                            color: "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.meta
+                        }
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: win.go("goblinup")
+                }
+            }
+            // SPELAS NU: the cover, the song and ⏮ ⏯ ⏭ (MPRIS)
+            Row {
+                visible: !!win.player.title
+                spacing: 12
+                Rectangle {
+                    width: 56
+                    height: 56
+                    color: "#0E1420"
+                    Image { anchors.fill: parent; source: win.player.art || ""; fillMode: Image.PreserveAspectCrop; visible: !!win.player.art }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 200
+                    Text { text: "Spelas nu"; color: "#8B98AD"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.meta }
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: win.player.title || ""
+                        color: "#E6ECF5"
+                        font.family: "IBM Plex Sans"
+                        font.pixelSize: G.Type.body
+                    }
+                    Text {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: win.player.artist || ""
+                        color: "#8B98AD"
+                        font.family: "IBM Plex Sans"
+                        font.pixelSize: G.Type.meta
+                    }
+                }
+                Repeater {
+                    model: [{ "t": "⏮", "what": "Previous" }, { "t": win.player.status === "Playing" ? "⏸" : "▶", "what": "PlayPause" },
+                            { "t": "⏭", "what": "Next" }]
+                    Rectangle {
+                        required property var modelData
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 36
+                        height: 36
+                        color: mediaArea.containsMouse ? "#12203A" : "transparent"
+                        Text { anchors.centerIn: parent; text: modelData.t; color: "#E6ECF5"; font.pixelSize: 16 }
+                        MouseArea {
+                            id: mediaArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: backend.media(modelData.what)
+                        }
+                    }
+                }
+            }
+        }
         Column {
             x: 28
             anchors.verticalCenter: parent.verticalCenter
@@ -273,23 +443,38 @@ DashWindow {
         y: strip.y + strip.height + 20
         width: parent.width - win.sideW - 56
         height: bottomBar.y - y - 16
+        // ÖVERSIKT: SNABBREGLAGE in the full width, the AI map under it to the bottom – the system without an AI
         Item {
             anchors.fill: parent
             visible: win.page === "oversikt"
-            Text {
-                anchors.centerIn: parent
-                width: Math.min(parent.width, 560)
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: "Översikten – snabbreglagen och AI-kartan – kommer i nästa steg. Välj något i menyn till vänster."
-                color: "#5C6880"
-                font.family: "IBM Plex Sans"
-                font.pixelSize: G.Type.body
+            QuickControls {
+                id: quickBox
+                win: dash
+                width: parent.width
+                height: implicitHeight
             }
+            ClaudeView {
+                visible: win.hasAi
+                win: dash
+                always: true
+                anchors { top: quickBox.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom }
+            }
+            SystemView {
+                visible: !win.hasAi
+                win: dash
+                always: true
+                anchors { top: quickBox.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom }
+            }
+        }
+        GameGuide {
+            visible: win.page.indexOf("guide:") === 0
+            win: dash
+            game: win.page.slice(6)
+            anchors.fill: parent
         }
         Item {
             anchors.fill: parent
-            visible: win.page !== "oversikt"
+            visible: !win.localPage
             AppsView { id: appsView; win: dash; anchors.fill: parent }
             SystemView { win: dash; anchors.fill: parent }
             ProjectView { win: dash; anchors.fill: parent }
@@ -332,5 +517,72 @@ DashWindow {
         width: parent.width - win.sideW
         anchors.bottom: parent.bottom
         onAllPressed: { search.text = ""; win.group = ""; win.showApps(); }
+    }
+
+    // The box behind the build button: the latest builds of your repos on GitHub – press = BYGGEN in the middle
+    MouseArea {
+        visible: win.buildsOpen
+        anchors.fill: parent
+        z: 9
+        onClicked: win.buildsOpen = false
+    }
+    Frame {
+        visible: win.buildsOpen
+        z: 10
+        x: topBar.x + buildButton.x + buildButton.width - width
+        y: topBar.height - 4
+        width: 460
+        height: buildsCol.implicitHeight + 32
+        border.color: accent.color
+        MouseArea { anchors.fill: parent }
+        Column {
+            id: buildsCol
+            x: 16
+            y: 16
+            width: parent.width - 32
+            spacing: 4
+            Row {
+                spacing: 10
+                bottomPadding: 6
+                Heading { text: "BYGGEN" }
+                Text { text: "dina repon på GitHub"; color: "#5C6880"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.meta }
+            }
+            Repeater {
+                model: (win.builds.rows || []).slice(0, 6)
+                Rectangle {
+                    required property var modelData
+                    width: buildsCol.width
+                    height: 46
+                    color: rowArea.containsMouse ? "#12203A" : "transparent"
+                    StepMark { dash: win; x: 6; anchors.verticalCenter: parent.verticalCenter; kind: modelData.kind }
+                    Column {
+                        x: 34
+                        width: parent.width - 40
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: modelData.title || modelData.hash || ""
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                        }
+                        Text {
+                            text: [modelData.state, modelData.when, modelData.length].filter(x => !!x).join(" · ")
+                            color: "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.meta
+                        }
+                    }
+                    MouseArea {
+                        id: rowArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.go("builds")
+                    }
+                }
+            }
+        }
     }
 }
