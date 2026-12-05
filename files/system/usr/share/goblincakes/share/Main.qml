@@ -30,6 +30,8 @@ Window {
     function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     function solid(c) { return glassOn ? "#131B28" : c; }
     // v2: a card is a faint light lift without a frame (as V2Tile: white 4.5 %, 9 % under the mouse), Klassisk as given
+    // v2: a field (a name, a path) – a little of the menu's tone on the glass, a faint lift without it
+    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
     function tile(c, hot) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, hot ? 0.09 : 0.045) : c; }
     width: zoomer.startWidth
     height: zoomer.startHeight
@@ -108,7 +110,7 @@ Window {
 
     component FastWheel: G.FastWheel {}   // shared (qml/Goblin, P16)
 
-    component FlatField: G.FlatField { height: 40; fontSize: 14 }
+    component FlatField: G.FlatField { height: 40; fontSize: 14; v2: win.v2; v2Color: win.fieldTone }
 
     component FlatButton: G.FlatButton { minWidth: 96; padding: 32; normalHeight: 32; fontSize: 13; v2: win.v2 }   // shared (qml/Goblin) – 32 = the norm's compact button (granskning #19)
 
@@ -1153,8 +1155,8 @@ Window {
                 readonly property bool failed: modelData.state !== "klart"
                 width: histList.width - 14
                 height: hCol.height + 28
-                color: "#0B1018"
-                border.width: 1
+                color: win.tile("#0B1018", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 Column {
@@ -1257,8 +1259,8 @@ Window {
                     Rectangle {
                         width: Math.min(460, setCol.width - 260)
                         height: 34
-                        color: "#07090D"
-                        border.width: 1
+                        color: win.v2 ? win.fieldTone : "#07090D"
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: "#2A3852"
                         Text {

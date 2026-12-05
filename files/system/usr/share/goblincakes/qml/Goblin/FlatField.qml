@@ -17,12 +17,22 @@ Rectangle {
     // Levande (Config → Utseende → Stil) and no game running: the frame fades to the accent (Levande utseende step 2)
     readonly property bool moving: typeof look !== "undefined" && !!look && look.motion === true
     signal accepted()
+    // v2 (docs/ux/v2-recept.md – GoblinShare v2 5 Dec): no frame, the window's field tone (v2Color), and while
+    // writing the accent line at the left. Off = as before.
+    property bool v2: false
+    property color v2Color: Qt.rgba(0.9, 0.93, 0.96, 0.045)
     height: 44
-    color: "#07090D"
-    border.width: 1
+    color: v2 ? v2Color : "#07090D"
+    border.width: v2 ? 0 : 1
     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
     border.color: input.activeFocus ? accent.color : "#2A3852"
     Behavior on border.color { enabled: fieldBox.moving; ColorAnimation { duration: 140 } }
+    Rectangle {
+        visible: fieldBox.v2 && input.activeFocus
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 3
+        color: accent.color
+    }
     TextInput {
         id: input
         anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
