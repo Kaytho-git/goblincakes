@@ -960,6 +960,7 @@ Window {
             histIndex = -1;
             clip = {};
             wasActive = false;
+            quickRise.restart();   // Stil: Levande – the box comes in softly (still in Platt and under a game)
             show();
             raise();
             requestActivate();
@@ -1023,16 +1024,28 @@ Window {
         Component.onCompleted: if (startQuick) open()
 
         // Like the window's input (26 Oct): the words above, ❯ and the blinking block, ↑/↓ = earlier questions
+        // Stil: Levande (5 Dec, the user: "den är helt oskinnad och inte fått levande") – the soft background and the
+        // light from above as the other windows, a short fade and rise when it opens, the accent line on the chosen row
         Rectangle {
             id: quickBox
+            readonly property bool living: typeof look !== "undefined" && !!look && look.living === true
+            readonly property bool moving: typeof look !== "undefined" && !!look && look.motion === true
             width: quick.width / uiScale
             scale: uiScale  // 80 % like the window (goblin-ai main())
             transformOrigin: Item.TopLeft
             height: quickCol.height + 28
-            color: "#0B1018"
+            color: living ? "transparent" : "#0B1018"   // Levande: G.Backdrop's tone shows through
             border.width: 2
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
+            G.Backdrop {}
+            G.Light {}
+            ParallelAnimation {
+                id: quickRise
+                running: false
+                NumberAnimation { target: quickCol; property: "opacity"; from: quickBox.moving ? 0 : 1; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                NumberAnimation { target: quickCol; property: "y"; from: quickBox.moving ? 20 : 14; to: 14; duration: 220; easing.type: Easing.OutCubic }
+            }
 
             Column {
                 id: quickCol
@@ -1178,6 +1191,8 @@ Window {
                                 width: quickPickCol.width
                                 height: 34
                                 color: quick.pickIndex === index || qpArea.containsMouse ? "#1A2438" : "transparent"
+                                Behavior on color { enabled: quickBox.moving; ColorAnimation { duration: 120 } }
+                                G.Light { hovered: quick.pickIndex === qp.index || qpArea.containsMouse }
                                 Rectangle { visible: qp.chosen; width: 3; height: parent.height; color: accent.color }
                                 Text {
                                     anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
