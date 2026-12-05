@@ -175,6 +175,16 @@ for o in outputs:
             set) if [ "$value" = on ]; then rm -f "$flag"; else mkdir -p "$(dirname "$flag")"; touch "$flag"; fi ;;
         esac ;;
 
+    ai-v2)
+        # Goblin AI v2 (5 Dec): the menu at the left, the top bar and the glass – Klassisk is the default;
+        # the open window follows within a few seconds (goblin-ai reads the file)
+        look_file="${XDG_CONFIG_HOME:-$HOME/.config}/goblincakes/ai-utseende"
+        case $cmd in
+            status) [ "$(cat "$look_file" 2>/dev/null)" = v2 ] && echo on || echo off ;;
+            set) mkdir -p "$(dirname "$look_file")"
+                 if [ "$value" = on ]; then echo v2 > "$look_file"; else echo klassisk > "$look_file"; fi ;;
+        esac ;;
+
     discord-vencord)
         # Discord in GOBLINCAKES' look (Vencord + our theme) – only for those who choose it
         case $cmd in

@@ -408,6 +408,12 @@ class Backend(QObject):
     def __init__(self):
         super().__init__()
         self._glass = None   # Goblin AI v2: the blurred desktop picture (made at the first ask)
+        # Config → Inställningar → Utseende → Goblin AI v2 writes ai-utseende: the window follows within a few seconds
+        self._look_seen = self.uiLook
+        self._look_timer = QTimer(self)
+        self._look_timer.setInterval(3000)
+        self._look_timer.timeout.connect(self._check_look)
+        self._look_timer.start()
         self._keys = goblinai.load_keys()
         self._project = ""  # the project chosen in the sidebar ("" = no project)
         self._projects = goblinai.load_projects()
@@ -2242,6 +2248,12 @@ class Backend(QObject):
             return "v2" if AI_LOOK.read_text().strip() == "v2" else "klassisk"
         except OSError:
             return "klassisk"
+
+    def _check_look(self):
+        now = self.uiLook
+        if now != self._look_seen:
+            self._look_seen = now
+            self.uiLookChanged.emit()
 
     @Property(str, notify=glassChanged)
     def glass(self):
