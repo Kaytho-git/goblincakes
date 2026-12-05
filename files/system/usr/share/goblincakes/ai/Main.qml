@@ -24,6 +24,7 @@ Window {
     color: "#07090D"
     // v2 in Levande: the desktop's picture small and blurred (backend.glass – Dashboard v2's copy), darkened, behind all
     Item {
+        id: glassBg
         anchors.fill: parent
         z: -1
         visible: win.glassOn
@@ -1661,6 +1662,28 @@ Window {
             color: accent.color
         }
         // v2: a popup (the folder menu, /-list, model menu …) has no frame – a thin accent line on top instead (5 Dec)
+        // v2 on the glass: a popup shows the glass under it, as the menu at the left, a little darker (the user 5 Dec:
+        // "har inte glass look. Den kan följa samma mörka som ytterramen har med accenten kvar i top") – first in it
+        component V2PopGlass: Item {
+            id: popGlass
+            readonly property Item box: parent
+            visible: win.glassOn && !!box && box.visible
+            anchors.fill: parent
+            ShaderEffectSource {
+                anchors.fill: parent
+                sourceItem: glassBg
+                // where the popup is on the window (it moves: read again with its place and size)
+                sourceRect: {
+                    if (!popGlass.visible)
+                        return Qt.rect(0, 0, 1, 1);
+                    popGlass.box.x; popGlass.box.y; popGlass.box.width; popGlass.box.height; zoomRoot.zoom;
+                    const p = popGlass.box.mapToItem(glassBg, 0, 0);
+                    const q = popGlass.box.mapToItem(glassBg, popGlass.box.width, popGlass.box.height);
+                    return Qt.rect(p.x, p.y, q.x - p.x, q.y - p.y);
+                }
+            }
+            Rectangle { anchors.fill: parent; color: win.softColor }
+        }
         component V2PopTop: Rectangle {
             visible: win.v2
             width: parent ? parent.width : 0
@@ -3002,6 +3025,7 @@ Window {
             border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
+            V2PopGlass {}
             V2PopTop {}
             Column {
                 id: reserveCol
@@ -3082,6 +3106,7 @@ Window {
             border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
+            V2PopGlass {}
             V2PopTop {}
             Column {
                 id: folderMenuCol
@@ -4887,6 +4912,7 @@ Window {
                 border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
+                V2PopGlass {}
                 V2PopTop {}
 
                 ListView {
@@ -4961,6 +4987,7 @@ Window {
                 border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
+                V2PopGlass {}
                 V2PopTop {}
                 Column {
                     id: shotMenuCol
@@ -5031,6 +5058,7 @@ Window {
                 border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
+                V2PopGlass {}
                 V2PopTop {}
                 Keys.onEscapePressed: visible = false
 
@@ -8945,6 +8973,7 @@ Window {
                 border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: win.line("#1E2A40")
+                V2PopGlass {}
                 V2PopTop {}
                 MouseArea { anchors.fill: parent }  // a click in the box doesn't close it
                 Item {
