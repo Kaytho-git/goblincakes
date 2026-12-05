@@ -2127,7 +2127,7 @@ Window {
             id: dashSave
             interval: 500
             onTriggered: {
-                const data = { "views": dashView.info.views, "start": dashView.info.start };
+                const data = { "views": dashView.info.views, "start": dashView.info.start, "look": dashView.info.look };
                 const apps = JSON.stringify(dashView.info.chosen);
                 if (apps !== dashView.loadedApps && dashView.info.dockOk) {
                     data.apps = dashView.info.chosen;
@@ -2193,6 +2193,64 @@ Window {
                 color: "#8B98AD"
                 font.family: "IBM Plex Sans"
                 font.pixelSize: G.Type.tab
+            }
+
+            // ── UTSEENDE (Dashboard v2, 5 Dec): Klassisk (standard) or v2 "Panelen" – a change ends the hidden dashboard ──
+            Column {
+                visible: !!dashView.info && !!dashView.info.looks
+                width: parent.width
+                spacing: 10
+                Text {
+                    text: "DASHBOARDENS UTSEENDE"
+                    color: "#8B98AD"
+                    font.family: "Chakra Petch"
+                    font.pixelSize: G.Type.label
+                    font.letterSpacing: 2
+                }
+                Flow {
+                    width: parent.width
+                    spacing: 8
+                    Repeater {
+                        model: dashView.info && dashView.info.looks ? dashView.info.looks : []
+                        Rectangle {
+                            G.Light { hovered: lookArea.containsMouse }
+                            required property var modelData
+                            readonly property bool on: dashView.info.look === modelData.id
+                            width: Math.max(lookName.implicitWidth, lookNote.implicitWidth) + 36
+                            height: 60
+                            color: on ? "#12203A" : lookArea.containsMouse ? "#0E1420" : "transparent"
+                            border.width: on ? 2 : 1
+                            antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                            border.color: on ? accent.color : "#1E2A40"
+                            Column {
+                                anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
+                                spacing: 3
+                                Text {
+                                    id: lookName
+                                    text: modelData.name
+                                    color: "#E6ECF5"
+                                    font.family: "IBM Plex Sans"
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: G.Type.body
+                                }
+                                Text {
+                                    id: lookNote
+                                    text: modelData.note
+                                    color: "#8B98AD"
+                                    font.family: "IBM Plex Sans"
+                                    font.pixelSize: G.Type.small
+                                }
+                            }
+                            MouseArea {
+                                id: lookArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: dashView.change(c => c.look = parent.modelData.id)
+                            }
+                        }
+                    }
+                }
             }
 
             // ── NÄR DASHBOARDEN ÖPPNAS (13 Nov, the user): the AI map (standard), the programs or where you were ──

@@ -184,6 +184,28 @@ STARTS = [("claude", "AI-kartan", "vad Claude Code, Codex eller " + ainame.name(
           ("last", "Där du var senast", "det du tittade på sist i vyn")]
 
 
+# How the dashboard looks – Config → Dashboard (Dashboard v2, 5 Dec): Klassisk stays the standard
+LOOKS = [("klassisk", "Klassisk", "ramar till vänster och höger, vyer att bläddra mellan"),
+         ("v2", "v2 – Panelen", "meny till vänster, mitten byts – under uppbyggnad")]
+
+
+def look(saved=None):
+    saved = settings() if saved is None else saved
+    chosen = saved.get("look")
+    return chosen if chosen in {s[0] for s in LOOKS} else "klassisk"
+
+
+def end_running_dashboard():
+    """After a new look: the dashboard waiting hidden ends, so the next Meta starts it with the other window."""
+    for exe in (Path(__file__).resolve().parents[3] / "bin/goblin-dashboard", Path("/usr/bin/goblin-dashboard")):
+        if exe.exists():
+            try:
+                subprocess.run([sys.executable, str(exe), "--quit"], capture_output=True, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                pass
+            return
+
+
 def start_mid(saved=None):
     saved = settings() if saved is None else saved
     start = saved.get("start")
@@ -328,7 +350,7 @@ def view_index(saved=None, rows=None):
         return 0
 
 
-def save_views(rows, apps_ids=None, start=None):
+def save_views(rows, apps_ids=None, start=None, chosen_look=None):
     """From Config: the views, and (when they were changed) the programs at the bottom – shared with the dock, so
     they are written there. The dashboard reads them the next time it is shown."""
     saved = settings()
@@ -338,6 +360,8 @@ def save_views(rows, apps_ids=None, start=None):
     saved.pop("apps", None)               # until 10 Nov an own list for the dashboard: now shared with the dock
     if start in {s[0] for s in STARTS}:
         saved["start"] = start
+    if chosen_look in {s[0] for s in LOOKS}:
+        saved["look"] = chosen_look
     save_settings(saved)
     if apps_ids is not None:
         return save_shared_apps([a for a in apps_ids if isinstance(a, str)])
@@ -1042,6 +1066,7 @@ if __name__ == "__main__":
         rows = apps()
         result = {"views": views(saved), "view": view_index(saved), "maxViews": MAX_VIEWS, "sides": SIDES,
                   "start": start_mid(saved), "starts": [{"id": i, "name": n, "note": t} for i, n, t in STARTS],
+                  "look": look(saved), "looks": [{"id": i, "name": n, "note": t} for i, n, t in LOOKS],
                   "frames": [{"id": i, "name": n, "note": t} for i, n, t in FRAMES],
                   "apps": [{k: a[k] for k in ("id", "name", "icon", "group")} for a in rows],
                   # the programs at the bottom = the dock's pinned apps (shared); dockOk false = Plasma didn't answer
@@ -1053,7 +1078,10 @@ if __name__ == "__main__":
         result["github"] = github.status()
     elif what == "save":         # from Config: {"views": [...], "apps": [...] only when changed} on stdin
         data = json.loads(sys.stdin.read() or "{}")
-        ok = save_views(data.get("views") or [], data.get("apps"), data.get("start"))
+        before = look()
+        ok = save_views(data.get("views") or [], data.get("apps"), data.get("start"), data.get("look"))
+        if look() != before:
+            end_running_dashboard()
         result = {"views": views(), "view": view_index(), "appsSaved": ok}
     else:
         sys.exit(__doc__)

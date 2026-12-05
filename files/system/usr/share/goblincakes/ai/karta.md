@@ -169,6 +169,11 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   dbus-:1.x-org.goblincakes.dashboard@N.service) om den inte kör. Meta gör inget → kolla att åtgärden har Meta:
   `busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel shortcut as 4 kwin "GOBLINCAKES Dashboard" KWin "GOBLINCAKES: visa eller göm dashboarden"`
   (ska ge 16777250) och att startmenyn inte har den; lagas med `/usr/libexec/goblincakes-desktop-layout login`. Ett avbrutet byte står som `switching` i desktop-layout.json – `login` gör det klart (Config kör bytet i egen enhet, `systemd-run`).
+- Två utseenden (5 dec): Klassisk (Main.qml, standard) och v2 "Panelen" (MainV2.qml, meny till vänster – under
+  uppbyggnad). Valet `look` ("klassisk"/"v2") i dashboard.json, Config → DASHBOARD → DASHBOARDENS UTSEENDE; bytet
+  avslutar den gömda dashboarden så att nästa Meta startar den andra. Båda bygger på dashboard/parts/ (DashWindow.qml =
+  datan, *View.qml = mittens vyer, BottomBar.qml = programraden) – ett fel där syns i båda. Kolla valet:
+  `python3 /usr/share/goblincakes/dashboard/dash.py config | grep '"look"'`
 - Inställningar: ~/.config/goblincakes/dashboard.json (`views` = vyerna [{name, left, right, mid}], `view` = den som
   visas, `apps` = egna program nederst – saknas den används dockans fästa program). Ändras i GOBLINCAKES Config →
   DASHBOARD (eller knappen Anpassa i dashboarden); dashboarden läser om dem varje gång den visas. Projekten = samma lista som Goblin AI:s PROJEKT → MAPPAR

@@ -64,7 +64,7 @@ Källan: https://claude.ai/artifact/BqT4GjvtTacjAgiCnRKwqt – följ den exakt (
 - [ ] **Epics launcher i Config** – väntar på paketformatet (grep "Beredskapsplan").
 - [ ] **A Boy to the Rescue** (barnspelet, `games/barnspelet/`) – bana 1 djungeln klar och i barnläget 15 nov; bana 2 snö klar (användaren bygger banan); bana 3 sand byggd 15 nov – användaren bygger och provar (arbetsgången: grep "Arbetssättet för banorna") (grep "Barnspelet – planen").
 - [ ] **GoblinJump** (hoppspel med musen, Godot) – planerat 27 nov, byggs vid användarens dator; två frågor obesvarade (grep "GoblinJump – planen").
-- [ ] **Dashboard v2** (förslag A "Panelen", ett val bredvid Klassisk) – planen klar 5 dec, väntar på "kör" och svar på 4 frågor (glaset, delade delar, programraden, ordningen) (grep "Dashboard v2 – planen").
+- [ ] **Dashboard v2** (förslag A "Panelen", ett val bredvid Klassisk) – steg 1 av 3 klart 5 dec (delarna i `dashboard/parts/`, skelettet `MainV2.qml`, valet i Config); nästa: steg 2 Översikt, profil, snabbreglage (grep "Dashboard v2 – planen").
 - [ ] **Engelsk version** (qsTr/gettext; 2–3 långa sessioner).
 
 ## Framtida idéer

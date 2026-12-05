@@ -831,7 +831,11 @@ def main():
     engine.rootContext().setContextProperty("logoUrl", QUrl.fromLocalFile(
         os.environ.get("GOBLINCAKES_LOGO") or str(icons / "goblincakes.svg")))
     use_accent(engine)
-    engine.load(QUrl.fromLocalFile(cached_qml(SHARE / "Main.qml")))
+    # Klassisk (Main.qml) or v2 "Panelen" (MainV2.qml) – Config → Dashboard (dashboard.json "look", Dashboard v2 5 Dec);
+    # GOBLINCAKES_DASHBOARD_LOOK=v2 tries it without changing the choice. Config ends this process when it changes.
+    look = os.environ.get("GOBLINCAKES_DASHBOARD_LOOK") or dash.look()
+    qml = SHARE / ("MainV2.qml" if look == "v2" and (SHARE / "MainV2.qml").exists() else "Main.qml")
+    engine.load(QUrl.fromLocalFile(cached_qml(qml)))
     if not engine.rootObjects():
         return 1
     win = engine.rootObjects()[0]
