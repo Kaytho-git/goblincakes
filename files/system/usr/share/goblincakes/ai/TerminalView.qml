@@ -7,7 +7,7 @@ import QtWebChannel
 
 Item {
     id: root
-    // Goblin AI v2 on the glass (5 Dec): the terminal in the menu's tone, see-through – Main.qml's win, read once
+    // Goblin AI v2 on the glass (5 Dec): the terminal clear on the glass (no box – the user 5 Dec) – Main.qml's win, read once
     readonly property bool glass: typeof win !== "undefined" && !!win && win.glassOn === true
     function show(sid) { web.runJavaScript("show(" + sid + ")"); web.forceActiveFocus(); }
     function focusWeb() { web.forceActiveFocus(); }
@@ -32,7 +32,7 @@ Item {
         Component.onCompleted: url = Qt.resolvedUrl("terminal/index.html") + "?accent=" + encodeURIComponent(accent.color)
                                      + "&accentText=" + encodeURIComponent(accent.text)
                                      + "&size=" + Math.round(13 * zoomRoot.zoom)
-                                     + (root.glass ? "&bg=" + encodeURIComponent("rgba(11,16,24,0.42)") : "")
+                                     + (root.glass ? "&bg=" + encodeURIComponent("rgba(11,16,24,0)") : "")   // v2: clear, as the box round it (no frame)
         onContextMenuRequested: request => request.accepted = true  // the page's own right click (copy/paste)
         onNewWindowRequested: request => Qt.openUrlExternally(request.requestedUrl)
         onNavigationRequested: request => {

@@ -2714,6 +2714,7 @@ Window {
                     font.pixelSize: G.Type.meta
                 }
                 Rectangle {
+                    visible: !win.v2   // v2: no lines round the terminal (the user 5 Dec: "en ram i terminalen")
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     height: 1
                     antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
@@ -2735,7 +2736,7 @@ Window {
                 width: zoomRoot.filesOpen && filesPane.fileOpen ? Math.max(420, Math.round(parent.width * 0.5))
                        : Math.min(420, Math.max(320, parent.width * 0.3))
                 color: win.fill("#0B1018")
-                Rectangle { width: 1; height: parent.height; color: "#1A2438" }
+                Rectangle { visible: !win.v2; width: 1; height: parent.height; color: "#1A2438" }
                 readonly property bool wanted: claudeFeed.pane && !zoomRoot.filesOpen && terminalView.visible && win.visible && terminalView.width >= 700
                 onWantedChanged: claudeFeed.active = wanted
                 Component.onCompleted: claudeFeed.active = wanted
@@ -6025,6 +6026,7 @@ Window {
             color: "transparent"
             clip: true
             Rectangle {
+                visible: !win.v2   // v2: no line beside the groups (the user 5 Dec: "ett strek i inställningar")
                 anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                 width: 1
                 antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
