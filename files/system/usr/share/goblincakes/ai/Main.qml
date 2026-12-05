@@ -1407,8 +1407,10 @@ Window {
             font.underline: !chip && actArea.containsMouse && enabledState
             leftPadding: chip ? 12 : 0
             rightPadding: chip ? 12 : 0
-            topPadding: chip ? 5 : 0
-            bottomPadding: chip ? 5 : 0
+            // one height for every chip: ▾ comes from another font with other measures and made two of them taller
+            // (the user 5 Dec: "olika stora")
+            height: chip ? 30 : implicitHeight
+            verticalAlignment: Text.AlignVCenter
             Rectangle {
                 visible: act.chip
                 z: -1
