@@ -48,6 +48,7 @@ Billigt (användarens beslut 14 nov): **ett** anrop, `tools/hej.sh` (pull, Påg�
 
 ## Design
 Källan: https://claude.ai/artifact/BqT4GjvtTacjAgiCnRKwqt – följ den exakt (palett, typsnitt, logga: grep "Designpaletten"). Allt platt med raka hörn; i QML gäller accentregeln ovan.
+- **v2 av ett Goblin-program** (som Dashboard v2/Goblin AI v2): följ `docs/ux/v2-recept.md` – användarens regler, byggstenarna, provet och gången.
 
 ## Beslut (kort – motiveringar i anteckningarna)
 - Grundinstallationen enkel: resten väljs i GOBLINCAKES Config. Undantag: Steam i imagen (RPM). Inte VS Code/Wine/snapd/kalenderpaket i imagen.

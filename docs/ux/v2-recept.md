@@ -18,14 +18,16 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 | Rutor | `V2Tile.qml` | Ikon, rubrik, under­rad (`subMono`), not, `chosen`, `gear`. Vit 4,5 %, under musen 9 % |
 | Knappar | `V2Button.qml` | Ingen ram. Vanlig: vit 6 → 14 % och en accentlinje som växer ut från mitten av underkanten. `primary`: accent.dim + linje under, fylls med accent under musen. 1 px ned vid tryck |
 | Kort med ram | `V2Edge {}` + `border.width: win.v2 ? 0 : 1` | Ramen bort. Var ramen accentfärgad (installerat, nyckel inlagd) blir det en linje till vänster |
-| Popuper | `V2PopTop {}` + `border.width: win.v2 ? 0 : 1` | Tät ton (#131B28), ingen ram, accentlinje 2 px överst |
+| Popuper | `V2PopGlass {}` + `V2PopTop {}` + `border.width: win.v2 ? 0 : 1`, färgen `win.solid(c)` | Glaset under rutan (en `ShaderEffectSource` av fönstrets glas, `sourceRect` från `mapToItem`) med samma mörka ton som ytterramen (`softColor`), ingen ram, accentlinje 2 px överst. Utan glas: tät ton (#131B28) |
+| Rutor som frågar (Pusha-rutan) | samma popup-mönster + knapparna två gånger: `FlatButton { visible: !win.v2 }` och `V2Button { visible: win.v2 }` | En ny funktion ska fungera i båda utseendena: Klassisk med ram och vanliga knappar, v2 med glas och ramlösa knappar |
+| Utfällbara menyrader | Projekt i Goblin AI v2, WoW och Projekt i Dashboard v2 | Underraderna syns bara när man är där (eller fällt ut), med en egen första sida (WoW: karaktärskorten) |
 
 ## 3. Användarens regler (rättelser under bygget – följ dem från början)
 1. **Inga ramar.** Inte runt huvudrutan, korten, popuperna, terminalen eller fälten, och inga skiljestreck bredvid menyer ("en ram jag inte är nöjd med", "ett strek i inställningar", "en ram i terminalen").
 2. **Inget mörkare än dashboardens vänstermeny** ("Tona ner det mörka").
 3. **Under musen = accentlinje till vänster**, inte i överkanten. G.Light:s hovringslinje plus den valdas vänsterlinje blev "en halv ram". Använd `G.Light {}` utan `hovered`.
 4. **Vald = accent.dim + accentlinje.** I menyer ligger linjen till höger (som dashboarden), på rutor och listrader till vänster.
-5. **Popuper ska vara täta**, inte genomskinliga (mappmenyn blev oläsbar med `fill`).
+5. **Popuper har glaset bakom sig, lite mörkare, med accentlinjen överst** ("samma mörka som ytterramen har med accenten kvar i top"). Inte genomskinliga med `fill` – mappmenyn blev oläsbar.
 6. **Knappar ska vara levande.** Det ska synas skillnad under musen, inte bara 6 → 11 % ("ser nästan likadana ut").
 7. **Svarens knappar syns bara under musen** ("det blir snyggt"). Platsen ligger kvar så att inget hoppar.
 8. **Allt ska vara skinnat.** Användaren hittar det som glömts: knappar i toppfältet, kartans flikar, mappmenyn. Gå igenom alla popuper, chips och listrader med `grep -n 'border.width: 1'` innan du säger att en sida är klar.
@@ -35,6 +37,8 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 - **Bilder:** `python3 tools/shoot-ai.py <mapp> view:… shot:…` (stegen står överst i skriptet). Det körs offscreen på kopior av inställningarna och chattarna. Ta v2 liggande och stående (`SCREEN=1080x1920`). För långa sidor: `SCREEN=1920x2200 W=1920 H=2100`.
 - **Klassisk pixel-lik:** samma bilder före och efter (`git stash` / `git stash pop`), jämförda med `ImageChops.difference(...).getbbox()`. Bara markörens blink och "Repo <hash>"-raderna får skilja. Jämför med stash, inte med äldre bilder, för chattarna och kartan ändras under tiden.
 - **WebEngine (terminalen):** genomskinligt fungerar offscreen också. Är det svart, målar något under raderna (xterm.css `.xterm-viewport`). Prova på riktiga skärmen med ett litet testfönster med röd bakgrund.
+- **Klick i bilderna:** `click:x,y` i fönstrets koordinater. Ta en bild först och läs av var raden ligger (v2 i Goblin AI: Projekt fälls ut med `click:130,420`, första mappen `click:90,486`).
+- **Egna provdata:** `wfile:ai-mappar.json=["<provmapp>"]` + `bcall:addFolder=<annan mapp>` lägger in ett provrepo i kopians mapplista (bcall = ett backend-anrop). Så provades Pusha mot påhittade repon utan att röra de riktiga.
 - **Testlista åt Kakan** för det som bara syns på riktigt: valet i Config, bytet medan fönstret är öppet, glaset och popuperna.
 
 ## 5. Ett annat program – gången
@@ -43,3 +47,16 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 3. Kopiera mönstret: `v2`-egenskapen, glaset, `fill`/`line`/`solid`, och V2Tile/V2Button/V2Edge/V2PopTop (flytta dem till `qml/Goblin` när ett andra program behöver dem).
 4. Sida för sida med bilder. Klassisk-jämförelse efter varje.
 5. Config-raden, nyheter, kartan (`ai/karta.md`), testlista, anteckningar.
+
+## 6. Lärdomar från Goblin AI (det som tog tid)
+- **"En halv ram":** `G.Light {}` med `hovered` ritar en linje i överkanten. Tillsammans med den valdas vänsterlinje såg det ut som en halv ram. Bara vänsterlinjen under musen.
+- **Svart terminal på glaset:** xterm.css målar `.xterm-viewport` svart. Lös med `background-color: transparent !important` i sidan, inte i QML.
+- **Klassisk ska inte röra sig en pixel:** villkora ändrade ankare (`verticalCenter: win.v2 ? parent.verticalCenter : undefined`) i stället för att ändra dem rakt av.
+- **Popuper med `fill()` blir genomskinliga** – använd `solid()` och V2PopGlass.
+- **Användaren hittar det som glömts sist** (toppfältets knappar, kartans flikar, mappmenyn, ett streck i Inställningar, en ram i terminalen). Gå igenom varje popup, chip och ram före "klart".
+- **Långa listor delas i grupper** (Inställningar: Kakan, Minne, Verktyg, AI-tjänster – en grupp i taget). Grupperna gäller i Klassisk också, när användaren säger det.
+- **Ordningen användaren valde för Dashboard + Goblin AI:** en sak i taget, bild efter varje, "kör på" – sedan nästa. Ta inte flera sidor på en gång.
+
+## 7. Nästa program – starta så här
+Säg till exempel "v2 av GOBLINCAKES Config". Claude läser det här receptet och kartlägger programmet (punkt 5.1). Sedan kommer en plan med sidorna och ordningen. Inget byggs förrän du sagt "kör".
+
