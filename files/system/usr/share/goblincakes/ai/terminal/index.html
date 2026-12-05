@@ -48,6 +48,10 @@ document.documentElement.style.setProperty("--accent", accent);
 const bg = q.get("bg") || "#0B1018";
 const glass = bg !== "#0B1018";
 if (glass) {
+  // xterm.css paints the scroll area #000 under the rows: on the glass it stayed black (the real screen, 5 Dec)
+  const clear = document.createElement("style");
+  clear.textContent = ".xterm .xterm-viewport { background-color: transparent !important; }";
+  document.head.appendChild(clear);
   document.documentElement.style.background = "transparent";
   document.body.style.background = "transparent";
 }

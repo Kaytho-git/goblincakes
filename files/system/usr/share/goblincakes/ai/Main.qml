@@ -63,6 +63,17 @@ Window {
     readonly property int v2TopH: 56
     function openFolderMenu(row, f) { folderMenu.openAt(row, f); }
     function addFolder() { addFolderDialog.open(); }
+    // a /command pressed (KOMMANDON – the box, and v2's page): run it, or write it in the input when it needs more
+    function useCommand(c) {
+        view = "chat";
+        if (c.args) {
+            input.text = "/" + c.name + " ";
+            input.cursorPosition = input.text.length;
+            input.forceActiveFocus();
+        } else {
+            runCommand("/" + c.name);
+        }
+    }
     // v2 on the glass (the user 5 Dec: "Tona ner det mörka, inget mörkare än vänstra delen på dashboarden"): the
     // pages' dark fills see-through – a page's ground (#0B1018) clear, a card or a hover (#0E1420) a faint lift, a
     // field or code (#07090D) a little of the menu's tone, never as dark as it; the frames' lines faint. Else as given.
@@ -1942,12 +1953,10 @@ Window {
             // ── KOMMANDON: the /commands – a click runs it, or writes it in the input when it needs more ──
             Panel {
                 id: cmdBox
-                parent: win.v2 ? viewArea : sidePanel   // v2: the page Kommandon
-                visible: !win.v2 || win.view === "commands"
-                x: win.v2 ? 0 : win.portrait ? projBox.x + projBox.width + win.gap : 0
-                y: win.v2 ? 0 : win.portrait ? 0 : projBox.y + projBox.height + win.gap
-                width: win.v2 ? viewArea.width : win.portrait ? sidePanel.restAcross * 0.3 : parent.width
-                height: win.v2 ? viewArea.height : win.portrait ? parent.height : sidePanel.restDown * 0.22
+                x: win.portrait ? projBox.x + projBox.width + win.gap : 0
+                y: win.portrait ? 0 : projBox.y + projBox.height + win.gap
+                width: win.portrait ? sidePanel.restAcross * 0.3 : parent.width
+                height: win.portrait ? parent.height : sidePanel.restDown * 0.22
                 title: "KOMMANDON"
                 mark: "/"
                 note: "skriv /"
@@ -1987,17 +1996,7 @@ Window {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                const c = cmdBoxRow.modelData;
-                                win.view = "chat";
-                                if (c.args) {
-                                    input.text = "/" + c.name + " ";
-                                    input.cursorPosition = input.text.length;
-                                    input.forceActiveFocus();
-                                } else {
-                                    win.runCommand("/" + c.name);
-                                }
-                            }
+                            onClicked: win.useCommand(cmdBoxRow.modelData)
                         }
                     }
                 }
@@ -2736,6 +2735,12 @@ Window {
         }
 
         // ── CHATTAR: the chats (of the chosen project), a search, + Ny chatt ──
+        // v2: KOMMANDON (V2Commands.qml) – the /commands and your own buttons as tiles
+        V2Commands {
+            visible: win.v2 && win.view === "commands"
+            anchors.fill: viewArea
+            win: win
+        }
         // v2: PROJEKT (V2Projects.qml) – the folders and Kakan's projects as tiles ("Hantera projekt …")
         V2Projects {
             visible: win.v2 && win.view === "projects"

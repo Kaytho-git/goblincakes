@@ -3,7 +3,6 @@
 // a project: chosen and a chat in it, ⚙ its settings; + Öppna mapp … and + Nytt projekt (the templates). Sorting is
 // done by dragging in the menu (as Klassisk's PROJEKT). ──
 import QtQuick
-import QtQuick.Shapes
 import "../qml/Goblin" as G
 
 Flickable {
@@ -20,22 +19,6 @@ Flickable {
 
     function shortPath(p) { return (p || "").replace(/^\/home\/[^/]+/, "~"); }
 
-    component Glyph: Shape {
-        id: glyph
-        property string path
-        property color stroke: "#8B98AD"
-        width: 24
-        height: 24
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: glyph.stroke
-            strokeWidth: 1.6
-            fillColor: "transparent"
-            capStyle: ShapePath.SquareCap
-            joinStyle: ShapePath.MiterJoin
-            PathSvg { path: glyph.path }
-        }
-    }
     component Heading: Row {
         property string text
         property string count
@@ -55,88 +38,6 @@ Flickable {
             font.pixelSize: G.Type.meta
         }
     }
-    // A tile: an icon, a name, a line under it; chosen = accent.dim with the accent line at the left
-    component Tile: Rectangle {
-        id: tile
-        property string icon
-        property string title
-        property string sub
-        property string note
-        property color noteColor: "#8B98AD"
-        property bool chosen: false
-        property bool dim: false
-        property bool gear: false
-        signal clicked()
-        signal gearClicked()
-        width: page.tileW
-        height: 84
-        color: chosen ? accent.dim : tileArea.containsMouse || gearArea.containsMouse ? Qt.rgba(0.9, 0.93, 0.96, 0.09) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
-        Behavior on color { enabled: page.moving; ColorAnimation { duration: 140 } }
-        G.Light { hovered: tileArea.containsMouse }
-        Rectangle { visible: tile.chosen; width: 3; height: parent.height; color: accent.color }
-        Glyph {
-            x: 18
-            y: 18
-            path: tile.icon
-            stroke: tile.chosen ? accent.text : tile.dim ? "#5C6880" : "#8B98AD"
-        }
-        Column {
-            x: 54
-            y: 16
-            width: parent.width - x - (tile.gear ? 44 : 16)
-            spacing: 4
-            Text {
-                width: parent.width
-                elide: Text.ElideRight
-                text: tile.title
-                color: tile.dim ? "#8B98AD" : "#E6ECF5"
-                font.family: "IBM Plex Sans"
-                font.weight: Font.DemiBold
-                font.pixelSize: G.Type.body
-            }
-            Text {
-                width: parent.width
-                visible: text !== ""
-                elide: Text.ElideMiddle
-                text: tile.sub
-                color: "#8B98AD"
-                font.family: "IBM Plex Mono"
-                font.pixelSize: G.Type.meta
-            }
-            Text {
-                visible: text !== ""
-                text: tile.note
-                color: tile.noteColor
-                font.family: "IBM Plex Sans"
-                font.pixelSize: G.Type.meta
-            }
-        }
-        MouseArea {
-            id: tileArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tile.clicked()
-        }
-        // ⚙ a project's settings – under the mouse only
-        Glyph {
-            visible: tile.gear
-            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-            opacity: tileArea.containsMouse || gearArea.containsMouse ? 1 : 0
-            path: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"
-            stroke: gearArea.containsMouse ? accent.text : "#C3CCDA"
-            MouseArea {
-                id: gearArea
-                anchors.fill: parent
-                anchors.margins: -8
-                enabled: tile.gear
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: tile.gearClicked()
-            }
-        }
-    }
-
     Column {
         id: col
         x: 40
@@ -158,7 +59,8 @@ Flickable {
             spacing: 12
             Repeater {
                 model: win.folders
-                Tile {
+                V2Tile {
+                    width: page.tileW
                     id: folderTile
                     required property var modelData
                     icon: "M3 6h6l2 2h10v11H3z"
@@ -170,7 +72,8 @@ Flickable {
                     onClicked: win.openFolderMenu(folderTile, modelData)
                 }
             }
-            Tile {
+            V2Tile {
+                width: page.tileW
                 icon: "M12 5v14M5 12h14"
                 title: "Öppna mapp …"
                 sub: "lägg till en mapp i listan"
@@ -192,7 +95,8 @@ Flickable {
         Flow {
             width: parent.width
             spacing: 12
-            Tile {
+            V2Tile {
+                width: page.tileW
                 icon: "M4 5h16v11H10l-5 4v-4H4z"
                 title: "Inget projekt"
                 sub: "vanliga chattar"
@@ -201,7 +105,8 @@ Flickable {
             }
             Repeater {
                 model: win.projects
-                Tile {
+                V2Tile {
+                    width: page.tileW
                     required property var modelData
                     readonly property bool active: modelData.id === backend.currentProject
                     icon: "M3 6h6l2 2h10v11H3zM8 13h8"
@@ -220,7 +125,8 @@ Flickable {
                     }
                 }
             }
-            Tile {
+            V2Tile {
+                width: page.tileW
                 icon: page.choosing ? "M6 6l12 12M18 6L6 18" : "M12 5v14M5 12h14"
                 title: page.choosing ? "Avbryt" : "+ Nytt projekt"
                 sub: page.choosing ? "" : "välj en mall"
