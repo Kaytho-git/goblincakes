@@ -1396,14 +1396,29 @@ Window {
             property bool on: false
             property bool danger: false
             property bool enabledState: true
+            property bool chip: false   // Goblin AI v2: a small flat button (the input's tools) instead of an underlined word
             signal clicked()
             color: danger ? accent.errorBright
-                 : on ? accent.text
-                 : actArea.containsMouse && enabledState ? "#E6ECF5" : "#8B98AD"
+                 : on ? (chip ? "#E6ECF5" : accent.text)
+                 : actArea.containsMouse && enabledState ? "#E6ECF5" : chip ? "#C3CCDA" : "#8B98AD"
             opacity: enabledState ? 1 : 0.4
-            font.family: "IBM Plex Mono"
+            font.family: chip ? "IBM Plex Sans" : "IBM Plex Mono"
             font.pixelSize: G.Type.small
-            font.underline: actArea.containsMouse && enabledState
+            font.underline: !chip && actArea.containsMouse && enabledState
+            leftPadding: chip ? 12 : 0
+            rightPadding: chip ? 12 : 0
+            topPadding: chip ? 5 : 0
+            bottomPadding: chip ? 5 : 0
+            Rectangle {
+                visible: act.chip
+                z: -1
+                anchors.fill: parent
+                color: act.on ? accent.dim : actArea.containsMouse && act.enabledState ? Qt.rgba(0.9, 0.93, 0.96, 0.09) : Qt.rgba(0.9, 0.93, 0.96, 0.04)
+                border.width: 1
+                antialiasing: true
+                border.color: act.on ? accent.color : act.danger ? accent.errorBright : Qt.rgba(0.9, 0.93, 0.96, 0.08)
+                Behavior on color { enabled: typeof look !== "undefined" && !!look && look.motion === true; ColorAnimation { duration: 120 } }
+            }
             MouseArea {
                 id: actArea
                 anchors.fill: parent
@@ -1411,6 +1426,24 @@ Window {
                 hoverEnabled: true
                 cursorShape: act.enabledState ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: if (act.enabledState) act.clicked()
+            }
+        }
+
+        // Goblin AI v2: her picture small beside her answers (the thinking one while she works) – square, no frame
+        component Avatar32: Item {
+            property bool thinking: false
+            readonly property string picture: thinking && backend.avatarThinking !== "" ? backend.avatarThinking : backend.avatar
+            width: 30
+            height: 30
+            Image {
+                anchors.fill: parent
+                anchors.margins: parent.picture !== "" ? 0 : 4
+                source: parent.picture !== "" ? parent.picture : logoUrl
+                sourceSize: Qt.size(96, 96)
+                fillMode: parent.picture !== "" ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+                asynchronous: true
             }
         }
 
@@ -3040,22 +3073,40 @@ Window {
                     x: (welcomeFlick.width - width) / 2
                     y: Math.max(24, (welcomeFlick.height - height) / 2 - 30)
                     spacing: 18
-                    width: Math.min(560, welcomeFlick.width - 80)
+                    width: Math.min(win.v2 ? 640 : 560, welcomeFlick.width - 80)
 
                     Image {
+                        visible: !win.v2
                         anchors.horizontalCenter: parent.horizontalCenter
                         source: logoUrl
                         sourceSize.width: 72
                         sourceSize.height: 72
                     }
+                    // v2: Kakan herself greets (her picture, as in the menu) – the logo when she has none
+                    Image {
+                        visible: win.v2
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: backend.avatar !== "" ? 120 : 72
+                        height: width
+                        source: backend.avatar !== "" ? backend.avatar : logoUrl
+                        sourceSize: Qt.size(256, 256)
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: true
+                        mipmap: true
+                        asynchronous: true
+                    }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: win.project ? win.project.name.toUpperCase() : "VAD KAN JAG HJÄLPA DIG MED?"
+                        width: Math.min(implicitWidth, parent.width)
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: win.v2 ? (win.project ? win.project.name : "Hej! Vad kan jag hjälpa dig med?")
+                                     : win.project ? win.project.name.toUpperCase() : "VAD KAN JAG HJÄLPA DIG MED?"
                         color: "#E6ECF5"
                         font.family: "Chakra Petch"
-                        font.weight: Font.Bold
-                        font.pixelSize: 24
-                        font.letterSpacing: 3
+                        font.weight: win.v2 ? Font.DemiBold : Font.Bold
+                        font.pixelSize: win.v2 ? 30 : 24
+                        font.letterSpacing: win.v2 ? 0 : 3
                     }
                     Text {
                         width: parent.width
@@ -3072,7 +3123,7 @@ Window {
                     }
                     Flow {
                         width: parent.width
-                        visible: !win.project
+                        visible: !win.project && !win.v2
                         spacing: 10
                         Repeater {
                             model: win.examples
@@ -3088,6 +3139,60 @@ Window {
                                         openDialog.open();
                                     } else {
                                         win.send(modelData);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // v2: the examples as tiles, two by two – the same press as the buttons above
+                    Grid {
+                        id: exampleGrid
+                        visible: !win.project && win.v2
+                        width: parent.width
+                        columns: 2
+                        spacing: 10
+                        topPadding: 6
+                        Repeater {
+                            model: win.v2 ? win.examples : []
+                            Rectangle {
+                                id: exTile
+                                required property string modelData
+                                width: (exampleGrid.width - 10) / 2
+                                height: 64
+                                color: exArea.containsMouse ? Qt.rgba(0.9, 0.93, 0.96, 0.09) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
+                                Behavior on color { enabled: typeof look !== "undefined" && !!look && look.motion === true; ColorAnimation { duration: 140 } }
+                                G.Light { hovered: exArea.containsMouse }
+                                Text {
+                                    anchors { left: parent.left; leftMargin: 16; right: exArrow.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
+                                    text: exTile.modelData
+                                    color: "#E6ECF5"
+                                    font.family: "IBM Plex Sans"
+                                    font.pixelSize: G.Type.small
+                                }
+                                Text {
+                                    id: exArrow
+                                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                                    text: "→"
+                                    color: exArea.containsMouse ? accent.text : "#5C6880"
+                                    font.family: "IBM Plex Sans"
+                                    font.pixelSize: G.Type.body
+                                }
+                                MouseArea {
+                                    id: exArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (exTile.modelData.indexOf("fil") >= 0) {
+                                            input.text = exTile.modelData;
+                                            input.forceActiveFocus();
+                                            openDialog.open();
+                                        } else {
+                                            win.send(exTile.modelData);
+                                        }
                                     }
                                 }
                             }
@@ -3131,27 +3236,30 @@ Window {
                     height: backend.busy ? workCol.height + 24 : 0
                     visible: backend.busy
                     Rectangle {
+                        visible: !win.v2
                         x: 0
                         y: 12
                         width: 2
                         height: workCol.height
                         color: accent.color
                     }
+                    // v2: her thinking picture beside it instead of the stripe
+                    Avatar32 { visible: win.v2; y: 8; thinking: true }
                     Column {
                         id: workCol
-                        x: 16
+                        x: win.v2 ? 44 : 16
                         y: 12
                         width: Math.min(860, messagesView.width) - x
                         spacing: 8
                         Row {
                             spacing: 10
                             Text {
-                                text: (backend.aiName || "Goblin AI").toUpperCase()
+                                text: win.v2 ? (backend.aiName || "Goblin AI") : (backend.aiName || "Goblin AI").toUpperCase()
                                 color: accent.text
                                 font.family: "Chakra Petch"
                                 font.weight: Font.DemiBold
-                                font.pixelSize: G.Type.label
-                                font.letterSpacing: 2
+                                font.pixelSize: win.v2 ? G.Type.body : G.Type.label
+                                font.letterSpacing: win.v2 ? 0 : 2
                             }
                             G.FadeText {   // Stil: Levande – fades over to what she does next
                                 value: backend.status || "tänker …"
@@ -3211,18 +3319,30 @@ Window {
                     required property string msg
                     required property int index
                     readonly property var m: JSON.parse(msg)
-                    readonly property real maxWidth: Math.min(876, messagesView.width) - 16
+                    readonly property real maxWidth: Math.min(876, messagesView.width) - inset
                     // Who answered: Claude Code (Fråga Claude) by its name, otherwise the AI's own name
                     readonly property string who: m.role === "user" ? "DU" : m.role === "error" ? "FEL"
                                                   : /^Claude .*läste/.test(m.service || "") ? "CLAUDE"
                                                   : (backend.aiName || "Goblin AI").toUpperCase()
+                    // Goblin AI v2 (5 Dec): a chat – her answers at the left beside her picture, your questions at the
+                    // right in a bubble in a faint accent; the names in ordinary letters
+                    readonly property bool mine: win.v2 && m.role === "user"
+                    readonly property real inset: win.v2 && !mine ? 44 : 16
+                    readonly property string whoV2: m.role === "user" ? "Du" : m.role === "error" ? "Fel"
+                                                    : /^Claude .*läste/.test(m.service || "") ? "Claude" : (backend.aiName || "Goblin AI")
 
                     width: messagesView.width
                     height: metaRow.height + 6 + (m.role === "user" ? userBox.height : m.role === "error" ? errorText.height
                                                   : m.role === "ack" ? ackText.height : answer.height)
 
+                    Avatar32 {
+                        visible: win.v2 && (msgItem.m.role === "assistant" || msgItem.m.role === "ack") && msgItem.who !== "CLAUDE"
+                        y: -4
+                        opacity: msgItem.m.role === "ack" ? 0.6 : 1
+                    }
                     // A log, like the sketch (1 Nov): a thin stripe (the accent for answers), then who · time · model
                     Rectangle {
+                        visible: !win.v2
                         width: 2
                         height: parent.height
                         color: msgItem.m.role === "assistant" || msgItem.m.role === "ack" ? accent.color
@@ -3231,18 +3351,18 @@ Window {
                     }
                     Row {
                         id: metaRow
-                        x: 16
+                        x: msgItem.mine ? msgItem.width - width : msgItem.inset
                         height: 20
                         spacing: 10
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: msgItem.who
+                            text: win.v2 ? msgItem.whoV2 : msgItem.who
                             color: msgItem.m.role === "assistant" || msgItem.m.role === "ack" ? accent.text
-                                   : msgItem.m.role === "error" ? accent.errorBright : "#E6ECF5"
+                                   : msgItem.m.role === "error" ? accent.errorBright : win.v2 ? "#8B98AD" : "#E6ECF5"
                             font.family: "Chakra Petch"
                             font.weight: Font.DemiBold
-                            font.pixelSize: G.Type.label
-                            font.letterSpacing: 2
+                            font.pixelSize: win.v2 ? G.Type.small : G.Type.label
+                            font.letterSpacing: win.v2 ? 0 : 2
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -3278,13 +3398,31 @@ Window {
                     Item {
                         id: userBox
                         visible: msgItem.m.role === "user"
-                        x: 16
+                        // v2: a bubble at the right as wide as the words (at most 70 %), padded
+                        readonly property real natural: Math.max(userMeasure.implicitWidth, msgItem.m.images && msgItem.m.images.length ? 360 : 0,
+                                                                 msgItem.m.file !== "" ? 240 : 0, msgItem.m.picture ? 120 : 0)
+                        x: msgItem.mine ? msgItem.width - width : 16
                         y: metaRow.height + 6
-                        width: msgItem.maxWidth
-                        height: userCol.height
+                        width: msgItem.mine ? Math.min(msgItem.maxWidth * 0.7, natural + 32) : msgItem.maxWidth
+                        height: userCol.height + (msgItem.mine ? 22 : 0)
+                        Text {   // the words' own width, unwrapped (the longest line) – the bubble's width without a loop
+                            id: userMeasure
+                            visible: false
+                            text: msgItem.mine ? msgItem.m.text : ""
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.body
+                        }
+                        Rectangle {
+                            visible: msgItem.mine
+                            anchors.fill: parent
+                            color: Qt.rgba(accent.color.r, accent.color.g, accent.color.b, 0.16)
+                            Rectangle { anchors.right: parent.right; width: 2; height: parent.height; color: accent.color; opacity: 0.7 }
+                        }
                         Column {
                             id: userCol
-                            width: parent.width
+                            x: msgItem.mine ? 16 : 0
+                            y: msgItem.mine ? 11 : 0
+                            width: parent.width - 2 * x
                             spacing: 8
                             Text {
                                 visible: !!msgItem.m.picture
@@ -3296,15 +3434,16 @@ Window {
                                 font.letterSpacing: 2
                             }
                             TextEdit {
-                                width: Math.min(implicitWidth, userCol.width)
+                                id: userWords
+                                width: msgItem.mine ? userCol.width : Math.min(implicitWidth, userCol.width)
                                 visible: msgItem.m.text !== ""
                                 text: msgItem.m.text
                                 readOnly: true
                                 selectByMouse: true
                                 wrapMode: TextEdit.Wrap
-                                color: "#B8C2D3"
+                                color: msgItem.mine ? "#E6ECF5" : "#B8C2D3"
                                 selectionColor: accent.color
-                                font.family: "IBM Plex Mono"
+                                font.family: msgItem.mine ? "IBM Plex Sans" : "IBM Plex Mono"
                                 font.pixelSize: G.Type.body
                             }
                             Flow {
@@ -3342,7 +3481,7 @@ Window {
                     TextEdit {
                         id: ackText
                         visible: msgItem.m.role === "ack"
-                        x: 16
+                        x: msgItem.inset
                         y: metaRow.height + 6
                         width: msgItem.maxWidth
                         height: visible ? implicitHeight : 0
@@ -3360,7 +3499,7 @@ Window {
                     Text {
                         id: errorText
                         visible: msgItem.m.role === "error"
-                        x: 16
+                        x: msgItem.inset
                         y: metaRow.height + 6
                         width: msgItem.maxWidth
                         text: msgItem.m.text + "\n\nKolla nätverket, eller lägg till fler tjänster under Inställningar."
@@ -3374,7 +3513,7 @@ Window {
                     Column {
                         id: answer
                         visible: msgItem.m.role === "assistant"
-                        x: 16
+                        x: msgItem.inset
                         y: metaRow.height + 6
                         width: msgItem.maxWidth
                         spacing: 14
@@ -4399,16 +4538,17 @@ Window {
             // As words like the rest of the input (26 Oct); also /<namn>
             Flow {
                 id: ownButtons
-                anchors { left: parent.left; right: parent.right; bottom: inputBar.top; leftMargin: chatArea.side(24); rightMargin: chatArea.side(24); bottomMargin: items.length ? 12 : 0 }
+                anchors { left: parent.left; right: parent.right; bottom: inputBar.top; leftMargin: chatArea.side(24); rightMargin: chatArea.side(24); bottomMargin: items.length ? (win.v2 ? 24 : 12) : (win.v2 ? 12 : 0) }
                 property var items: JSON.parse(backend.daily)
                 height: items.length ? implicitHeight : 0
-                spacing: 22
+                spacing: win.v2 ? 8 : 22
                 Repeater {
                     model: ownButtons.items
                     TextAction {
                         required property var modelData
                         required property int index
-                        text: "▸ " + modelData.name.toLowerCase()
+                        chip: win.v2
+                        text: (win.v2 ? "" : "▸ ") + modelData.name.toLowerCase()
                         enabledState: !backend.busy
                         onClicked: backend.runButton(index)
                     }
@@ -4421,6 +4561,19 @@ Window {
                 id: inputBar
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: chatArea.side(24); rightMargin: chatArea.side(24); bottomMargin: 24 }
                 height: inputCol.height
+                // v2: the input in a field of the menu's tone (never darker), an accent line at the top while you write
+                Rectangle {
+                    visible: win.v2
+                    anchors { fill: parent; leftMargin: -14; rightMargin: -14; topMargin: -12; bottomMargin: -12 }
+                    color: win.glassOn ? win.softColor : "#0E1420"
+                    Rectangle {
+                        width: parent.width
+                        height: 2
+                        color: accent.color
+                        opacity: input.activeFocus || win.pictureMode ? 1 : 0
+                        Behavior on opacity { enabled: typeof look !== "undefined" && !!look && look.motion === true; NumberAnimation { duration: 160 } }
+                    }
+                }
 
                 Column {
                     id: inputCol
@@ -4434,14 +4587,16 @@ Window {
                         Flow {   // onto a second line in a small window instead of past the edge (22 Nov)
                             id: tools
                             width: parent.width
-                            spacing: 22
+                            spacing: win.v2 ? 8 : 22
                             TextAction {
+                                chip: win.v2
                                 visible: !win.pictureMode && backend.canSearch
                                 on: backend.searchNext
                                 text: backend.searchNext ? "sök på nätet ✓" : "sök på nätet"
                                 onClicked: { backend.setSearchNext(!backend.searchNext); input.forceActiveFocus(); }
                             }
                             TextAction {
+                                chip: win.v2
                                 id: modelButton
                                 visible: !win.pictureMode
                                 on: modelMenu.visible
@@ -4453,6 +4608,7 @@ Window {
                                 }
                             }
                             TextAction {
+                                chip: win.v2
                                 id: shotButton
                                 visible: !win.pictureMode
                                 on: shotMenu.visible
@@ -4461,17 +4617,20 @@ Window {
                                 onClicked: shotMenu.visible = !shotMenu.visible
                             }
                             TextAction {
+                                chip: win.v2
                                 visible: !win.pictureMode
                                 text: "bifoga fil"
                                 onClicked: openDialog.open()
                             }
                             TextAction {
+                                chip: win.v2
                                 visible: backend.canDraw || backend.chatgpt
                                 on: win.pictureMode
                                 text: win.pictureMode ? "fråga i stället" : "skapa bild"
                                 onClicked: { win.pictureMode = !win.pictureMode; input.forceActiveFocus(); }
                             }
                             TextAction {
+                                chip: win.v2
                                 visible: win.pictureMode && backend.chatgpt && backend.canDraw
                                 text: "rita i chatgpt"
                                 enabledState: input.text.trim() !== ""
@@ -4483,6 +4642,7 @@ Window {
                         TextAction {
                             anchors.right: parent.right
                             visible: !win.pictureMode && backend.stoppable
+                            chip: win.v2
                             danger: true
                             text: "■ stopp (esc)"
                             onClicked: backend.stop()
@@ -4503,7 +4663,8 @@ Window {
 
                     Rectangle {
                         width: parent.width
-                        height: 1
+                        height: win.v2 ? 0 : 1   // v2: the field's own tone instead of the lines
+                        visible: !win.v2
                         antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
                         color: input.activeFocus || win.pictureMode ? accent.color : "#1E2A40"
                     }
@@ -4608,7 +4769,8 @@ Window {
 
                     Rectangle {
                         width: parent.width
-                        height: 1
+                        height: win.v2 ? 0 : 1   // v2: the field's own tone instead of the lines
+                        visible: !win.v2
                         antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
                         color: input.activeFocus || win.pictureMode ? accent.color : "#1E2A40"
                     }
