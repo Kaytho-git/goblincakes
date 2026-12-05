@@ -24,8 +24,14 @@ DashWindow {
     // blurred and darkened behind everything; without a picture the soft Backdrop as the other windows ──
     readonly property bool glassOn: living && !!profile.wallpaper
     readonly property color barColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.74) : "#0B1018"
+    // the menu, the programs at the bottom and SNABBREGLAGE: lighter on the glass, without frames (the user 5 Dec:
+    // "tona ner den, samma med vänstra ramen, ta bort ramarna")
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"
     property int pageTurns: 0          // + 1 at each new page: the middle rises (G.Rise)
-    onPageChanged: pageTurns++
+    onPageChanged: {
+        pageTurns++;
+        search.forceActiveFocus();   // typing searches again after the field on Kakan's page
+    }
     // dash.glass_picture: a small blurred copy (160 × 90, made once per picture) drawn stretched and smooth – no shader
     Item {
         id: glass
@@ -100,11 +106,16 @@ DashWindow {
         const m = [{ "name": "Översikt", "to": "oversikt" }, { "name": "Program", "to": "apps" }];
         const players = wow.players || [];
         if (players.length > 0) {
-            m.push({ "name": "WoW", "to": wow.raid ? "raid" : "char:" + players[0].player });
-            for (const p of players)
+            // per character (the user 5 Dec): the character, and under it Mythic+ and Raid when it has any
+            m.push({ "name": "WoW", "to": "char:" + players[0].player });
+            for (const p of players) {
                 m.push({ "name": p.player.split("-")[0], "to": "char:" + p.player, "sub": true });
-            if (wow.raid)
-                m.push({ "name": "Senaste raiden", "to": "raid", "sub": true });
+                const bz = blizzard.chars ? blizzard.chars[p.player] || {} : {};
+                if ((p.keys || 0) > 0 || ((bz.mplus || {}).best || []).length > 0)
+                    m.push({ "name": "Mythic+", "to": "mplus:" + p.player, "sub": true, "deep": true });
+                if (p.raids && p.raids[""])
+                    m.push({ "name": "Raid", "to": "raid:" + p.player, "sub": true, "deep": true });
+            }
             if (wowup.installed)
                 m.push({ "name": "Tillägg", "to": "goblinup", "sub": true });
         } else if (installed.wow) {
@@ -116,7 +127,7 @@ DashWindow {
             m.push({ "name": "CS2", "to": "guide:cs2" });
         m.push({ "name": "System", "to": "system" });   // + GoblinRecorder beside it
         if (player.name)
-            m.push({ "name": "Spelas nu", "to": "spelas" });
+            m.push({ "name": "Musik", "to": "spelas" });   // "döp om hela fliken till Musik" (the user 5 Dec)
         if (projects.length > 0) {
             m.push({ "name": "Projekt", "to": "project:" + projects[0].path });
             for (const p of projects)
@@ -125,8 +136,8 @@ DashWindow {
         }
         if (builds.builder && (builds.rows || []).length > 0)
             m.push({ "name": "Byggen", "to": "builds" });
-        if ((reports.rows || []).length > 0)
-            m.push({ "name": ai, "to": "reports", "badge": reports["new"] || 0 });
+        // always: the page has the field to write to Kakan (the user 5 Dec), the reports under it when there are any
+        m.push({ "name": ai, "to": "reports", "badge": reports["new"] || 0 });
         return m;
     }
     // The marked row: the last one that leads to the page (a row under WoW/Projekt rather than the heading itself)
@@ -140,12 +151,14 @@ DashWindow {
     function pageTitle() {
         if (page === "oversikt")
             return "Översikt";
+        if (page.indexOf("mplus:") === 0 || page.indexOf("raid:") === 0)
+            return (page.indexOf("mplus:") === 0 ? "Mythic+" : "Raid") + " · " + page.slice(page.indexOf(":") + 1).split("-")[0];
         if (menuAt >= 0)
             return menu[menuAt].name;
         if (page === "claude")
             return "AI-kartan";
         if (page === "spelas")
-            return "Spelas nu";
+            return "Musik";
         if (page.indexOf("guide:") === 0)
             return page === "guide:wow" ? "WoW" : "CS2";
         return page.indexOf("project:") === 0 ? short(page.slice(8)) : page;
@@ -156,8 +169,8 @@ DashWindow {
         id: side
         width: win.sideW
         height: parent.height
-        color: win.barColor
-        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
+        color: win.softColor
+        Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
         // The system tray as icons (parts/TrayIcons.qml, as Klassisk) – press = the small box under it
         TrayIcons {
             id: trayIcons
@@ -192,18 +205,18 @@ DashWindow {
                 readonly property bool sub: !!modelData.sub
                 readonly property bool current: index === win.menuAt
                 width: menuList.width
-                height: sub ? 32 : 46
+                height: modelData.deep ? 28 : sub ? 32 : 46
                 color: current ? accent.dim : itemArea.containsMouse ? "#121A28" : "transparent"
                 Behavior on color { enabled: typeof look !== "undefined" && !!look && look.motion === true; ColorAnimation { duration: 160 } }
                 Rectangle { visible: item.current; anchors.right: parent.right; width: 3; height: parent.height; color: accent.color }
                 Text {
-                    anchors { left: parent.left; leftMargin: item.sub ? 44 : 24; right: parent.right; rightMargin: 12
+                    anchors { left: parent.left; leftMargin: item.modelData.deep ? 60 : item.sub ? 44 : 24; right: parent.right; rightMargin: 12
                               verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
                     text: item.modelData.name
                     color: item.sub && !item.current ? "#8B98AD" : "#E6ECF5"
                     font.family: "IBM Plex Sans"
-                    font.pixelSize: item.sub ? G.Type.small : G.Type.body
+                    font.pixelSize: item.modelData.deep ? G.Type.meta : item.sub ? G.Type.small : G.Type.body
                 }
                 Rectangle {   // KAKAN: her new reports
                     visible: (item.modelData.badge || 0) > 0
@@ -313,7 +326,8 @@ DashWindow {
             id: buildButton
             readonly property var last: (win.builds.rows || [])[0] || null
             visible: !!win.builds.builder && !!last
-            anchors { right: clockBox.left; rightMargin: visible ? 24 : 0; verticalCenter: parent.verticalCenter }
+            anchors { right: batteryRow.visible ? batteryRow.left : clockBox.left; rightMargin: visible ? 24 : 0
+                      verticalCenter: parent.verticalCenter }
             width: visible ? buildRow.implicitWidth + 28 : 0
             height: 36
             color: win.buildsOpen || buildArea.containsMouse ? "#12203A" : "transparent"
@@ -345,6 +359,12 @@ DashWindow {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: win.buildsOpen = !win.buildsOpen
             }
+        }
+        // The mouse's battery (and the keyboard's, controller's, headset's) by the clock, as Klassisk (the user 5 Dec)
+        BatteryRow {
+            id: batteryRow
+            win: dash
+            anchors { right: clockBox.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
         }
         Column {
             id: clockBox
@@ -528,11 +548,15 @@ DashWindow {
                 win: dash
                 width: parent.width
                 height: implicitHeight
+                color: win.glassOn ? win.softColor : "#0B1018"
+                border.width: win.glassOn ? 0 : 1
             }
             ClaudeView {
                 visible: win.hasAi
                 win: dash
                 always: true
+                detail: true     // the session chips: folder · start · Claude Code's own title (the user: hard to tell apart)
+                maxWidth: 1320   // the map nearer the middle, the rows beside it narrower (the user 5 Dec)
                 anchors { top: quickBox.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom }
             }
             SystemView {
@@ -542,12 +566,13 @@ DashWindow {
                 anchors { top: quickBox.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom }
             }
         }
-        // SPELAS NU as a page (parts/PlayerFrame.qml, as Klassisk's frame)
-        PlayerFrame {
-            visible: win.page === "spelas"
+        // MUSIK (the page "spelas"): the song, the list and the bars (parts/MusicView.qml – the user 5 Dec)
+        MusicView {
+            visible: win.page === "spelas" && win.visible
             win: dash
-            width: Math.min(parent.width, 520)
-            riseOrder: 2
+            width: Math.min(parent.width, 1180)
+            height: parent.height
+            G.Rise { order: 2; trigger: win.opened + win.pageTurns }
         }
         GameGuide {
             visible: win.page.indexOf("guide:") === 0
@@ -569,12 +594,13 @@ DashWindow {
                 anchors.right: parent.right
                 width: 336
             }
-            ProjectView { win: dash; anchors.fill: parent }
+            ProjectView { win: dash; openLeft: true; anchors.fill: parent }
             RaidView { win: dash; anchors.fill: parent }
-            CharView { win: dash; anchors.fill: parent }
-            Cs2View { win: dash; anchors.fill: parent }
+            CharView { win: dash; perSpec: true; anchors.fill: parent }
+            MplusView { win: dash; anchors.fill: parent }
+            Cs2View { win: dash; foldOut: true; anchors.fill: parent }
             BuildsView { win: dash; anchors.fill: parent }
-            ReportsView { win: dash; anchors.fill: parent }
+            ReportsView { win: dash; askField: true; anchors.fill: parent }
             GoblinUpView { win: dash; anchors.fill: parent }
             ClaudeView { win: dash; anchors.fill: parent }
         }
@@ -605,7 +631,9 @@ DashWindow {
         id: bottomBar
         win: dash
         ownNames: false
-        color: win.barColor
+        compact: true
+        line: !win.glassOn
+        color: win.softColor
         x: win.sideW
         width: parent.width - win.sideW
         anchors.bottom: parent.bottom

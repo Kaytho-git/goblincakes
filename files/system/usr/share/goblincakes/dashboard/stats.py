@@ -170,8 +170,61 @@ def latest_raid(entries, fetch=False):
     }
 
 
+# The specs of each class (v2's spec choice per character, 5 Dec – also specs not played yet can be chosen)
+CLASS_SPECS = {
+    "Death Knight": ["Blood", "Frost", "Unholy"], "Demon Hunter": ["Havoc", "Vengeance", "Devourer"],
+    "Druid": ["Balance", "Feral", "Guardian", "Restoration"], "Evoker": ["Devastation", "Preservation", "Augmentation"],
+    "Hunter": ["Beast Mastery", "Marksmanship", "Survival"], "Mage": ["Arcane", "Fire", "Frost"],
+    "Monk": ["Brewmaster", "Mistweaver", "Windwalker"], "Paladin": ["Holy", "Protection", "Retribution"],
+    "Priest": ["Discipline", "Holy", "Shadow"], "Rogue": ["Assassination", "Outlaw", "Subtlety"],
+    "Shaman": ["Elemental", "Enhancement", "Restoration"], "Warlock": ["Affliction", "Demonology", "Destruction"],
+    "Warrior": ["Arms", "Fury", "Protection"],
+}
+
+
+def _fill_specs(own, r):
+    """A pull without a spec (a wipe Warcraft Logs has no numbers for) gets the spec of the evening's nearest pull
+    that has one – before it first, else after it. Returns {id(entry): spec}."""
+    out = {}
+    for i, e in enumerate(own):
+        if e.get("spec"):
+            out[id(e)] = e["spec"]
+            continue
+        evening = r._evening(e.get("started") or 0)
+        near = [x for x in reversed(own[:i]) if x.get("spec")] + [x for x in own[i + 1:] if x.get("spec")]
+        near = next((x for x in near if r._evening(x.get("started") or 0) == evening), None)
+        out[id(e)] = near["spec"] if near else ""
+    return out
+
+
+def _summary(mine):
+    """A character's numbers (all specs or one): parses, kills/wipes, keys, the trend and the keys as rows."""
+    done = [e for e in mine if e.get("result") in ("kill", "timed")]
+    raid_parses = [e["parse"] for e in done if e.get("kind") == "raid" and e.get("parse") is not None]
+    key_parses = [e["parse"] for e in done if e.get("kind") == "mplus" and e.get("parse") is not None]
+    keys = [e for e in mine if e.get("kind") == "mplus"]
+    avg = lambda xs: round(sum(xs) / len(xs)) if xs else None  # noqa: E731
+    return {
+        "raidParse": avg(raid_parses), "bestParse": max(raid_parses + key_parses, default=None),
+        "keyParse": avg(key_parses), "kills": sum(e.get("kind") == "raid" and e.get("result") == "kill" for e in mine),
+        "wipes": sum(e.get("kind") == "raid" and e.get("result") == "wipe" for e in mine),
+        "raids": sum(e.get("kind") == "raid" for e in mine),
+        "keys": len(keys), "timed": sum(e.get("result") == "timed" for e in keys),
+        "topKey": max((e.get("level") or 0 for e in keys if e.get("result") == "timed"), default=0) or None,
+        "trend": [{"parse": e["parse"], "name": e.get("name") or "", "kind": e.get("kind")}
+                  for e in mine if e.get("parse") is not None][-40:],
+        # MYTHIC+ per character (v2, 5 Dec): the season's keys, the newest first
+        "keyRows": [{"date": day_text(e.get("started") or 0, False), "name": e.get("name") or "?", "level": e.get("level"),
+                     "result": e.get("result") or "", "parse": e.get("parse"), "deaths": e.get("deaths") or 0,
+                     "time": clock_text(e.get("fight")), "url": e.get("url") or "", "spec": e.get("spec") or ""}
+                    for e in reversed(keys)][:30],
+    }
+
+
 def wow(fetch=False):
-    """{"players": [the characters, the last played first], "raid": latest_raid()} – {} without a history."""
+    """{"players": [the characters, the last played first], "raid": latest_raid()} – {} without a history.
+    Each character also has "specs" (its class's), "bySpec" {"" = all, spec: _summary} and "raids" {"" = all,
+    spec: its latest raid evening as that spec} – v2's pages per character (5 Dec)."""
     r = _recorder()
     if fetch:  # shown: GoblinRecorder's service fetches the evening's links and numbers (18 Nov: only when you look)
         try:
@@ -194,31 +247,50 @@ def wow(fetch=False):
             mine = own
         mine = mine or own
         last = next((e for e in reversed(own) if e.get("class")), {})
-        done = [e for e in mine if e.get("result") in ("kill", "timed")]
-        raid_parses = [e["parse"] for e in done if e.get("kind") == "raid" and e.get("parse") is not None]
-        key_parses = [e["parse"] for e in done if e.get("kind") == "mplus" and e.get("parse") is not None]
-        keys = [e for e in mine if e.get("kind") == "mplus"]
+        spec_of = _fill_specs(own, r)
+        played = sorted({spec_of[id(e)] for e in own if spec_of[id(e)]})
+        specs = CLASS_SPECS.get(last.get("class", "")) or played
+        specs = specs + [x for x in played if x not in specs]
         parts = player.split("-")
         name, realm, region = (parts[0], "-".join(parts[1:-1]), parts[-1]) if len(parts) >= 3 else (player, "", "")
-        avg = lambda xs: round(sum(xs) / len(xs)) if xs else None  # noqa: E731
-        players.append({
+        by_spec = {"": _summary(mine)}
+        raids = {"": latest_raid(own, fetch)}
+        for sp in played:
+            by_spec[sp] = _summary([e for e in mine if spec_of[id(e)] == sp])
+            raids[sp] = latest_raid([e for e in own if spec_of[id(e)] == sp], fetch)
+        players.append(dict(by_spec[""], **{
             "player": player, "name": name, "realm": realm, "region": region,
-            "class": last.get("class", ""), "spec": last.get("spec", ""),
+            "class": last.get("class", ""), "spec": last.get("spec", ""), "specs": specs, "played": played,
+            "bySpec": by_spec, "raids": raids,
             "ilvl": next((round(e["ilvl"]) for e in reversed(own) if e.get("ilvl")), None),
-            "raidParse": avg(raid_parses), "bestParse": max(raid_parses + key_parses, default=None),
-            "keyParse": avg(key_parses), "kills": sum(e.get("kind") == "raid" and e.get("result") == "kill" for e in mine),
-            "wipes": sum(e.get("kind") == "raid" and e.get("result") == "wipe" for e in mine),
-            "keys": len(keys), "timed": sum(e.get("result") == "timed" for e in keys),
-            "topKey": max((e.get("level") or 0 for e in keys if e.get("result") == "timed"), default=0) or None,
-            "trend": [{"parse": e["parse"], "name": e.get("name") or "", "kind": e.get("kind")}
-                      for e in mine if e.get("parse") is not None][-40:],
             "last": day_text(own[-1].get("started") or 0, False),
             "wclUrl": f"{r.WCL}/character/{region.lower()}/{r.server_slug(realm)}/{name.lower()}" if region else "",
-        })
+        }))
     return {"players": players, "raid": latest_raid(entries, fetch)}
 
 
 # ── CS2 ───────────────────────────────────────────────────────
+
+# The maps' real names where the file name is short (5 Dec, the user: "Rätt namn på kartor" – de_cbble showed as
+# "Cbble"); the others are their file name with a capital (de_mirage → Mirage)
+MAP_NAMES = {"cbble": "Cobblestone", "dust2": "Dust II", "dust": "Dust", "aztec": "Aztec", "tuscan": "Tuscan",
+             "shortdust": "Shortdust", "shortnuke": "Shortnuke", "lake": "Lake", "assault": "Assault"}
+
+
+def map_name(m):
+    """A match's map as people say it: from its file name (de_cbble → Cobblestone), else the saved name."""
+    raw = str(m.get("map") or "").rsplit("/", 1)[-1]
+    if raw[:3] in ("de_", "cs_", "ar_", "dz_", "gd_"):
+        key = raw.split("_", 1)[1]
+        return MAP_NAMES.get(key.lower()) or key.replace("_", " ").title()
+    name = m.get("name") or raw or "?"
+    return MAP_NAMES.get(name.lower(), name)
+
+
+def _match_players(m):
+    """Both teams of a match with every player's numbers (as GoblinRecorder's match) – [] without a read demo."""
+    keys = ("name", "me", "team", "kills", "deaths", "assists", "adr", "kast", "hs", "suspect")
+    return [{k: p.get(k) for k in keys} for p in m.get("players") or [] if isinstance(p, dict)]
 
 def cs2(count=10):
     """{count, wins, losses, avg {kd, adr, kast, hs}, maps [{name, matches, win %, adr, kd, rows}], last} of the
@@ -243,11 +315,12 @@ def cs2(count=10):
 
     def row(m):
         return {"date": day_text(m.get("started", 0), False), "score": m.get("score") or "", "result": m.get("result") or "",
-                "adr": num(m["stats"].get("adr"), 0), "kd": num(m["stats"].get("kd")), "map": m.get("name") or "?"}
+                "adr": num(m["stats"].get("adr"), 0), "kd": num(m["stats"].get("kd")), "map": map_name(m),
+                "players": _match_players(m), "id": str(m.get("started", 0))}
 
     maps = {}
     for m in ms:
-        maps.setdefault(m.get("name") or "?", []).append(m)
+        maps.setdefault(map_name(m), []).append(m)
     return {
         "count": len(recent), "all": len(ms), "wins": sum(m.get("result") == "win" for m in recent),
         "losses": sum(m.get("result") == "loss" for m in recent),

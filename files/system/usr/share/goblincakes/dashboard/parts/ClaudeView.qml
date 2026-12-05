@@ -7,10 +7,14 @@ Item {
     id: view
     property var win   // the dashboard window
     property bool always: false   // v2's Översikt shows it whatever the middle showed last
+    property bool detail: false   // v2: the session chips with the start and the session's title
+    property real maxWidth: 0     // v2: at most this wide, in the middle (0 = the whole width)
     Item {
         id: claudeView
         visible: view.always || win.mid === "claude"
-        anchors.fill: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: view.maxWidth > 0 ? Math.min(parent.width, view.maxWidth) : parent.width
+        height: parent.height
         Row {
             id: claudeHead
             spacing: 14
@@ -29,6 +33,7 @@ Item {
             anchors { top: claudeHead.bottom; topMargin: 16; left: parent.left; right: parent.right; bottom: parent.bottom }
             info: win.claude
             rowsMax: 24
+            chipDetail: view.detail
             onPicked: id => claudeFeed.pick(id)
         }
     }

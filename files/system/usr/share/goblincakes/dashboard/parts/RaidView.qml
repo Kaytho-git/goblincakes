@@ -8,12 +8,17 @@ Item {
     property var win   // the dashboard window
     Flickable {
         id: raidView
-        visible: win.mid === "raid" && !!win.wow.raid
+        // "raid" = the character that raided last (Klassisk); v2's "raid:<player>" = that character's latest raid
+        // evening as the chosen spec (stats.wow()'s raids, 5 Dec)
+        readonly property var c: win.midRaid !== "" ? win.wowPlayer(win.midRaid) : null
+        readonly property string spec: c ? win.specOf(c.player) : ""
+        readonly property var raid: win.midRaid !== "" ? (c ? (c.raids || {})[spec] || null : null) : win.wow.raid
+        visible: win.mid === "raid" ? !!win.wow.raid : win.midRaid !== "" && !!c
         anchors.fill: parent
         contentHeight: raidColumn.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        readonly property var r: win.wow.raid || ({"bosses": []})
+        readonly property var r: raid || ({"bosses": []})
         readonly property int at: win.boss >= 0 && win.boss < r.bosses.length ? win.boss : r.bosses.length - 1
         readonly property var b: r.bosses[at] || ({"pulls": []})
         Column {
@@ -30,11 +35,20 @@ Item {
                 }
                 SubTitle {
                     anchors.baseline: raidTitle.baseline
-                    text: [raidView.r.name, raidView.r.difficulty, raidView.r.day, raidView.r.length].filter(t => t).join(" · ")
+                    text: [raidView.r.name, raidView.spec, raidView.r.difficulty, raidView.r.day, raidView.r.length].filter(t => t).join(" · ")
                 }
+            }
+            SpecChips { visible: !!raidView.c; win: view.win; c: raidView.c }
+            Text {
+                visible: !!raidView.c && !raidView.raid
+                text: "Ingen raid" + (raidView.spec ? " som " + raidView.spec : "") + " den här säsongen."
+                color: "#8B98AD"
+                font.family: "IBM Plex Sans"
+                font.pixelSize: G.Type.small
             }
             Row {
                 id: raidTiles
+                visible: !!raidView.raid
                 width: parent.width
                 spacing: 10
                 readonly property real cell: (width - 40) / 5
@@ -46,6 +60,7 @@ Item {
                 Tile { width: raidTiles.cell; value: String(raidView.r.deaths || 0); label: "DINA DÖDSFALL" }
             }
             Column {
+                visible: !!raidView.raid
                 width: parent.width
                 Item {
                     width: parent.width
@@ -89,6 +104,7 @@ Item {
                 }
             }
             Frame {
+                visible: !!raidView.raid
                 width: parent.width
                 height: pullColumn.implicitHeight + 32
                 Column {

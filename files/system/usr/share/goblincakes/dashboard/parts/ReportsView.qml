@@ -6,6 +6,9 @@ import "../../qml/Goblin" as G
 Item {
     id: view
     property var win   // the dashboard window
+    // v2 (the user 5 Dec: "Skulle man inte få skriva till Kakan i denna vyn med?"): a field – Enter opens Goblin AI
+    // with the question in a new chat (goblin-ai --ask, as the "Fråga Kakan" buttons)
+    property bool askField: false
     Item {
         id: reportView
         visible: win.mid === "reports"
@@ -16,9 +19,33 @@ Item {
             BigTitle { id: reportTitle; text: (/[A-Z]{2}$/.test(win.ai) ? win.ai + ":s" : /[sxz]$/i.test(win.ai) ? win.ai : win.ai + "s").toUpperCase() + " RAPPORTER" }
             SubTitle { anchors.baseline: reportTitle.baseline; text: "det hon har lämnat till Claude · tryck för att läsa" }
         }
+        Row {
+            id: askRow
+            visible: view.askField
+            anchors { top: reportHead.bottom; topMargin: 16 }
+            width: parent.width
+            height: visible ? 44 : 0
+            spacing: 8
+            Keys.onEscapePressed: { askInput.text = ""; win.back(); }   // from the field (keys go up to its parents)
+            function send() {
+                const q = askInput.text.trim();
+                if (q === "")
+                    return;
+                askInput.text = "";
+                backend.askKakan(q);
+            }
+            G.FlatField {
+                id: askInput
+                width: parent.width - askSend.width - 8
+                color: Window.window && Window.window.glassOn === true ? Qt.rgba(0.027, 0.035, 0.051, 0.6) : "#07090D"
+                hint: "Skriv till " + win.ai + " – Enter öppnar Goblin AI med frågan"
+                onAccepted: askRow.send()
+            }
+            FlatButton { id: askSend; primary: true; height: 44; text: "Skicka"; onClicked: askRow.send() }
+        }
         ListView {
             id: reportList
-            anchors { top: reportHead.bottom; topMargin: 16; left: parent.left; right: parent.right; bottom: parent.bottom }
+            anchors { top: askRow.bottom; topMargin: view.askField ? 20 : 16; left: parent.left; right: parent.right; bottom: parent.bottom }
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: win.reports.rows || []

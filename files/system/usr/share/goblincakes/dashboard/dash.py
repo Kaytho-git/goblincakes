@@ -173,7 +173,7 @@ MAX_VIEWS = 6
 DEFAULT_VIEWS = [{"name": "SPEL", "left": ["projects", "system"], "right": ["wow", "cs2"]},
                  {"name": "JOBB", "left": ["projects", "system", "claude"], "right": ["builds", "reports"]}]
 # Which frame a middle belongs to: a middle whose frame is not in the view opens as the programs
-MID_FRAME = {"system": "system", "project": "projects", "raid": "wow", "char": "wow", "cs2": "cs2",
+MID_FRAME = {"system": "system", "project": "projects", "raid": "wow", "char": "wow", "mplus": "wow", "cs2": "cs2",
              "builds": "builds", "reports": "reports", "claude": "claude"}
 
 
@@ -645,6 +645,32 @@ def player():
             "position": (position or 0) / 1e6 if isinstance(position, (int, float)) else 0}
 
 
+def music_queue(app):
+    """MUSIK in v2 (5 Dec): what plays and what comes next – {source, rows [{title, artist, seconds, now}]}.
+    GoblinAmp's own music: its "Nu spelas" list (amp/local.py); Spotify (also steered from GoblinAmp): Spotify's queue
+    through GoblinAmp's Spotify sign-in (amp/spotifyweb.py – MPRIS tells only the song playing). {} otherwise."""
+    amp_dir = Path(__file__).resolve().parents[1] / "amp"
+    if str(amp_dir) not in sys.path:
+        sys.path.append(str(amp_dir))
+    try:
+        if app.lower().startswith("goblinamp"):
+            import local  # noqa: PLC0415
+            rows = [local.row_for(str(p)) for p in local.read_list(local.NOW)[:200]]
+            return {"source": "GoblinAmp · Nu spelas", "rows": [{"title": r.get("title") or "", "artist": r.get("artist") or "",
+                                                                 "seconds": r.get("seconds") or 0} for r in rows]}
+        if "spotify" in app.lower():
+            import spotifyweb  # noqa: PLC0415
+            if not spotifyweb.load().get("refreshToken"):
+                return {"source": "Spotify", "rows": [], "why": "Logga in på Spotify i GoblinAmp för att se kön här."}
+            rows = spotifyweb.Library().tracks({"id": spotifyweb.QUEUE})[:30]
+            return {"source": "Spotify · kön", "rows": [{"title": r.get("title") or "", "artist": r.get("artist") or "",
+                                                          "seconds": r.get("seconds") or 0, "now": i == 0}
+                                                         for i, r in enumerate(rows)]}
+    except Exception as e:  # noqa: BLE001 – no network, Spotify's limits: the page says why
+        return {"source": "", "rows": [], "why": str(e)}
+    return {}
+
+
 def control(name, what):
     """what = Previous | PlayPause | Next."""
     if name.startswith(MPRIS) and what in ("Previous", "PlayPause", "Next"):
@@ -1109,6 +1135,25 @@ def character(saved=None):
 def set_character(player):
     saved = settings()
     saved["character"] = player
+    save_settings(saved)
+
+
+def specs(saved=None):
+    """The spec chosen per character in v2 (dashboard.json "specs" {player: spec}, 5 Dec – the user: "låt mig välja
+    vilken spec ska visas", that spec's numbers) – a character not in it shows every spec together."""
+    saved = settings() if saved is None else saved
+    got = saved.get("specs")
+    return {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(got, dict) else {}
+
+
+def set_spec(player, spec):
+    saved = settings()
+    chosen = specs(saved)
+    if spec:
+        chosen[player] = spec
+    else:
+        chosen.pop(player, None)
+    saved["specs"] = chosen
     save_settings(saved)
 
 

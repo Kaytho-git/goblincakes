@@ -7,6 +7,7 @@ import "../../qml/Goblin" as G
 Item {
     id: view
     property var win   // the dashboard window
+    property bool perSpec: false   // v2: the spec chips, the chosen spec's numbers, the render straight on the glass
     Flickable {
         id: charView
         readonly property var c: {
@@ -21,6 +22,11 @@ Item {
             return b && !b.missing && b.level ? b : ({});
         }
         readonly property bool hasBz: !!bz.level
+        // v2: the chosen spec's numbers (stats.wow()'s bySpec) – "" = every spec, as Klassisk
+        readonly property string spec: view.perSpec && c ? win.specOf(c.player) : ""
+        readonly property var st: !c ? ({ "trend": [] }) : spec === "" ? c
+                                  : (c.bySpec || {})[spec] || ({ "trend": [], "keys": 0, "timed": 0, "kills": 0, "wipes": 0 })
+        readonly property bool glass: Window.window && Window.window.glassOn === true
         readonly property bool hasPic: !!bz.picture
         visible: win.midChar !== "" && !!c
         anchors.fill: parent
@@ -33,8 +39,8 @@ Item {
             visible: charView.hasPic
             width: visible ? Math.min(300, charView.width * 0.26) : 0
             height: Math.min(560, Math.max(420, charView.height))
-            color: "#12203A"
-            border.width: 1
+            color: charView.glass ? "transparent" : "#12203A"   // v2's glass: the character straight on it (the user 5 Dec)
+            border.width: charView.glass ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: "#1A2438"
             Image {
@@ -67,13 +73,14 @@ Item {
                 SubTitle {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: charView.c ? [charView.bz.level ? "Nivå " + charView.bz.level : "", charView.c.spec || charView.bz.spec,
+                    text: charView.c ? [charView.bz.level ? "Nivå " + charView.bz.level : "", charView.spec || charView.c.spec || charView.bz.spec,
                                         charView.c["class"] || charView.bz["class"], charView.bz.realmName || charView.c.realm,
                                         charView.bz.guild ? "<" + charView.bz.guild + ">" : "", charView.c.region,
                                         charView.bz.game === "Forever" ? "WoW Forever" : "",
                                         "spelade senast " + charView.c.last].filter(t => t).join(" · ") + " · den här säsongen" : ""
                     textFormat: Text.PlainText
                 }
+                SpecChips { visible: view.perSpec; win: view.win; c: charView.c; topPadding: 10 }
             }
             Grid {
                 id: charTiles
@@ -81,9 +88,9 @@ Item {
                 columns: 6
                 spacing: 10
                 readonly property real cell: (width - 50) / 6
-                readonly property var c: charView.c || ({})
+                readonly property var c: charView.st
                 function show(v, pre) { return v === null || v === undefined ? "–" : (pre || "") + v; }
-                Tile { width: charTiles.cell; value: charTiles.show(charView.bz.ilvl || charTiles.c.ilvl); label: "ITEM LEVEL" }
+                Tile { width: charTiles.cell; value: charTiles.show(charView.bz.ilvl || (charView.c || {}).ilvl); label: "ITEM LEVEL" }
                 Tile { width: charTiles.cell; value: charTiles.show(charTiles.c.raidParse); label: "RAID-PARSE (SNITT)"; tint: win.parseColor(charTiles.c.raidParse) }
                 Tile { width: charTiles.cell; value: charTiles.show(charTiles.c.bestParse); label: "BÄSTA PARSE"; tint: win.parseColor(charTiles.c.bestParse) }
                 Tile { width: charTiles.cell; value: (charTiles.c.kills || 0) + " / " + (charTiles.c.wipes || 0); label: "KILLS / WIPES" }
@@ -262,7 +269,7 @@ Item {
                 height: 80
                 spacing: 4
                 Repeater {
-                    model: charView.c ? charView.c.trend : []
+                    model: charView.c ? charView.st.trend : []
                     Item {
                         required property var modelData
                         width: Math.min(28, (charColumn.width - 39 * 4) / 40)
@@ -277,7 +284,7 @@ Item {
                 }
             }
             Text {
-                visible: charView.c && charView.c.trend.length === 0
+                visible: charView.c && charView.st.trend.length === 0
                 text: "Inga parser den här säsongen ännu."
                 color: "#8B98AD"
                 font.family: "IBM Plex Sans"
@@ -286,7 +293,16 @@ Item {
             Flow {
                 width: parent.width
                 spacing: 8
-                FlatButton { text: "Senaste raiden"; visible: !!win.wow.raid; onClicked: backend.setMid("raid") }
+                FlatButton {
+                    text: "Senaste raiden"
+                    visible: view.perSpec ? !!charView.c && !!(charView.c.raids || {})[charView.spec] : !!win.wow.raid
+                    onClicked: backend.setMid(view.perSpec ? "raid:" + charView.c.player : "raid")
+                }
+                FlatButton {
+                    text: "Mythic+"
+                    visible: view.perSpec && !!charView.c
+                    onClicked: backend.setMid("mplus:" + charView.c.player)
+                }
                 FlatButton { text: "Öppna på Warcraft Logs"; visible: charView.c && charView.c.wclUrl !== ""; onClicked: backend.openUrl(charView.c.wclUrl) }
                 FlatButton { text: "Öppna i Armory"; visible: !!charView.bz.armory; onClicked: backend.openUrl(charView.bz.armory) }
                 FlatButton { text: "WoW Stats i GoblinRecorder"; onClicked: backend.launch("goblin-recorder.desktop") }

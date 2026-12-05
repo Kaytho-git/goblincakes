@@ -186,6 +186,41 @@ def picture(url, key):
         return str(out) if out.exists() else ""
 
 
+def head_picture(path):
+    """The render's head (v2's profile, 5 Dec – the user: "mest huvud och axlar, inzoomat på huvudet"): a square
+    round the figure's top – the middle of what is opaque in the band under the top, 36 % of the figure's height –
+    kept transparent beside the render as <name>-head.png (made again when the render is newer). "" when it fails.
+    Tried on three renders (blood elf, tauren with big shoulders, void elf): the face is in all three."""
+    if not path:
+        return ""
+    src = Path(path)
+    out = src.with_name(src.stem + "-head.png")
+    try:
+        if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
+            return str(out)
+        from PySide6.QtGui import QImage  # noqa: PLC0415 – only here: the rest of the file runs without Qt
+        img = QImage(str(src))
+        if img.isNull() or not img.hasAlphaChannel():
+            return ""
+        small = img.scaled(max(1, img.width() // 4), max(1, img.height() // 4))
+        rows = [[x for x in range(small.width()) if small.pixelColor(x, y).alpha() > 40] for y in range(small.height())]
+        top = next((y for y, xs in enumerate(rows) if len(xs) > 2), None)
+        bottom = max((y for y, xs in enumerate(rows) if xs), default=None)
+        if top is None or bottom is None or bottom <= top:
+            return ""
+        tall = bottom - top
+        band = sorted(x for y in range(top, min(len(rows), top + int(tall * 0.12) + 1)) for x in rows[y])
+        side = tall * 0.36
+        x, y = (band[len(band) // 2] - side / 2) * 4, (top - tall * 0.01) * 4
+        tmp = out.with_suffix(".part.png")
+        if not img.copy(int(x), int(y), int(side * 4), int(side * 4)).scaled(256, 256).save(str(tmp)):
+            return ""
+        tmp.replace(out)
+        return str(out)
+    except (OSError, ImportError):
+        return ""
+
+
 def _mythic(region, base, ns):
     """Mythic+ this season: {score, color, best [{dungeon, level, timed, rating, stars}], top}."""
     seasons = api(region, "/data/wow/mythic-keystone/season/index", "dynamic-" + region) or {}
@@ -375,7 +410,11 @@ def _save_cache(data):
 def cached():
     """What the dashboard shows at once: {configured, chars {player: …}, world} – nothing is asked."""
     data = _load_cache()
-    return {"configured": configured(), "chars": data.get("chars") or {}, "world": data.get("world") or {}}
+    chars = data.get("chars") or {}
+    for c in chars.values():   # the head for v2's profile (made once per render, on disk)
+        if isinstance(c, dict) and c.get("picture"):
+            c["head"] = head_picture(c["picture"])
+    return {"configured": configured(), "chars": chars, "world": data.get("world") or {}}
 
 
 def refresh(players, want_world=True, now=None):

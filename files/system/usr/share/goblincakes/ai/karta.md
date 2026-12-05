@@ -180,6 +180,15 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   v2:s profil: vald karaktär = dashboard.json "character".
   v2:s glas (Stil: Levande): skrivbordsbilden suddad en gång till ~/.cache/goblincakes/dashboard/glass-*.png
   (dash.wallpaper/glass_picture; ta bort filen så görs den om). Inget glas = bildspel eller färg som bakgrund.
+- v2 per karaktär (5 dec): menyn WoW → karaktären → Mythic+ (`mplus:<spelare>`, parts/MplusView.qml) och Raid
+  (`raid:<spelare>`, senaste raidkvällen som vald spec). Vald spec per karaktär = dashboard.json "specs" {spelare: spec}
+  (inget = alla specs); siffrorna per spec räknas i stats.wow() ("bySpec", "raids" – pullar utan spec får kvällens
+  närmaste pulls spec). Profilens huvud = blizzard.head_picture → ~/.cache/goblincakes/blizzard/<namn>-head.png.
+- v2:s MUSIK (sidan "spelas"): kön via dash.music_queue (Spotifys kö genom GoblinAmps Spotify-inloggning
+  ~/.config/goblincakes/spotify.json, eller GoblinAmps nu-spelas.m3u8) och staplarna via goblin graphs Listener
+  (PipeWire-noden goblin-dashboard-bars, bara medan sidan visas). Tom kö → kolla Spotify-inloggningen i GoblinAmp.
+- v2:s CS2: kartnamnen rättas i stats.map_name (de_cbble → Cobblestone); en match fälls ut med båda lagen (cs2-historikens
+  "players"). Kakan-sidan har ett skrivfält → goblin-ai --ask. Musens batteri vid klockan = parts/BatteryRow.qml (dash.batteries).
 - Inställningar: ~/.config/goblincakes/dashboard.json (`views` = vyerna [{name, left, right, mid}], `view` = den som
   visas, `apps` = egna program nederst – saknas den används dockans fästa program). Ändras i GOBLINCAKES Config →
   DASHBOARD (eller knappen Anpassa i dashboarden); dashboarden läser om dem varje gång den visas. Projekten = samma lista som Goblin AI:s PROJEKT → MAPPAR

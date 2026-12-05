@@ -15,6 +15,7 @@ Item {
     property int rowsMax: 16
     property string coreName: "CLAUDE"
     property bool chips: true                // the sessions to choose between, over the map
+    property bool chipDetail: false          // the dashboard v2: a chip = folder · start · the session's title (5 Dec)
     property real mapShare: 0.58             // how much of the height the drawing may take when rows are shown
     signal picked(string id)
 
@@ -114,6 +115,9 @@ Item {
                     id: chipText
                     anchors.centerIn: parent
                     text: (modelData.active ? "● " : "") + modelData.folder
+                          + (map.chipDetail && modelData.started ? " · " + modelData.started : "")
+                          + (map.chipDetail && modelData.title
+                             ? " · " + (modelData.title.length > 34 ? modelData.title.slice(0, 33) + "…" : modelData.title) : "")
                     color: modelData.on ? "#E6ECF5" : "#8B98AD"
                     font.family: "IBM Plex Mono"
                     font.pixelSize: 11

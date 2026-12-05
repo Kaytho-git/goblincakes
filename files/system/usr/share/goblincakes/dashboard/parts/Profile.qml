@@ -37,18 +37,29 @@ Item {
         width: parent.width - 40
         spacing: 8
 
-        // The picture: Blizzard's render of the character (its upper part), the user's own picture, or the logo
+        // The picture: the character's head (blizzard.head_picture – transparent, straight on the glass, no frame: the
+        // user 5 Dec), the render's upper part until the head is made, the user's own picture, or the logo
+        readonly property bool headOn: prof.showChar && !!prof.bz.head
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 96
-            height: 96
-            color: "#0E1420"
-            border.width: 1
+            width: col.headOn ? 112 : 96
+            height: width
+            color: col.headOn ? "transparent" : "#0E1420"
+            border.width: col.headOn ? 0 : 1
             antialiasing: true
             border.color: prof.showChar ? (win.classColors[prof.c["class"]] || "#1E2A40") : "#1E2A40"
             clip: true
             Image {
-                visible: prof.showChar && !!prof.bz.picture
+                visible: col.headOn
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectFit
+                source: visible ? "file://" + prof.bz.head : ""
+                sourceSize: Qt.size(256, 256)
+                smooth: true
+                mipmap: true
+            }
+            Image {
+                visible: prof.showChar && !!prof.bz.picture && !col.headOn
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -height * 0.12
                 width: parent.width * 2.6
@@ -81,7 +92,8 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
-            text: prof.showChar ? (prof.bz.spec || prof.c.spec || "") + " · " + (prof.bz.realmName || prof.c.realm || "")
+            // the spec chosen on the character's pages (SpecChips), else Blizzard's active one
+            text: prof.showChar ? (win.specOf(prof.c.player) || prof.bz.spec || prof.c.spec || "") + " · " + (prof.bz.realmName || prof.c.realm || "")
                                 : (win.profile && win.profile.system) || "GOBLINCAKES"
             color: "#8B98AD"
             font.family: "IBM Plex Sans"

@@ -6,14 +6,19 @@ import "../../qml/Goblin" as G
 Item {
     id: view
     property var win   // the dashboard window
+    property bool openLeft: false   // v2 (the user 5 Dec): ÖPPNA to the left, the project and its commits to the right
     Item {
         id: projectView
+        // where the big part (the name, the commits) is: beside ÖPPNA
+        readonly property real mainX: view.openLeft ? openCol.width + 24 : 0
+        readonly property real mainW: width - openCol.width - 24
         visible: win.midProject !== ""
         anchors.fill: parent
         readonly property var p: win.project
         Column {
             id: projectHead
-            anchors { left: parent.left; right: openCol.left; rightMargin: 24 }
+            x: projectView.mainX
+            width: projectView.mainW
             spacing: 8
             Text {
                 width: parent.width
@@ -44,7 +49,9 @@ Item {
         }
         ListView {
             id: commitList
-            anchors { top: projectHead.bottom; topMargin: 8; left: parent.left; right: openCol.left; rightMargin: 24; bottom: parent.bottom }
+            anchors { top: projectHead.bottom; topMargin: 8; bottom: parent.bottom }
+            x: projectView.mainX
+            width: projectView.mainW
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: projectView.p.commits || []
@@ -84,6 +91,7 @@ Item {
         FlatScrollBar { flick: commitList }
         Text {
             anchors { top: projectHead.bottom; topMargin: 16 }
+            x: projectView.mainX
             visible: !projectView.p.git && !projectView.p.loading
             text: "Mappen är inget Git-projekt – inga commits att visa."
             color: "#8B98AD"
@@ -92,7 +100,7 @@ Item {
         }
         Column {
             id: openCol
-            anchors.right: parent.right
+            x: view.openLeft ? 0 : parent.width - width
             width: Math.min(380, parent.width * 0.4)
             Heading { text: "ÖPPNA"; topPadding: 12; bottomPadding: 12 }
             Rectangle { width: parent.width; height: 1; color: "#1E2A40" }

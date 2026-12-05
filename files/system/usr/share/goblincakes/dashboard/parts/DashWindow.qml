@@ -65,6 +65,7 @@ Window {
     // {user, picture, system, built, uptime, apps, character}, what is installed {wow, cs2, ai} – read only in v2
     property var quick: ({})
     property var profile: ({})
+    property var queue: ({})           // MUSIK (v2): what comes next – Spotify's queue or GoblinAmp's list (dash.music_queue)
     property var installed: ({})
     property var builds: ({})
     readonly property int buildRepoW: (builds.repos || 1) > 1 ? 160 : 0   // the REPO column with more than one repo
@@ -111,6 +112,12 @@ Window {
     readonly property string mid: backend.mid
     readonly property string midProject: mid.indexOf("project:") === 0 ? mid.slice(8) : ""
     readonly property string midChar: mid.indexOf("char:") === 0 ? mid.slice(5) : ""
+    // v2's pages per character (5 Dec): "mplus:<player>" and "raid:<player>"
+    readonly property string midMplus: mid.indexOf("mplus:") === 0 ? mid.slice(6) : ""
+    readonly property string midRaid: mid.indexOf("raid:") === 0 ? mid.slice(5) : ""
+    // The spec chosen for a character (v2's profile data; "" = every spec – always "" in Klassisk)
+    function specOf(player) { return (profile && profile.specs && profile.specs[player]) || ""; }
+    function wowPlayer(player) { return (wow.players || []).find(p => p.player === player) || null; }
     readonly property var classColors: ({
         DeathKnight: "#C41E3A", DemonHunter: "#A330C9", Druid: "#FF7C0A", Evoker: "#33937F",
         Hunter: "#AAD372", Mage: "#3FC7EB", Monk: "#00FF98", Paladin: "#F48CBA", Priest: "#FFFFFF",
@@ -179,7 +186,7 @@ Window {
     Component.onCompleted: {
         for (const k of ["apps", "bottom", "windows", "system", "top", "player", "quota", "projects", "project",
                          "trayBox", "tools", "wow", "blizzard", "cs2", "builds", "reports", "own", "browse",
-                         "batteries", "notices", "recorder", "quick", "profile", "installed"])
+                         "batteries", "notices", "recorder", "quick", "profile", "installed", "queue"])
             load(k);
     }
     onVisibleChanged: {

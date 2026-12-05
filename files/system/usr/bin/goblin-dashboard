@@ -22,7 +22,10 @@ What it shows is read by /usr/share/goblincakes/dashboard/dash.py; the open wind
 (dashboard/windows.js). Window: /usr/share/goblincakes/dashboard/Main.qml
 Trying it without a desktop: GOBLINCAKES_DASHBOARD_TEST=<json> gives the windows/player/quota/bottom to show.
 """
+import importlib.machinery
+import importlib.util
 import json
+import math
 import os
 import subprocess
 import sys
@@ -149,7 +152,7 @@ class Backend(QObject):
 
     KEYS = ("apps", "bottom", "windows", "system", "top", "player", "quota", "projects", "project", "trayBox", "tools",
             "wow", "cs2", "builds", "buildSteps", "reports", "own", "browse", "batteries", "notices", "recorder",
-            "wowup", "wowupAct", "blizzard", "quick", "profile", "installed")
+            "wowup", "wowupAct", "blizzard", "quick", "profile", "installed", "queue")
 
     def __init__(self):
         super().__init__()
@@ -179,7 +182,11 @@ class Backend(QObject):
             (2000, self.read_system), (1000, self.read_player), (3000, self.read_windows),
             (30000, self.read_quota), (5000, self.read_tray), (60000, self.read_stats),
             (30000, self.read_batteries), (5000, self.read_notices), (2000, self.read_recorder),
-            (20000, self.read_build_steps), (5000, self.read_wowup), (3000, self.read_quick))]
+            (20000, self.read_build_steps), (5000, self.read_wowup), (3000, self.read_quick), (10000, self.read_queue))]
+        # MUSIK (v2, 5 Dec): the list and the bars only while the page shows
+        self.music = False
+        self.bars = MusicBars()
+        self.barTimer = QTimer(self, interval=33, timeout=self._bars_tick)
 
     # ── Reading in the background ──
     def job(self, key, fn, into=""):
@@ -207,6 +214,12 @@ class Backend(QObject):
             if self._build:
                 self.read_build_steps(force=True)   # another build was clicked while this one was read
             return                                  # (or it was closed)
+        if key == "player" and self.music and text and text != self.data.get(key):
+            try:   # a new song: what comes next has moved – asked again when Spotify has caught up
+                if json.loads(text).get("title") != json.loads(self.data.get(key) or "{}").get("title"):
+                    QTimer.singleShot(1500, self.read_queue)
+            except ValueError:
+                pass
         if text and text != self.data.get(key):
             self.data[key] = text
             self.changed.emit(key)
@@ -217,6 +230,41 @@ class Backend(QObject):
             return {"projects", "system", "wow", "wowinfo", "cs2", "builds", "reports", "claude", "addons"}
         return {f for v in self._views for f in v["left"] + v["right"]}
 
+    # ── MUSIK (v2, 5 Dec): what comes next (Spotify's queue, GoblinAmp's own list) and the bars ──
+    levelsChanged = Signal()
+
+    @Property("QVariantList", notify=levelsChanged)
+    def levels(self):
+        return self.bars.levels
+
+    @Slot(bool)
+    def setMusic(self, on):
+        on = bool(on) and self.visible
+        if on == self.music:
+            return
+        self.music = on
+        if on:
+            self.bars.start()
+            self.barTimer.start()
+            self.read_queue()
+        else:
+            self.barTimer.stop()
+            self.bars.stop()
+            self.levelsChanged.emit()
+
+    def _bars_tick(self):
+        if self.bars.tick():
+            self.levelsChanged.emit()
+
+    def read_queue(self):
+        if not self.music:
+            return
+        if "queue" in self.test:
+            self.job("queue", lambda: self.test["queue"])
+            return
+        app = (json.loads(self.data.get("player") or "{}") or {}).get("app", "")
+        self.job("queue", lambda: dash.music_queue(app))
+
     # ── v2 (step 2, 5 Dec): SNABBREGLAGE every 3 s while shown, the profile and what is installed at each showing ──
     def read_quick(self):
         if self.look == "v2":
@@ -224,7 +272,8 @@ class Backend(QObject):
 
     def read_profile(self):
         if self.look == "v2":
-            self.job("profile", lambda: dict(self.test.get("profile") or dash.profile(), character=dash.character()))
+            self.job("profile", lambda: dict(self.test.get("profile") or dash.profile(), character=dash.character(),
+                                             specs=dash.specs()))
             self.job("installed", (lambda: self.test["installed"]) if "installed" in self.test else dash.installed)
 
     @Slot(str, str)
@@ -232,6 +281,12 @@ class Backend(QObject):
         """A switch (on/off) or a slider (percent, mute/unmute) in SNABBREGLAGE – read again right after."""
         self._later(lambda: dash.set_quick(what, value))
         QTimer.singleShot(400, self.read_quick)
+
+    @Slot(str, str)
+    def chooseSpec(self, player, spec):
+        """v2: the spec whose numbers the character's pages and the profile show ("" = every spec together)."""
+        dash.set_spec(player, spec)
+        self.read_profile()
 
     @Slot(str)
     def chooseCharacter(self, player):
@@ -437,6 +492,8 @@ class Backend(QObject):
         if on == self.visible:
             return
         self.visible = on
+        if not on:
+            self.setMusic(False)
         for t in self.timers:
             t.start() if on else t.stop()
         if on:
@@ -795,6 +852,64 @@ class Backend(QObject):
     def stays(self):
         """Trying it out: the window does not hide when it loses the focus."""
         return bool(TEST) or bool(os.environ.get("GOBLINCAKES_DASHBOARD_STAY"))
+
+
+class MusicBars:
+    """MUSIK in v2 (5 Dec, the user: "Visa spellistan och grafen i botten av rutan"): the music's bars as GoblinAmp's –
+    goblin graph's own reading (its Listener links only music players' streams to a capture node of ours, never games
+    or films) and its plain-Python FFT. Runs only while the page MUSIK shows; rests while a game runs."""
+    COUNT = 64
+
+    def __init__(self):
+        self.graph = None
+        self.listener = None
+        self.spec = None
+        self.gain = 1e-3
+        self.levels = [0.0] * self.COUNT
+
+    def start(self):
+        if self.listener:
+            return
+        try:
+            if self.graph is None:
+                path = USR / "bin/goblin-graph"
+                loader = importlib.machinery.SourceFileLoader("goblin_graph", str(path))
+                module = importlib.util.module_from_spec(importlib.util.spec_from_loader("goblin_graph", loader))
+                loader.exec_module(module)
+                self.graph = module
+            self.spec = self.graph.Spectrum()
+            self.listener = self.graph.Listener("goblin-dashboard-bars", "GOBLINCAKES Dashboard")
+            self.listener.start()
+        except Exception:  # noqa: BLE001 – no goblin graph / no PipeWire: the page shows the list without bars
+            self.listener = None
+
+    def stop(self):
+        if self.listener:
+            self.listener.stop()
+        self.listener = None
+        self.levels = [0.0] * self.COUNT
+
+    def tick(self):
+        """New levels → True (the same falling as GoblinAmp's bars)."""
+        if not self.listener:
+            return False
+        quiet = time.monotonic() - self.listener.last > 1 or self.graph.game_running()
+        if quiet:
+            if any(self.levels):
+                self.levels = [0.0] * self.COUNT
+                return True
+            return False
+        raw = self.spec.levels(self.listener.samples()[-self.graph.SIZE:], self.COUNT)
+        self.gain = max(max(raw) if raw else 0, self.gain * 0.995, 1e-3)
+        new = []
+        for i, v in enumerate(raw):
+            level = max(0.0, min(1.0, 1 + 20 * math.log10(max(v / self.gain, 1e-6)) / 40))
+            old = self.levels[i]
+            new.append(level if level > old else 0.0 if old < 0.004 else old * 0.8 + level * 0.2)
+        if any(abs(a - b) > 0.004 for a, b in zip(new, self.levels)):
+            self.levels = new
+            return True
+        return False
 
 
 DBUS_SERVICE = Path("/usr/share/dbus-1/services/org.goblincakes.dashboard.service")

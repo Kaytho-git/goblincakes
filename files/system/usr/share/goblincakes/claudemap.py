@@ -748,6 +748,7 @@ class Watcher:
         self.scanned = 0.0
         self.found = []
         self.cwds = {}
+        self.abouts = {}
 
     @staticmethod
     def sid(path, kind):
@@ -806,6 +807,33 @@ class Watcher:
             self.cwds[path] = cwd
         return self.cwds[path]
 
+    def about(self, path, kind, now):
+        """(start "HH:MM", title) of a session for the chips – the title is Claude Code's own ("ai-title", the last one
+        written; asked again every 2 min from the file's end). Codex: the start only; Kakan: nothing."""
+        if kind == "kakan":
+            return "", ""
+        had = self.abouts.get(path)
+        if had and (had[1] or kind != "claude") and now - had[2] < 120:
+            return had[0], had[1]
+        start, title = had[0] if had else "", had[1] if had else ""
+        try:
+            size = path.stat().st_size
+            with open(path, "rb") as fh:
+                if not start:
+                    head = fh.read(65536)
+                    m = re.search(rb'"timestamp":\s*"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', head)
+                    if m:
+                        start = datetime.strptime(m.group(1).decode() + "+0000", "%Y-%m-%dT%H:%M:%S%z").astimezone().strftime("%H:%M")
+                if kind == "claude":
+                    fh.seek(max(0, size - 262144))
+                    found = re.findall(rb'"aiTitle":\s*"((?:[^"\\]|\\.)*)"', fh.read())
+                    if found:
+                        title = json.loads(b'"' + found[-1] + b'"')
+        except (OSError, ValueError):
+            pass
+        self.abouts[path] = (start, title, now)
+        return start, title
+
     def choose(self, found, prefer_cwd):
         if self.pick:
             for x in found:
@@ -841,6 +869,8 @@ class Watcher:
         out["sessions"] = [{"id": self.sid(f, k), "tool": k,
                             "folder": ainame.name() if k == "kakan" else names[k] + (Path(self.folder_of(f, k)).name or f.parent.name),
                             "active": now - m < 120, "on": f == path} for m, f, k in found[:6]]
+        for row, (_, f, k) in zip(out["sessions"], found[:6]):
+            row["started"], row["title"] = self.about(f, k, now)
         out["picked"] = bool(self.pick)
         return out
 
