@@ -22,7 +22,7 @@ DashWindow {
     // What the middle shows: "oversikt" (where it opens, and Esc), a guide ("guide:wow"/"guide:cs2" – only here), or
     // a view – backend.mid, as in Klassisk
     property string page: "oversikt"
-    readonly property bool localPage: page === "oversikt" || page.indexOf("guide:") === 0
+    readonly property bool localPage: page === "oversikt" || page === "spelas" || page.indexOf("guide:") === 0
     readonly property bool hasAi: !!installed.ai
     property bool buildsOpen: false    // the box behind the build button
     query: search.text
@@ -30,7 +30,9 @@ DashWindow {
 
     function go(to) {
         buildsOpen = false;
-        if (to === "oversikt" || to.indexOf("guide:") === 0) {
+        box = "";
+        winMenu = null;
+        if (to === "oversikt" || to === "spelas" || to.indexOf("guide:") === 0) {
             page = to;
             return;
         }
@@ -40,7 +42,13 @@ DashWindow {
     function showApps() { go("apps"); search.forceActiveFocus(); }
     // Esc: the search first, then back to Översikt, last the dashboard itself
     onBackWanted: {
-        if (buildsOpen)
+        if (winMenu)
+            winMenu = null;
+        else if (box !== "")
+            box = "";
+        else if (backend.tray !== "")
+            backend.closeTray();
+        else if (buildsOpen)
             buildsOpen = false;
         else if (search.text !== "")
             search.text = "";
@@ -51,6 +59,8 @@ DashWindow {
     }
     onVisibleChanged: {
         buildsOpen = false;
+        box = "";
+        winMenu = null;
         if (visible) {
             page = "oversikt";
             search.text = "";
@@ -81,7 +91,9 @@ DashWindow {
             m.push({ "name": "CS2", "to": "cs2" });
         else if (installed.cs2)
             m.push({ "name": "CS2", "to": "guide:cs2" });
-        m.push({ "name": "System", "to": "system" });
+        m.push({ "name": "System", "to": "system" });   // + GoblinRecorder beside it
+        if (player.name)
+            m.push({ "name": "Spelas nu", "to": "spelas" });
         if (projects.length > 0) {
             m.push({ "name": "Projekt", "to": "project:" + projects[0].path });
             for (const p of projects)
@@ -91,7 +103,7 @@ DashWindow {
         if (builds.builder && (builds.rows || []).length > 0)
             m.push({ "name": "Byggen", "to": "builds" });
         if ((reports.rows || []).length > 0)
-            m.push({ "name": ai, "to": "reports" });
+            m.push({ "name": ai, "to": "reports", "badge": reports["new"] || 0 });
         return m;
     }
     // The marked row: the last one that leads to the page (a row under WoW/Projekt rather than the heading itself)
@@ -109,6 +121,8 @@ DashWindow {
             return menu[menuAt].name;
         if (page === "claude")
             return "AI-kartan";
+        if (page === "spelas")
+            return "Spelas nu";
         if (page.indexOf("guide:") === 0)
             return page === "guide:wow" ? "WoW" : "CS2";
         return page.indexOf("project:") === 0 ? short(page.slice(8)) : page;
@@ -121,21 +135,14 @@ DashWindow {
         height: parent.height
         color: "#0B1018"
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
-        Row {
-            id: logoRow
-            x: 24
-            height: 56
-            spacing: 12
-            Image { anchors.verticalCenter: parent.verticalCenter; source: logoUrl; width: 28; height: 28; sourceSize: Qt.size(64, 64) }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "GOBLINCAKES"
-                color: "#E6ECF5"
-                font.family: "Chakra Petch"
-                font.weight: Font.Bold
-                font.pixelSize: 18
-                font.letterSpacing: 2
-            }
+        // The system tray as icons (parts/TrayIcons.qml, as Klassisk) – press = the small box under it
+        TrayIcons {
+            id: trayIcons
+            win: dash
+            cell: 30
+            showQuota: false
+            x: Math.round((parent.width - 1 - width) / 2)
+            y: 10
         }
         Rectangle { y: 56; width: parent.width - 1; height: 1; color: "#1A2438" }
         Profile {
@@ -172,6 +179,22 @@ DashWindow {
                     font.family: "IBM Plex Sans"
                     font.pixelSize: item.sub ? G.Type.small : G.Type.body
                 }
+                Rectangle {   // KAKAN: her new reports
+                    visible: (item.modelData.badge || 0) > 0
+                    anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                    width: Math.max(20, badgeText.implicitWidth + 10)
+                    height: 20
+                    color: accent.color
+                    Text {
+                        id: badgeText
+                        anchors.centerIn: parent
+                        text: (item.modelData.badge || 0) > 99 ? "99+" : String(item.modelData.badge || 0)
+                        color: accent.on
+                        font.family: "IBM Plex Sans"
+                        font.weight: Font.DemiBold
+                        font.pixelSize: G.Type.meta
+                    }
+                }
                 MouseArea {
                     id: itemArea
                     anchors.fill: parent
@@ -201,9 +224,18 @@ DashWindow {
         height: 56
         color: "#0B1018"
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: search.text !== "" ? accent.color : "#1A2438" }
+        Image {
+            id: topLogo
+            x: 24
+            anchors.verticalCenter: parent.verticalCenter
+            source: logoUrl
+            width: 26
+            height: 26
+            sourceSize: Qt.size(64, 64)
+        }
         Text {
             id: prompt
-            x: 24
+            anchors { left: topLogo.right; leftMargin: 16 }
             anchors.verticalCenter: parent.verticalCenter
             text: "❯"
             color: accent.text
@@ -212,7 +244,7 @@ DashWindow {
         }
         TextInput {
             id: search
-            anchors { left: prompt.right; leftMargin: 12; right: buildButton.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
+            anchors { left: prompt.right; leftMargin: 12; right: openList.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
             focus: true
             clip: true
             color: "#E6ECF5"
@@ -240,6 +272,15 @@ DashWindow {
                 color: "#5C6880"
                 font: search.font
             }
+        }
+        // The open programs (parts/OpenList.qml, as Klassisk): press = to it, right-click = Växla till / Stäng
+        OpenList {
+            id: openList
+            win: dash
+            menuLayer: zoomer.layer
+            anchors { right: buildButton.left; rightMargin: buildButton.visible ? 16 : 0; verticalCenter: parent.verticalCenter }
+            width: Math.min(contentWidth, topBar.width * 0.5)
+            height: 44
         }
         // BYGGEN (only with GitHub): the latest build's colour – green, yellow while it runs, red – press = the box
         Rectangle {
@@ -316,12 +357,18 @@ DashWindow {
             anchors.centerIn: parent
             spacing: 56
             Row {
+                id: quotaItem
                 visible: !!strip.quotaService
                 spacing: 12
                 Ring {
                     value: strip.quotaPct / 100
                     text: Math.round(strip.quotaPct) + "%"
                     color: strip.quotaPct >= 90 ? "#F06B6B" : strip.quotaPct >= 75 ? "#F0B232" : accent.color
+                    MouseArea {   // the ring = KVOT's box with every window (parts/QuotaPanel.qml)
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { backend.closeTray(); win.box = win.box === "kvot" ? "" : "kvot"; }
+                    }
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
@@ -363,7 +410,7 @@ DashWindow {
                     onClicked: win.go("goblinup")
                 }
             }
-            // SPELAS NU: the cover, the song and ⏮ ⏯ ⏭ (MPRIS)
+            // SPELAS NU: the cover, the song and ⏮ ⏯ ⏭ (MPRIS) – the cover or the song = the page Spelas nu
             Row {
                 visible: !!win.player.title
                 spacing: 12
@@ -372,6 +419,7 @@ DashWindow {
                     height: 56
                     color: "#0E1420"
                     Image { anchors.fill: parent; source: win.player.art || ""; fillMode: Image.PreserveAspectCrop; visible: !!win.player.art }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.go("spelas") }
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
@@ -466,6 +514,12 @@ DashWindow {
                 anchors { top: quickBox.bottom; topMargin: 20; left: parent.left; right: parent.right; bottom: parent.bottom }
             }
         }
+        // SPELAS NU as a page (parts/PlayerFrame.qml, as Klassisk's frame)
+        PlayerFrame {
+            visible: win.page === "spelas"
+            win: dash
+            width: Math.min(parent.width, 520)
+        }
         GameGuide {
             visible: win.page.indexOf("guide:") === 0
             win: dash
@@ -476,7 +530,14 @@ DashWindow {
             anchors.fill: parent
             visible: !win.localPage
             AppsView { id: appsView; win: dash; anchors.fill: parent }
-            SystemView { win: dash; anchors.fill: parent }
+            SystemView { win: dash; anchors { fill: parent; rightMargin: win.page === "system" ? 356 : 0 } }
+            // GOBLINRECORDER beside the system (parts/RecorderFrame.qml, as Klassisk's right column)
+            RecorderFrame {
+                visible: win.page === "system"
+                win: dash
+                anchors.right: parent.right
+                width: 336
+            }
             ProjectView { win: dash; anchors.fill: parent }
             RaidView { win: dash; anchors.fill: parent }
             CharView { win: dash; anchors.fill: parent }
@@ -585,4 +646,30 @@ DashWindow {
             }
         }
     }
+
+    // The small boxes (as Klassisk): the system tray's under its icons, KVOT's under its ring; a press beside closes
+    MouseArea {
+        anchors.fill: parent
+        z: 4
+        enabled: backend.tray !== "" || win.box !== ""
+        visible: enabled
+        onClicked: { backend.closeTray(); win.box = ""; }
+    }
+    TrayPanel { id: trayPanel; win: dash; x: 12; y: 50; z: 5 }
+    QuotaPanel {
+        win: dash
+        z: 5
+        x: Math.min(strip.x + strip.width / 2 - width / 2, parent.width - width - 16)
+        y: strip.y + strip.height - 6
+    }
+    // The menu behind a right-click on an open program: Växla till, Stäng
+    MouseArea {
+        anchors.fill: parent
+        z: 4
+        enabled: !!win.winMenu
+        visible: enabled
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: win.winMenu = null
+    }
+    WinMenu { win: dash }
 }

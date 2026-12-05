@@ -48,6 +48,18 @@ Window {
         const today = d.toDateString() === new Date().toDateString();
         return (today ? "" : d.getDate() + "/" + (d.getMonth() + 1) + " ") + Qt.formatTime(d, "HH:mm");
     }
+    // The system tray's icons and their pictures, the small box open (kvot), the right-click menu on an open program
+    readonly property var trayIcons: JSON.parse(backend.trayIcons)
+    readonly property var trayPaths: ({
+        "nätverk": "M3 14h18v7H3zM7 14V9h10v5M12 9V3",
+        "ljud": "M4 9h4l5-4v14l-5-4H4zM16 9c1.5 1.5 1.5 4.5 0 6M19 6c3 3 3 9 0 12",
+        "bluetooth": "M7 7l10 10-5 5V2l5 5L7 17",
+        "notiser": "M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
+        "urklipp": "M8 3h8v4H8zM8 5H4v16h16V5h-4M8 12h8M8 16h5",
+        "enheter": "M10 2h4v6h-4zM7 8h10v6l-3 4v4h-4v-4l-3-4z"
+    })
+    property var winMenu: null         // right-click on an open program: {id, name, x, y} (Växla till / Stäng)
+    property string box: ""            // the small box under the icons that is not the tray's: kvot (11 Nov)
     property var cs2: ({})
     // v2 (step 2, 5 Dec): SNABBREGLAGE {gaming, bluetooth|null, dnd, volume, mic}, the computer's user for the profile
     // {user, picture, system, built, uptime, apps, character}, what is installed {wow, cs2, ai} – read only in v2

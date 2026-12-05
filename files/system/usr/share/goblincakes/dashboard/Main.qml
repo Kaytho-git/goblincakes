@@ -20,7 +20,6 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
 
     query: search.text
     claudeWanted: visible && (mid === "claude" || currentView.left.concat(currentView.right).indexOf("claude") >= 0)
-    readonly property var trayIcons: JSON.parse(backend.trayIcons)
     // The views: [{name, left: [frame ids], right: [frame ids], mid}] and the one shown
     readonly property var views: JSON.parse(backend.views)
     readonly property var currentView: views[backend.view] || ({ "left": [], "right": [] })
@@ -38,8 +37,6 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
              : id === "reports" ? (reports.rows || []).length > 0
              : id === "addons" ? !!wowup.installed : false;
     }
-    property var winMenu: null         // right-click on an open program: {id, name, x, y} (Växla till / Stäng)
-    property string box: ""            // the small box under the icons that is not the tray's: kvot (11 Nov)
     property bool adding: false        // + in PROJEKT: the folder chooser over the middle (11 Nov)
 
     function showApps() { backend.setMid("apps"); search.forceActiveFocus(); }
@@ -136,14 +133,6 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
 
 
 
-    readonly property var trayPaths: ({
-        "nätverk": "M3 14h18v7H3zM7 14V9h10v5M12 9V3",
-        "ljud": "M4 9h4l5-4v14l-5-4H4zM16 9c1.5 1.5 1.5 4.5 0 6M19 6c3 3 3 9 0 12",
-        "bluetooth": "M7 7l10 10-5 5V2l5 5L7 17",
-        "notiser": "M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4",
-        "urklipp": "M8 3h8v4H8zM8 5H4v16h16V5h-4M8 12h8M8 16h5",
-        "enheter": "M10 2h4v6h-4zM7 8h10v6l-3 4v4h-4v-4l-3-4z"
-    })
 
     // ── At the top: the open programs ─────────────────────────
     Rectangle {
@@ -173,69 +162,7 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
                     font.letterSpacing: 3
                 }
             }
-            // The system tray as icons – press for more; then KVOT and the power button (11 Nov)
-            Row {
-                id: trayRow
-                spacing: 4
-                Repeater {
-                    model: win.trayIcons
-                    Rectangle {
-                        required property var modelData
-                        readonly property bool on: backend.tray === modelData.id
-                        width: 40
-                        height: 36
-                        color: on ? accent.dim : trayArea.containsMouse ? "#1A2438" : "transparent"
-                        border.width: 1
-                        antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                        border.color: on ? accent.color : "#1E2A40"
-                        Glyph {
-                            anchors.centerIn: parent
-                            scale: 0.8
-                            path: win.trayPaths[parent.modelData.id] || ""
-                            stroke: parent.on ? "#E6ECF5" : "#C3CCDA"
-                        }
-                        // NOTISER: how many are unread (since the box was last opened), like Plasma's bell
-                        Rectangle {
-                            readonly property int count: parent.modelData.id === "notiser" ? (win.notices.unread || 0) : 0
-                            visible: count > 0
-                            anchors { right: parent.right; top: parent.top; margins: -4 }
-                            width: Math.max(16, badgeText.implicitWidth + 8)
-                            height: 16
-                            color: accent.color
-                            Text {
-                                id: badgeText
-                                anchors.centerIn: parent
-                                text: parent.count > 99 ? "99+" : parent.count
-                                color: accent.on
-                                font.family: "IBM Plex Sans"
-                                font.weight: Font.DemiBold
-                                font.pixelSize: G.Type.meta
-                            }
-                        }
-                        MouseArea {
-                            id: trayArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { win.box = ""; backend.openTray(parent.modelData.id); }
-                        }
-                    }
-                }
-                Item { width: 8; height: 36 }
-                // KVOT (11 Nov – was a frame at the bottom left): red when a window is at 90 % or more
-                TopIcon {
-                    visible: (win.quota.services || []).length > 0
-                    on: win.box === "kvot"
-                    path: "M3 17a9 9 0 0 1 18 0M12 17l4-6M6 13l1 1M18 13l-1 1M12 8v1"
-                    warn: (win.quota.services || []).some(sv => (sv.windows || []).some(w => w.percent >= 90))
-                    onClicked: { backend.closeTray(); win.box = win.box === "kvot" ? "" : "kvot"; }
-                }
-                // The power button (11 Nov – the dashboard layout has no top bar): the logout screen
-                TopIcon {
-                    path: "M12 3v9M7.5 6.5a7 7 0 1 0 9 0"
-                    onClicked: { win.box = ""; backend.closeTray(); backend.power(); }
-                }
-            }
+            TrayIcons { id: trayRow; win: dash }   // parts/TrayIcons.qml
         }
 
         Heading {
@@ -244,69 +171,12 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
             text: "ÖPPNA PROGRAM"
             font.pixelSize: G.Type.small
         }
-        ListView {
+        OpenList {   // parts/OpenList.qml
             id: openList
+            win: dash
+            menuLayer: zoomer.layer
             anchors { left: openLabel.right; leftMargin: 20; right: customizeButton.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
             height: 44
-            orientation: ListView.Horizontal
-            spacing: 8
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: win.windows
-            delegate: Rectangle {
-                G.Light { hovered: chipArea.containsMouse }
-                required property var modelData
-                required property int index
-                width: Math.min(260, chipRow.implicitWidth + 24)
-                height: 44
-                color: chipArea.containsMouse ? accent.dim : "#0E1420"
-                border.width: 1
-                antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                border.color: index === 0 || chipArea.containsMouse ? accent.color : "#1E2A40"
-                opacity: modelData.min ? 0.6 : 1
-                Row {
-                    id: chipRow
-                    x: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 10
-                    AppIcon { side: 24; icon: modelData.icon; name: modelData.name; anchors.verticalCenter: parent.verticalCenter }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, 200)
-                        elide: Text.ElideRight
-                        text: modelData.name
-                        color: "#E6ECF5"
-                        font.family: "IBM Plex Sans"
-                        font.pixelSize: G.Type.body
-                    }
-                }
-                MouseArea {
-                    id: chipArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton) {
-                            // the small menu under the chip (10 Nov, the user's wish: close a program from here)
-                            const at = mapToItem(zoomer.layer, 0, height);
-                            win.winMenu = {id: modelData.id, name: modelData.name,
-                                           x: Math.min(at.x, zoomer.layer.width - 220), y: at.y + 4};
-                        } else {
-                            win.winMenu = null;
-                            backend.activate(modelData.id);
-                        }
-                    }
-                }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: win.windows.length === 0
-                text: "Inga program är öppna"
-                color: "#5C6880"
-                font.family: "IBM Plex Sans"
-                font.pixelSize: G.Type.small
-            }
         }
         // Anpassa: Config → Dashboard (the views, what each frame shows, the programs at the bottom)
         Rectangle {
@@ -413,259 +283,11 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
         }
     }
 
-    // The small box behind a system tray icon
-    Frame {
-        id: trayPanel
-        visible: backend.tray !== ""
-        x: 24
-        y: topBar.height - 6
-        z: 5
-        width: win.trayBox.notices ? 420 : 340
-        height: trayColumn.implicitHeight + 28
-        border.color: accent.color
-        MouseArea { anchors.fill: parent }   // a press in the box is not a press on what lies under it
-        Column {
-            id: trayColumn
-            x: 16
-            y: 14
-            width: parent.width - 32
-            spacing: 6
-            Item {
-                width: parent.width
-                height: 28
-                Heading { anchors.verticalCenter: parent.verticalCenter; text: win.trayBox.title || "" }
-                Text {
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    text: "✕"
-                    color: closeTrayArea.containsMouse ? "#E6ECF5" : "#8B98AD"
-                    font.pixelSize: G.Type.small
-                    MouseArea {
-                        id: closeTrayArea
-                        anchors.fill: parent
-                        anchors.margins: -8
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: backend.closeTray()
-                    }
-                }
-            }
-            Repeater {
-                model: win.trayBox.rows || []
-                Rectangle {
-                    required property var modelData
-                    width: trayColumn.width
-                    height: modelData.c ? 54 : 40
-                    color: rowArea.containsMouse && modelData.act ? "#1A2438" : "transparent"
-                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
-                    Column {
-                        anchors { left: parent.left; right: rowRight.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                        spacing: 2
-                        Text {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: modelData.a
-                            color: "#E6ECF5"
-                            font.family: "IBM Plex Sans"
-                            font.pixelSize: G.Type.small
-                        }
-                        // NOTISER: the program and the text under the heading
-                        Text {
-                            visible: !!modelData.c
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: modelData.c || ""
-                            color: "#8B98AD"
-                            font.family: "IBM Plex Sans"
-                            font.pixelSize: G.Type.small
-                        }
-                    }
-                    Text {
-                        id: rowRight
-                        anchors { right: parent.right; top: modelData.c ? parent.top : undefined; topMargin: 9
-                                  verticalCenter: modelData.c ? undefined : parent.verticalCenter }
-                        text: modelData.b
-                        color: "#8B98AD"
-                        font.family: "IBM Plex Sans"
-                        font.pixelSize: G.Type.small
-                    }
-                    MouseArea {
-                        id: rowArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: !!modelData.act
-                        cursorShape: Qt.PointingHandCursor
-                        // urklipp: copy; notiser: open the program that sent it, or Kakan checks what it means
-                        onClicked: modelData.act === "open" ? backend.launch(modelData.text)
-                                   : modelData.act === "ask" ? backend.askKakan(modelData.text) : backend.copyClip(modelData.text)
-                    }
-                }
-            }
-            // Ljud: the volume (press or drag) and Tyst
-            Row {
-                visible: !!win.trayBox.volume
-                width: parent.width
-                height: 44
-                spacing: 12
-                Item {
-                    width: parent.width - muteButton.width - 12
-                    height: parent.height
-                    Meter {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width
-                        height: 8
-                        percent: win.trayBox.volume ? win.trayBox.volume.percent : 0
-                        opacity: win.trayBox.volume && win.trayBox.volume.muted ? 0.4 : 1
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        function set(x) { backend.setVolume(Math.round(Math.max(0, Math.min(1, x / width)) * 100)); }
-                        onPressed: mouse => set(mouse.x)
-                        onPositionChanged: mouse => { if (pressed) set(mouse.x); }
-                    }
-                }
-                FlatButton {
-                    id: muteButton
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 96
-                    height: 34
-                    text: win.trayBox.volume && win.trayBox.volume.muted ? "Ljud på" : "Tyst"
-                    onClicked: backend.toggleMute()
-                }
-            }
-            // NOTISER: empty the box (Plasma's own list is left as it is)
-            FlatButton {
-                visible: !!win.trayBox.notices && (win.trayBox.rows || []).some(r => r.b)
-                anchors.right: parent.right
-                width: 96
-                height: 34
-                text: "Rensa"
-                onClicked: backend.clearNotices()
-            }
-            Text {
-                visible: (win.trayBox.rows || []).length === 0
-                text: "Läser …"
-                color: "#8B98AD"
-                font.family: "IBM Plex Sans"
-                font.pixelSize: G.Type.small
-            }
-        }
-    }
+    // The small box behind a system tray icon (parts/TrayPanel.qml)
+    TrayPanel { id: trayPanel; win: dash; x: 24; y: topBar.height - 6; z: 5 }
 
-    // KVOT: the small box behind its icon (11 Nov – was a frame at the bottom left)
-    Frame {
-        id: quotaPanel
-        visible: win.box === "kvot"
-        x: 24
-        y: topBar.height - 6
-        z: 5
-        width: 340
-        height: quotaColumn.implicitHeight + 28
-        border.color: accent.color
-        MouseArea { anchors.fill: parent }
-        Column {
-            id: quotaColumn
-            x: 16
-            y: 14
-            width: parent.width - 32
-            spacing: 16
-            Item {
-                width: parent.width
-                height: 20
-                Heading { anchors.verticalCenter: parent.verticalCenter; text: "KVOT" }
-                Text {
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    text: "✕"
-                    color: closeQuotaArea.containsMouse ? "#E6ECF5" : "#8B98AD"
-                    font.pixelSize: G.Type.small
-                    MouseArea {
-                        id: closeQuotaArea
-                        anchors.fill: parent
-                        anchors.margins: -8
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: win.box = ""
-                    }
-                }
-            }
-            Repeater {
-                model: win.quota.services || []
-                Column {
-                    id: service
-                    required property var modelData
-                    width: quotaColumn.width
-                    spacing: 8
-                    Item {
-                        width: parent.width
-                        height: 18
-                        Heading { text: String(service.modelData.name || service.modelData.id).toUpperCase() }
-                        Text {
-                            anchors { right: parent.right; baseline: parent.children[0].baseline }
-                            readonly property var first: (service.modelData.windows || [])[0]
-                            text: service.modelData.error ? "" : first && first.resets ? "nollställs " + win.resetText(first.resets) : ""
-                            color: "#8B98AD"
-                            font.family: "IBM Plex Sans"
-                            font.pixelSize: G.Type.meta
-                        }
-                    }
-                    Repeater {
-                        model: service.modelData.windows || []
-                        Item {
-                            required property var modelData
-                            width: service.width
-                            height: 18
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.label
-                                color: "#E6ECF5"
-                                font.family: "IBM Plex Sans"
-                                font.pixelSize: G.Type.small
-                            }
-                            Meter {
-                                x: 64
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 64 - 50
-                                percent: modelData.percent
-                                warn: modelData.percent >= 90
-                            }
-                            G.Count {   // Stil: Levande – counts to the new number
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                value: modelData.percent
-                                suffix: " %"
-                                color: "#C3CCDA"
-                                font.family: "IBM Plex Mono"
-                                font.pixelSize: G.Type.meta
-                            }
-                        }
-                    }
-                    Text {
-                        visible: !!service.modelData.error
-                        width: parent.width
-                        wrapMode: Text.WordWrap
-                        text: service.modelData.error || ""
-                        color: "#F0B232"
-                        font.family: "IBM Plex Sans"
-                        font.pixelSize: G.Type.meta
-                    }
-                    Text {   // 12 Nov: only if Anthropic lets Claude Code see the button (goblincakes-quota free_reset)
-                        visible: service.modelData.freeReset === true
-                        width: parent.width
-                        wrapMode: Text.WordWrap
-                        text: "Reset for free finns – tryck på knappen på claude.ai"
-                        color: accent.text
-                        font.family: "IBM Plex Sans"
-                        font.weight: Font.DemiBold
-                        font.pixelSize: G.Type.small
-                    }
-                }
-            }
-            // The website's usage page: the "Reset for free" button is only shown there
-            FlatButton {
-                text: "Användning på claude.ai"
-                onClicked: backend.openUrl("https://claude.ai/settings/usage")
-            }
-        }
-    }
+    // KVOT: the small box behind its icon (parts/QuotaPanel.qml)
+    QuotaPanel { id: quotaPanel; win: dash; x: 24; y: topBar.height - 6; z: 5 }
 
     // ── The frames: each view (Config → Dashboard) picks which ones it shows, left and right ──
     // A frame with nothing to show is left out (win.shows), and the dashboard grows the middle instead.
@@ -1680,256 +1302,20 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
 
             // GOBLINRECORDER above SPELAS NU (11 Nov, the user's wish): GoblinRecorder's own checks – the same as
             // the chips in its window. Press = GoblinRecorder opens.
-            Frame {
+            RecorderFrame {   // parts/RecorderFrame.qml
                 id: recFrame
+                win: dash
+                riseOrder: leftCol.frames.length + 1 + rightCol.frames.length
                 anchors { bottom: playFrame.top; bottomMargin: 16 }
-                G.Rise { order: leftCol.frames.length + 1 + rightCol.frames.length; trigger: win.opened }
                 width: parent.width
-                height: recColumn.implicitHeight + 32
-                readonly property var r: win.recorder
-                readonly property string hint: r.recording ? "Spelar in" + (r.what ? ": " + r.what : r.cs2 ? ": CS2" + (r.cs2Map ? " på " + r.cs2Map : "") : "")
-                                              : r.service === false ? "Inspelningstjänsten är av – tryck för GoblinRecorder"
-                                              : r.wow && !r.logging ? "Skriv /combatlog i WoW:s chatt" : ""
-                Column {
-                    id: recColumn
-                    x: 16
-                    y: 16
-                    width: parent.width - 32
-                    spacing: 4
-                    Heading { text: "GOBLINRECORDER"; bottomPadding: 6 }
-                    Grid {
-                        columns: 2
-                        columnSpacing: 16
-                        Repeater {
-                            model: {
-                                const r = recFrame.r;
-                                const green = "#3FB950", grey = "#2A3852", warn = "#D29922";
-                                return [
-                                    {"k": "OBS",
-                                     "v": ({ connected: "redo", running: "igång", stopped: "av", "no-ws": "starta om",
-                                             missing: "saknas", error: "svarar inte" })[r.obs] || "–",
-                                     "tone": r.obs === "connected" || r.obs === "running" ? green
-                                           : r.obs === "stopped" || !r.obs ? grey : warn},
-                                    {"k": "WoW", "v": r.wow === true ? "kör" : r.wow === false ? "av" : "–",
-                                     "tone": r.wow ? green : grey},
-                                    {"k": "Logg",
-                                     "v": !r.wow ? "–" : r.logging ? "skrivs" + (r.logDelay !== null && r.logDelay !== undefined
-                                                                                  ? " (" + Math.round(r.logDelay) + " s)" : "") : "av",
-                                     "tone": !r.wow ? grey : r.logging ? green : warn},
-                                    {"k": "Spelas in", "v": r.recording ? "ja" : "nej", "tone": r.recording ? "#E5534B" : grey,
-                                     "pulse": !!r.recording}
-                                ];
-                            }
-                            Item {
-                                required property var modelData
-                                width: (recColumn.width - 16) / 2
-                                height: 32
-                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
-                                Rectangle {
-                                    id: recDot
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 8
-                                    height: 8
-                                    color: modelData.tone
-                                    SequentialAnimation on opacity {
-                                        running: !!modelData.pulse && win.visible
-                                        loops: Animation.Infinite
-                                        onRunningChanged: if (!running) recDot.opacity = 1
-                                        NumberAnimation { to: 0.35; duration: 700 }
-                                        NumberAnimation { to: 1; duration: 700 }
-                                    }
-                                }
-                                Text {
-                                    x: 16
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.k
-                                    color: "#E6ECF5"
-                                    font.family: "IBM Plex Sans"
-                                    font.pixelSize: G.Type.small
-                                }
-                                Text {
-                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                    text: modelData.v
-                                    color: modelData.tone === "#2A3852" ? "#8B98AD" : modelData.tone
-                                    font.family: "IBM Plex Mono"
-                                    font.pixelSize: G.Type.meta
-                                }
-                            }
-                        }
-                    }
-                    Text {
-                        visible: recFrame.hint !== ""
-                        width: parent.width
-                        topPadding: 6
-                        text: recFrame.hint
-                        elide: Text.ElideRight
-                        color: recFrame.r.recording ? "#E5534B" : recFrame.r.service === false ? "#8B98AD" : "#D29922"
-                        font.family: "IBM Plex Sans"
-                        font.pixelSize: G.Type.small
-                    }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.launch("goblin-recorder.desktop")
-                }
             }
 
-            Frame {
+            PlayerFrame {   // parts/PlayerFrame.qml
                 id: playFrame
+                win: dash
+                riseOrder: leftCol.frames.length + 2 + rightCol.frames.length
                 anchors.bottom: parent.bottom
-                G.Rise { order: leftCol.frames.length + 2 + rightCol.frames.length; trigger: win.opened }
                 width: parent.width
-                height: playColumn.implicitHeight + 32
-                readonly property bool has: !!win.player.name
-                readonly property bool playing: win.player.status === "Playing"
-                // The time runs on between the readings
-                property real position: 0
-                property real readAt: 0
-                Connections {
-                    target: win
-                    function onPlayerChanged() { playFrame.position = win.player.position || 0; playFrame.readAt = Date.now(); }
-                }
-                readonly property real shownPosition: {
-                    const tick = win.now;   // worked out again once a second
-                    const p = position + (playing ? (Date.now() - readAt) / 1000 : 0);
-                    return win.player.length ? Math.min(p, win.player.length) : p;
-                }
-                Column {
-                    id: playColumn
-                    x: 16
-                    y: 16
-                    width: parent.width - 32
-                    spacing: 12
-                    Heading { text: "SPELAS NU" }
-                    Row {
-                        width: parent.width
-                        spacing: 14
-                        Rectangle {
-                            G.Light {}
-                            width: 84
-                            height: 84
-                            color: "#12203A"
-                            border.width: 1
-                            antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                            border.color: "#1E2A40"
-                            Glyph {
-                                anchors.centerIn: parent
-                                visible: cover.status !== Image.Ready
-                                path: "M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
-                                stroke: "#8B98AD"
-                            }
-                            Image {
-                                id: cover
-                                anchors.fill: parent
-                                anchors.margins: 1
-                                source: win.player.art || ""
-                                sourceSize: Qt.size(168, 168)
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                            }
-                        }
-                        Column {
-                            width: parent.width - 98
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 3
-                            G.FadeText {   // Stil: Levande – fades over to the next song
-                                width: parent.width
-                                elide: Text.ElideRight
-                                value: playFrame.has ? (win.player.title || "Okänd titel") : "Inget spelas"
-                                color: "#E6ECF5"
-                                font.family: "IBM Plex Sans"
-                                font.weight: Font.DemiBold
-                                font.pixelSize: G.Type.body
-                            }
-                            G.FadeText {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                visible: playFrame.has
-                                value: win.player.artist || ""
-                                color: "#C3CCDA"
-                                font.family: "IBM Plex Sans"
-                                font.pixelSize: G.Type.small
-                            }
-                            Text {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: playFrame.has ? [win.player.album, win.player.app ? win.player.app.charAt(0).toUpperCase() + win.player.app.slice(1) : ""].filter(t => t).join(" · ")
-                                                    : "Starta musik i t.ex. GoblinAmp"
-                                color: "#8B98AD"
-                                font.family: "IBM Plex Sans"
-                                font.pixelSize: G.Type.small
-                            }
-                        }
-                    }
-                    Item {
-                        width: parent.width
-                        height: 14
-                        visible: playFrame.has && win.player.length > 0
-                        Text {
-                            id: posText
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: win.clock(playFrame.shownPosition)
-                            color: "#8B98AD"
-                            font.family: "IBM Plex Mono"
-                            font.pixelSize: G.Type.meta
-                        }
-                        Rectangle {
-                            anchors { left: posText.right; leftMargin: 8; right: lenText.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                            height: 4
-                            color: "#1A2438"
-                            Rectangle {
-                                width: parent.width * (win.player.length ? playFrame.shownPosition / win.player.length : 0)
-                                height: parent.height
-                                color: "#E6ECF5"
-                            }
-                        }
-                        Text {
-                            id: lenText
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            text: win.clock(win.player.length || 0)
-                            color: "#8B98AD"
-                            font.family: "IBM Plex Mono"
-                            font.pixelSize: G.Type.meta
-                        }
-                    }
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: 12
-                        visible: playFrame.has
-                        Repeater {
-                            model: [
-                                {"what": "Previous", "path": "M5 5h2v14H5zM19 5L9 12l10 7z", "main": false},
-                                {"what": "PlayPause", "path": playFrame.playing ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M7 4l13 8-13 8z", "main": true},
-                                {"what": "Next", "path": "M17 5h2v14h-2zM5 5l10 7-10 7z", "main": false}
-                            ]
-                            Rectangle {
-                                required property var modelData
-                                width: modelData.main ? 64 : 52
-                                height: 44
-                                color: modelData.main ? (mediaArea.containsMouse ? accent.hover : accent.color)
-                                                      : (mediaArea.containsMouse ? "#1A2438" : "transparent")
-                                border.width: modelData.main ? 0 : 1
-                                antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                border.color: "#1E2A40"
-                                Glyph {
-                                    anchors.centerIn: parent
-                                    scale: 0.8
-                                    filled: true
-                                    path: parent.modelData.path
-                                    stroke: parent.modelData.main ? accent.on : "#E6ECF5"
-                                }
-                                MouseArea {
-                                    id: mediaArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: backend.media(parent.modelData.what)
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -1952,64 +1338,7 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: win.winMenu = null
     }
-    Frame {
-        id: winMenuBox
-        visible: !!win.winMenu
-        x: win.winMenu ? win.winMenu.x : 0
-        y: win.winMenu ? win.winMenu.y : 0
-        z: 5
-        width: 200
-        height: menuColumn.implicitHeight + 16
-        border.color: accent.color
-        MouseArea { anchors.fill: parent }   // a press in the menu is not a press on what lies under it
-        Column {
-            id: menuColumn
-            x: 8
-            y: 8
-            width: parent.width - 16
-            Text {
-                width: parent.width
-                height: 28
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-                text: win.winMenu ? win.winMenu.name : ""
-                color: "#8B98AD"
-                font.family: "IBM Plex Sans"
-                font.pixelSize: G.Type.small
-                font.capitalization: Font.AllUppercase
-            }
-            Repeater {
-                model: [{text: "Växla till", act: "activate"}, {text: "Stäng", act: "close"}]
-                Rectangle {
-                    required property var modelData
-                    width: menuColumn.width
-                    height: 36
-                    color: itemArea.containsMouse ? "#1A2438" : "transparent"
-                    Text {
-                        anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-                        text: modelData.text
-                        color: modelData.act === "close" && itemArea.containsMouse ? "#E5534B" : "#E6ECF5"
-                        font.family: "IBM Plex Sans"
-                        font.pixelSize: G.Type.body
-                    }
-                    MouseArea {
-                        id: itemArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            const id = win.winMenu.id;
-                            win.winMenu = null;
-                            if (modelData.act === "close")
-                                backend.closeWindow(id);
-                            else
-                                backend.activate(id);
-                        }
-                    }
-                }
-            }
-        }
-    }
+    WinMenu { id: winMenuBox; win: dash }   // parts/WinMenu.qml: Växla till, Stäng
 
     // ── At the bottom: the own programs (parts/BottomBar.qml) ──
     BottomBar {
