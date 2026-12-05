@@ -50,7 +50,7 @@ DashWindow {
     // What the middle shows: "oversikt" (where it opens, and Esc), a guide ("guide:wow"/"guide:cs2" – only here), or
     // a view – backend.mid, as in Klassisk
     property string page: "oversikt"
-    readonly property bool localPage: page === "oversikt" || page === "spelas" || page.indexOf("guide:") === 0
+    readonly property bool localPage: page === "oversikt" || page === "spelas" || page === "wow" || page.indexOf("guide:") === 0
     readonly property bool hasAi: !!installed.ai
     property bool buildsOpen: false    // the box behind the build button
     query: search.text
@@ -60,7 +60,7 @@ DashWindow {
         buildsOpen = false;
         box = "";
         winMenu = null;
-        if (to === "oversikt" || to === "spelas" || to.indexOf("guide:") === 0) {
+        if (to === "oversikt" || to === "spelas" || to === "wow" || to.indexOf("guide:") === 0) {
             page = to;
             return;
         }
@@ -105,9 +105,12 @@ DashWindow {
         const m = [{ "name": "Översikt", "to": "oversikt" }, { "name": "Program", "to": "apps" }];
         const players = wow.players || [];
         if (players.length > 0) {
+            // WoW = the characters (parts/WowView.qml); folded out only on a WoW page, as Projekt (the user 5 Dec)
+            m.push({ "name": "WoW", "to": "wow" });
+            const onWow = page === "wow" || page === "goblinup" || page.indexOf("char:") === 0
+                          || page.indexOf("mplus:") === 0 || page.indexOf("raid:") === 0;
             // per character (the user 5 Dec): the character, and under it Mythic+ and Raid when it has any
-            m.push({ "name": "WoW", "to": "char:" + players[0].player });
-            for (const p of players) {
+            for (const p of (onWow ? players : [])) {
                 m.push({ "name": p.player.split("-")[0], "to": "char:" + p.player, "sub": true });
                 const bz = blizzard.chars ? blizzard.chars[p.player] || {} : {};
                 if ((p.keys || 0) > 0 || ((bz.mplus || {}).best || []).length > 0)
@@ -115,7 +118,7 @@ DashWindow {
                 if (p.raids && p.raids[""])
                     m.push({ "name": "Raid", "to": "raid:" + p.player, "sub": true, "deep": true });
             }
-            if (wowup.installed)
+            if (wowup.installed && onWow)
                 m.push({ "name": "Tillägg", "to": "goblinup", "sub": true });
         } else if (installed.wow) {
             m.push({ "name": "WoW", "to": "guide:wow" });
@@ -572,6 +575,13 @@ DashWindow {
             win: dash
             width: Math.min(parent.width, 1180)
             height: parent.height
+            G.Rise { order: 2; trigger: win.opened + win.pageTurns }
+        }
+        // WOW: the characters with logs (parts/WowView.qml) – the first page under WoW
+        WowView {
+            visible: win.page === "wow"
+            win: dash
+            anchors.fill: parent
             G.Rise { order: 2; trigger: win.opened + win.pageTurns }
         }
         GameGuide {
