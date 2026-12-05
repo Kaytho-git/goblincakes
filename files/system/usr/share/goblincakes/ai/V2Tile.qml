@@ -39,8 +39,17 @@ Rectangle {
     height: 84
     color: chosen ? accent.dim : tileArea.containsMouse || gearArea.containsMouse ? Qt.rgba(0.9, 0.93, 0.96, 0.09) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
     Behavior on color { enabled: tile.moving; ColorAnimation { duration: 140 } }
-    G.Light { hovered: tileArea.containsMouse }
-    Rectangle { visible: tile.chosen; width: 3; height: parent.height; color: accent.color }
+    G.Light {}   // only the light from above – its hover line in the top edge made half a frame with the chosen line (the user 5 Dec)
+    // the accent line on the left: the chosen tile's, and under the mouse it grows out from the middle
+    Rectangle {
+        readonly property bool on: tile.chosen || tileArea.containsMouse || gearArea.containsMouse
+        anchors.verticalCenter: parent.verticalCenter
+        width: 3
+        height: on ? parent.height : 0
+        visible: height > 0
+        color: accent.color
+        Behavior on height { enabled: tile.moving; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    }
     Glyph {
         visible: tile.icon !== ""
         x: 18
