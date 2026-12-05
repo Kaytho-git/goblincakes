@@ -3082,8 +3082,10 @@ Window {
             id: folderMenu
             objectName: "folderMenu"
             property var folder: ({})
+            property var pushInfo: ({ "ahead": 0 })   // Pusha (5 Dec): the commits not yet on GitHub
             function openAt(row, f) {
                 folder = f;
+                pushInfo = JSON.parse(backend.pushInfo(f.path || ""));
                 const p = row.mapToItem(zoomRoot, row.width + 6, 0);
                 x = Math.min(p.x, zoomRoot.width - width - 8);
                 y = Math.min(p.y, zoomRoot.height - height - 8);
@@ -3135,6 +3137,18 @@ Window {
                 PanelRow { height: 36; text: "Claude Code i eget fönster"; note: "Ghostty"; onClicked: folderMenu.run("terminal") }
                 PanelRow { visible: hasWeb && backend.codex; height: 36; text: "Codex här"; note: "i TERMINAL"; onClicked: folderMenu.here(backend.aiCommand("codex")) }
                 PanelRow { visible: backend.codex; height: 36; text: "Codex i eget fönster"; note: "Ghostty"; onClicked: folderMenu.run("codex") }
+                // Pusha (5 Dec, the user: the quota ran out and the commits could not be pushed without Claude) – only
+                // when something waits; the box below shows what and asks first
+                PanelRow {
+                    visible: (folderMenu.pushInfo.ahead || 0) > 0
+                    height: 36
+                    text: "Pusha (" + folderMenu.pushInfo.ahead + (folderMenu.pushInfo.ahead === 1 ? " commit)" : " commits)")
+                    note: "till GitHub"
+                    onClicked: {
+                        folderMenu.visible = false;
+                        pushBox.openFor(folderMenu.folder, folderMenu.pushInfo);
+                    }
+                }
                 PanelRow {
                     height: 32
                     dim: true
@@ -3143,6 +3157,146 @@ Window {
                     onClicked: {
                         folderMenu.visible = false;
                         backend.removeFolder(folderMenu.folder.path);
+                    }
+                }
+            }
+        }
+
+        // ── Pusha: the box that asks first (5 Dec) – the commits, the branch, Pusha/Avbryt; then the answer in plain
+        // Swedish. gitpush.py does pull --rebase + push (never a commit, never --force; a clash is undone) ──
+        MouseArea {
+            anchors.fill: parent
+            z: 42
+            visible: pushBox.visible
+            onClicked: if (!pushBox.busy) pushBox.visible = false
+        }
+        Rectangle {
+            id: pushBox
+            objectName: "pushBox"
+            property var folder: ({})
+            property var info: ({ "ahead": 0, "commits": [] })
+            property bool busy: false
+            property var result: null   // {ok, text} when done
+            function openFor(f, i) {
+                folder = f;
+                info = i;
+                busy = false;
+                result = null;
+                visible = true;
+            }
+            function start() {
+                busy = true;
+                backend.pushFolder(folder.path);
+            }
+            Connections {
+                target: backend
+                function onPushDone(path, json) {
+                    if (path !== pushBox.folder.path)
+                        return;
+                    pushBox.busy = false;
+                    pushBox.result = JSON.parse(json);
+                }
+            }
+            visible: false
+            z: 43
+            anchors.centerIn: parent
+            width: Math.min(520, parent.width - 40)
+            height: pushCol.height + 44
+            color: win.solid("#0B1018")
+            border.width: win.v2 ? 0 : 1
+            antialiasing: true
+            border.color: accent.color
+            V2PopGlass {}
+            V2PopTop {}
+            Column {
+                id: pushCol
+                x: 22
+                y: 22
+                width: parent.width - 44
+                spacing: 12
+                Text {
+                    text: "PUSHA " + (pushBox.folder.name || "").toUpperCase()
+                    width: parent.width
+                    elide: Text.ElideRight
+                    color: "#E6ECF5"
+                    font.family: "Chakra Petch"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: 16
+                    font.letterSpacing: 1.5
+                }
+                Text {
+                    visible: !pushBox.result
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: (pushBox.info.ahead === 1 ? "1 commit väntar" : pushBox.info.ahead + " commits väntar")
+                          + " på grenen " + (pushBox.info.branch || "?") + " och skickas till " + (pushBox.info.upstream || "GitHub")
+                          + ". Först hämtas det som är nytt på GitHub, sedan skickas dina."
+                    color: "#8B98AD"
+                    font.family: "IBM Plex Sans"
+                    font.pixelSize: G.Type.small
+                }
+                Column {   // the commits, the newest first (as git log)
+                    visible: !pushBox.result
+                    width: parent.width
+                    spacing: 4
+                    Repeater {
+                        model: (pushBox.info.commits || []).slice(0, 12)
+                        Text {
+                            required property var modelData
+                            width: pushCol.width
+                            elide: Text.ElideRight
+                            text: "•  " + modelData
+                            color: "#C9D3E3"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                        }
+                    }
+                    Text {
+                        visible: (pushBox.info.commits || []).length > 12
+                        text: "… och " + ((pushBox.info.commits || []).length - 12) + " till"
+                        color: "#5C6880"
+                        font.family: "IBM Plex Sans"
+                        font.pixelSize: G.Type.small
+                    }
+                }
+                Text {
+                    visible: !!pushBox.result || pushBox.busy
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: pushBox.busy ? "Pushar … (kan ta en halv minut)" : (pushBox.result ? pushBox.result.text : "")
+                    color: pushBox.result && !pushBox.result.ok ? accent.errorBright : "#E6ECF5"
+                    font.family: "IBM Plex Sans"
+                    font.pixelSize: 14
+                }
+                Item { width: 1; height: 4 }
+                Row {
+                    spacing: 10
+                    // Klassisk's buttons and v2's (no frame) – the same choices
+                    FlatButton {
+                        visible: !win.v2 && !pushBox.result
+                        primary: true
+                        enabledState: !pushBox.busy
+                        text: "Pusha"
+                        onClicked: pushBox.start()
+                    }
+                    FlatButton {
+                        visible: !win.v2
+                        enabledState: !pushBox.busy
+                        text: pushBox.result ? "Stäng" : "Avbryt"
+                        onClicked: pushBox.visible = false
+                    }
+                    V2Button {
+                        visible: win.v2 && !pushBox.result
+                        primary: true
+                        enabledState: !pushBox.busy
+                        text: "Pusha"
+                        onClicked: pushBox.start()
+                    }
+                    V2Button {
+                        visible: win.v2
+                        enabledState: !pushBox.busy
+                        text: pushBox.result ? "Stäng" : "Avbryt"
+                        onClicked: pushBox.visible = false
                     }
                 }
             }

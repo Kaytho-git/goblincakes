@@ -4,7 +4,7 @@ your settings and chats, never the real ones (the other data folders are links â
     python3 tools/shoot-ai.py <out-dir> [--quick] <step> â€¦
 
 Steps (in order, ~1 s apart): view:<name>  set:<prop>=<json>  call:<function>=<text>  click:x,y  move:x,y  drag:x1,y1,x2,y2
-  conv:<chat id>  sock:<message>  wait:<ms>  wfile:<file in ~/.config/goblincakes>=<text>  cfg:<file> (print it)  shot:<name>
+  conv:<chat id>  bcall:<backend slot>=<text>  sock:<message>  wait:<ms>  wfile:<file in ~/.config/goblincakes>=<text>  cfg:<file> (print it)  shot:<name>
   qshot:<name> / qset:<prop>=<json> (the quick box, with --quick)
 Env: LOOK=platt|levande (Stil), AILOOK=v2|klassisk (GOBLIN_AI_LOOK; anything else = the file ai-utseende decides),
      SCREEN=<w>x<h> (the fake screen, default 1920x1080), W/H the window's size.
@@ -95,6 +95,8 @@ class Eng(m.QQmlApplicationEngine):
                 sk.write(p[5:].encode()); sk.waitForBytesWritten(500); sk.disconnectFromServer(); delay = 3000
             elif p.startswith("cfg:"):
                 print(open(CFG / "goblincakes" / p[4:]).read()[:400])
+            elif p.startswith("bcall:"):   # a backend slot with one text (bcall:addFolder=/path)
+                k, v = p[6:].split("=", 1); getattr(self.rootContext().contextProperty("backend"), k)(v)
             elif p.startswith("conv:"):
                 self.rootContext().contextProperty("backend").openConversation(p[5:]); delay = 2000
             elif p.startswith("call:"):

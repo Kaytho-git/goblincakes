@@ -30,6 +30,7 @@ import learn  # noqa: E402
 import testlist  # noqa: E402
 import toclaude  # noqa: E402
 import kunskap  # noqa: E402
+import gitpush  # noqa: E402
 
 from PySide6.QtCore import QMarginsF, QMimeData, QObject, QProcess, QProcessEnvironment, QSize, QTimer, QUrl, Property, Qt, Signal, Slot  # noqa: E402
 from PySide6.QtGui import (QDesktopServices, QFont, QFontDatabase, QGuiApplication, QIcon, QImage,  # noqa: E402
@@ -365,6 +366,7 @@ class Backend(QObject):
     messageAdded = Signal(str)  # JSON of one display message
     messageUpdated = Signal(int, str)  # index, JSON
     busyChanged = Signal()
+    pushDone = Signal(str, str)  # folder, JSON of gitpush.push (the folder menu's Pusha, 5 Dec)
     statusChanged = Signal()
     stepsChanged = Signal()
     notice = Signal(str)
@@ -2520,6 +2522,31 @@ class Backend(QObject):
         except OSError as e:
             return f"Kunde inte starta: {e}"
         return ""
+
+    @Slot(str, result=str)
+    def pushInfo(self, path):
+        """The folder menu's "Pusha (N commits)": JSON of gitpush.info – the commits not yet on GitHub."""
+        try:
+            return json.dumps(gitpush.info(path))
+        except Exception:
+            return json.dumps({"ahead": 0})
+
+    @Slot(str)
+    def pushFolder(self, path):
+        """pull --rebase + push in a thread (no password box, never --force) → pushDone(path, JSON). The GOBLINCAKES
+        repo: Kakan watches the build afterwards, as after Claude's pushes."""
+        def work():
+            try:
+                res = gitpush.push(path)
+                if res.get("ok") and res.get("head") and gitpush.is_goblincakes(path):
+                    subprocess.Popen([sys.executable, str(SHARE / "reminders.py"), "bevaka", "bygge", res["head"][:7]],
+                                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    res["text"] += " Kakan säger till när bygget är klart."
+            except Exception as e:  # never leave the box spinning
+                res = {"ok": False, "head": "", "text": f"Något gick fel: {e}"}
+            self.pushDone.emit(path, json.dumps(res))
+
+        threading.Thread(target=work, daemon=True).start()
 
     @Slot(result=str)
     def claudeCommand(self):

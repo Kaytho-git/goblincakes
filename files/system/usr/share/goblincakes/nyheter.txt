@@ -1,3 +1,4 @@
+2026-12-05  Goblin AI: har du commits som inte kommit upp på GitHub visar mappens meny "Pusha". Du ser vad som skickas och trycker Pusha – det går utan Claude, och krockar det händer ingenting.
 2026-12-05  Dashboard v2: knappen Byggen uppe till höger har fått samma ramlösa stil som resten, med en accentlinje som växer fram under musen.
 2026-12-05  Dashboarden: på ett projekt kan du nu starta Claude Code eller Codex i Goblin AI:s terminal, precis som från mapparna i Goblin AI.
 2026-12-05  Dashboard v2: WoW i menyn fälls ut först när du är där, som Projekt, och första sidan visar alla dina karaktärer med loggar – med ilvl, M+ och när du senast spelade.
