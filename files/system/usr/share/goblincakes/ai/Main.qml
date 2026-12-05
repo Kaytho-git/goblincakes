@@ -1619,6 +1619,13 @@ Window {
         }
 
         // One line in a box: a small square (accent when chosen), the name, a note to the right
+        // v2: a settings card has no frame – an accent border (a key in, installed) becomes a line on the left, as the tiles
+        component V2Edge: Rectangle {
+            visible: win.v2 && !!parent && Qt.colorEqual(parent.border.color, accent.color)
+            width: 3
+            height: parent ? parent.height : 0
+            color: accent.color
+        }
         component PanelRow: Rectangle {
             id: prow
             property string text
@@ -6141,9 +6148,10 @@ Window {
                         width: settingsCol.width
                         height: provCol.height + 36
                         color: win.fill("#0E1420")
-                        border.width: 1
+                        border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: modelData.hasKey ? accent.color : "#1E2A40"
+                        V2Edge {}
 
                         Column {
                             id: provCol
@@ -6243,9 +6251,10 @@ Window {
                     width: settingsCol.width
                     height: nameCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
 
                     Column {
                         id: nameCol
@@ -6346,9 +6355,10 @@ Window {
                     width: settingsCol.width
                     height: avatarCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
 
                     Column {
                         id: avatarCol
@@ -6532,9 +6542,10 @@ Window {
                     width: settingsCol.width
                     height: memCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
                     property var items: JSON.parse(backend.memory)
 
                     Column {
@@ -6651,9 +6662,10 @@ Window {
                     width: settingsCol.width
                     height: heartCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
                     property var items: JSON.parse(backend.lessons)
                     property var categories: JSON.parse(backend.lessonCategories)
                     property string openCat: ""  // the category shown (28 Oct: one at a time, the list grows fast)
@@ -6901,9 +6913,10 @@ Window {
                     width: settingsCol.width
                     height: knowCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
                     property var items: JSON.parse(backend.knowledge)
                     property var denied: JSON.parse(backend.knowledgeDenied)
                     property string shown: ""     // the subject opened
@@ -7135,9 +7148,10 @@ Window {
                     width: settingsCol.width
                     height: ownToolsCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
 
                     Column {
                         id: ownToolsCol
@@ -7210,9 +7224,10 @@ Window {
                     width: settingsCol.width
                     height: mcpCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
 
                     Column {
                         id: mcpCol
@@ -7495,9 +7510,10 @@ Window {
                     width: settingsCol.width
                     height: dailyCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
                     property var items: JSON.parse(backend.daily)
                     readonly property var picks: JSON.parse(backend.modelChoices).filter(i => i.name !== "")
 
@@ -7711,9 +7727,10 @@ Window {
                     width: settingsCol.width
                     height: cmdLogCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
                     property var items: JSON.parse(backend.commandLog)
                     property var undoing: JSON.parse(backend.undoing)
                     property string asking: ""  // the entry whose Ångra waits for "Ångra nu"
@@ -7898,9 +7915,10 @@ Window {
                     width: settingsCol.width
                     height: localCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.localStatus.installed ? accent.color : "#1E2A40"
+                    V2Edge {}
 
                     Column {
                         id: localCol
@@ -8080,10 +8098,11 @@ Window {
                                     readonly property bool pickedHave: have.indexOf(picked) >= 0
                                     width: localCol.width
                                     height: roleCol.height + 24
-                                    color: win.fill("#0B1018")
-                                    border.width: 1
+                                    color: win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.04) : win.fill("#0B1018")   // v2: a lifted box, no frame
+                                    border.width: win.v2 ? 0 : 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: current && have.indexOf(current) >= 0 ? accent.color : "#1E2A40"
+                                    V2Edge {}
                                     Column {
                                         id: roleCol
                                         x: 14
@@ -8286,9 +8305,10 @@ Window {
                     width: settingsCol.width
                     height: imageCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.imageStatus.installed ? accent.color : "#1E2A40"
+                    V2Edge {}
 
                     Column {
                         id: imageCol
@@ -8559,9 +8579,10 @@ Window {
                     width: settingsCol.width
                     height: helperCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.line("#1E2A40")
+                    V2Edge {}
 
                     Column {
                         id: helperCol
@@ -8690,9 +8711,10 @@ Window {
                     width: settingsCol.width
                     height: voiceCol.height + 36
                     color: win.fill("#0E1420")
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1   // v2: no frame (the user 5 Dec) – V2Edge shows the accent
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.voiceStatus.installed ? accent.color : "#1E2A40"
+                    V2Edge {}
                     Component.onCompleted: backend.refreshVoice()
 
                     Column {
@@ -8797,10 +8819,11 @@ Window {
                                 required property int index
                                 width: voiceCol.width
                                 height: 40
-                                color: win.fill("#0B1018")
-                                border.width: 1
+                                color: win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.04) : win.fill("#0B1018")   // v2: a lifted box, no frame
+                                border.width: win.v2 ? 0 : 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: win.line("#1E2A40")
+                                V2Edge {}
                                 Text {
                                     anchors { left: parent.left; leftMargin: 14; right: forgetBtn.left; rightMargin: 10
                                               verticalCenter: parent.verticalCenter }
