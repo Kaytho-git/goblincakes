@@ -4,7 +4,7 @@ your settings and chats, never the real ones (the other data folders are links �
     python3 tools/shoot-ai.py <out-dir> [--quick] <step> …
 
 Steps (in order, ~1 s apart): view:<name>  set:<prop>=<json>  call:<function>=<text>  click:x,y  move:x,y  drag:x1,y1,x2,y2
-  conv:<chat id>  wait:<ms>  wfile:<file in ~/.config/goblincakes>=<text>  cfg:<file> (print it)  shot:<name>
+  conv:<chat id>  sock:<message>  wait:<ms>  wfile:<file in ~/.config/goblincakes>=<text>  cfg:<file> (print it)  shot:<name>
   qshot:<name> / qset:<prop>=<json> (the quick box, with --quick)
 Env: LOOK=platt|levande (Stil), AILOOK=v2|klassisk (GOBLIN_AI_LOOK; anything else = the file ai-utseende decides),
      SCREEN=<w>x<h> (the fake screen, default 1920x1080), W/H the window's size.
@@ -89,6 +89,10 @@ class Eng(m.QQmlApplicationEngine):
                 k, v = p[5:].split("=", 1); quickwin().setProperty(k, json.loads(v))
             elif p.startswith("wfile:"):
                 k, v = p[6:].split("=", 1); (CFG / "goblincakes" / k).write_text(v + "\n"); delay = 4000
+            elif p.startswith("sock:"):   # a message as another goblin-ai would send it (claude:<folder>, codex:<folder> …)
+                from PySide6.QtNetwork import QLocalSocket
+                sk = QLocalSocket(); sk.connectToServer(m.SOCKET_NAME); sk.waitForConnected(500)
+                sk.write(p[5:].encode()); sk.waitForBytesWritten(500); sk.disconnectFromServer(); delay = 3000
             elif p.startswith("cfg:"):
                 print(open(CFG / "goblincakes" / p[4:]).read()[:400])
             elif p.startswith("conv:"):

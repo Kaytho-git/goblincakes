@@ -1,3 +1,4 @@
+2026-12-05  Dashboarden: på ett projekt kan du nu starta Claude Code eller Codex i Goblin AI:s terminal, precis som från mapparna i Goblin AI.
 2026-12-05  Dashboard v2: WoW i menyn fälls ut först när du är där, som Projekt, och första sidan visar alla dina karaktärer med loggar – med ilvl, M+ och när du senast spelade.
 2026-12-05  Goblin AI v2: ett nytt utseende för Goblin AI i samma stil som Dashboard v2 – en meny till vänster med din AI:s bild, Historia med alla chattar per projekt, Projekt, Kommandon och Modeller som egna sidor, och med Stil: Levande skrivbordets bild som glas bakom. Slå på det i GOBLINCAKES Config → Inställningar → Utseende → Goblin AI v2; det klassiska är kvar som standard.
 2026-12-05  Goblin AI: Inställningar är uppdelade i fyra grupper – Kakan, Minne, Verktyg och AI-tjänster – så du ser en sak i taget i stället för en lång lista.

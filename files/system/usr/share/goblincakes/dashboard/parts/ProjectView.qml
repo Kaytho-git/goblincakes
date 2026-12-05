@@ -107,7 +107,10 @@ Item {
             Repeater {
                 model: [
                     {"how": "code", "name": "VS Code", "note": win.tools.code ? "" : "inte installerat", "ok": true},
+                    // as Goblin AI's folder menu (the user 5 Dec): Claude Code/Codex in its TERMINAL tab too
+                    {"how": "ai-claude", "name": "Claude Code i Goblin AI", "note": "i TERMINAL", "ok": !!win.tools.claude},
                     {"how": "claude", "name": "Claude Code", "note": win.tools.claude ? "i eget terminalfönster" : "inte installerat", "ok": true},
+                    {"how": "ai-codex", "name": "Codex i Goblin AI", "note": "i TERMINAL", "ok": !!win.tools.codex},
                     {"how": "codex", "name": "Codex", "note": "i eget terminalfönster", "ok": !!win.tools.codex},
                     {"how": "folder", "name": "Öppna mappen", "note": "filhanteraren", "ok": true}
                 ].filter(o => o.ok)

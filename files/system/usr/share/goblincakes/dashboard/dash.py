@@ -772,9 +772,17 @@ def project(path, count=8):
 
 
 def open_project(path, how):
-    """how = code (VS Code) | claude | codex (in the chosen terminal) | folder (the file manager). "" or why not."""
+    """how = code (VS Code) | claude | codex (in the chosen terminal) | ai-claude | ai-codex (in Goblin AI's TERMINAL
+    tab, as its folder menu – 5 Dec, the user: "samma möjligheter i dashboard") | folder (the file manager). "" or why not."""
     if not Path(path).is_dir():
         return "Mappen finns inte längre"
+    if how in ("ai-claude", "ai-codex"):
+        exe = Path("/usr/bin/goblin-ai")
+        try:
+            start([str(exe) if exe.exists() else "goblin-ai", "--" + how[3:], path], "goblin-ai")
+        except OSError as e:
+            return f"Kunde inte starta Goblin AI: {e}"
+        return ""
     if how == "code":
         code = next((c for c in (str(HOME / ".local/share/vscode/bin/code"), shutil.which("code") or "")
                      if c and Path(c).is_file()), None)
