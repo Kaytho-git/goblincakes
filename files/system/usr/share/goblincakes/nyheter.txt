@@ -1,3 +1,4 @@
+2026-12-05  Goblin AI: Inställningar är uppdelade i fyra grupper – Kakan, Minne, Verktyg och AI-tjänster – så du ser en sak i taget i stället för en lång lista.
 2026-12-05  Goblin AI: snabbfrågan (Meta+§) har fått Stil Levande som de andra fönstren – mjuk bakgrund, ljus uppifrån och en mjuk start.
 2026-12-05  Dashboard v2: översta raden med sökningen och klockan har samma ljusare ton som menyn och programraden.
 2026-12-05  Dashboard v2: menyns rader slutar före rullisten, så den markerade raden inte längre hamnar under den.

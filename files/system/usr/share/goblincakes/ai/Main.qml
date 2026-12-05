@@ -93,6 +93,9 @@ Window {
     readonly property int rowHeight: 300   // the boxes' row (standing screen)
     readonly property string ai: backend.aiName || "Goblin AI"  // the AI's name (Inställningar → Namn), Goblin AI by default
     readonly property string aiGen: /[A-Z]{2}$/.test(ai) ? ai + ":s" : /[sxz]$/i.test(ai) ? ai : ai + "s"   // Swedish genitive: Goblin AI:s, Kakans
+    // INSTÄLLNINGAR in groups (5 Dec, the user: "dela upp istället för att ha en enda lång lista") – the one shown
+    property string settingsGroup: backend.hasKeys ? "kakan" : "tjanster"
+    onViewChanged: if (view === "settings" && !backend.hasKeys) settingsGroup = "tjanster"   // first: a key
     property string settingsJump: ""       // a section to show when INSTÄLLNINGAR opens (Kakan, Lokal AI …)
     property string attachment: ""
     property var pendingSave: null // {index, seg} while the "save as" dialog is open
@@ -1625,6 +1628,8 @@ Window {
             property bool dim: false     // "+ Öppna mapp …"
             property bool showMark: !dim
             property bool gear: false    // ⚙ on hover (a Kakan project's settings)
+            property int indent: 0       // INSTÄLLNINGAR's sections under their group
+            property bool strong: false  // INSTÄLLNINGAR's groups
             property bool draggable: false   // MAPPAR: drag a row up or down to sort (2 Dec, the user's wish)
             property bool dragging: false
             property int dropEdge: 0     // where a dragged row would land: -1 = above this one, 1 = below, 0 = not here
@@ -1634,11 +1639,13 @@ Window {
             signal dropped()
             width: parent ? parent.width : 200
             height: 30
-            color: chosen ? "#12203A" : prowArea.containsMouse || prowGearArea.containsMouse ? "#111A2A" : "transparent"
+            color: chosen ? (win.v2 ? accent.dim : "#12203A")
+                   : prowArea.containsMouse || prowGearArea.containsMouse ? (win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.06) : "#111A2A") : "transparent"
             opacity: dragging ? 0.45 : 1
-            Rectangle {
+            Rectangle {   // v2: the line on the right, as the menu's chosen row
                 visible: prow.chosen
-                width: 2
+                x: win.v2 ? parent.width - width : 0
+                width: win.v2 ? 3 : 2
                 height: parent.height
                 color: accent.color
             }
@@ -1658,12 +1665,13 @@ Window {
                 color: prow.chosen ? accent.color : "#33415A"
             }
             Text {
-                anchors { left: parent.left; leftMargin: prow.showMark ? 28 : 12; right: prowNote.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: (prow.showMark ? 28 : 12) + prow.indent; right: prowNote.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 text: prow.text
                 elide: Text.ElideRight
                 color: prow.dim ? (prowArea.containsMouse ? accent.text : "#8B98AD") : "#E6ECF5"
                 font.family: "IBM Plex Sans"
-                font.pixelSize: G.Type.small
+                font.weight: prow.strong ? Font.DemiBold : Font.Normal
+                font.pixelSize: prow.strong ? G.Type.body : G.Type.small
             }
             Text {
                 id: prowNote
@@ -3871,7 +3879,7 @@ Window {
                                                 visible: segItem.s.state === "error"
                                                 spacing: 10
                                                 FlatButton { small: true; primary: true; text: "Försök igen"; onClicked: backend.retryImage(msgItem.index, segItem.index) }
-                                                FlatButton { small: true; text: "Inställningar"; onClicked: win.view = "settings" }
+                                                FlatButton { small: true; text: "Inställningar"; onClicked: win.openSettings("bilder") }
                                             }
                                         }
 
@@ -5961,25 +5969,44 @@ Window {
                 antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
                 color: "#1A2438"
             }
+            // the groups; under the one shown its sections (a click jumps there)
             Column {
                 y: 14
                 width: parent.width - 1
                 Repeater {
-                    model: settings.sections
-                    PanelRow {
+                    model: settings.groups
+                    Column {
+                        id: navGroup
                         required property var modelData
-                        required property int index
-                        height: 34
-                        showMark: false
-                        text: modelData.name
-                        chosen: settings.current === index
-                        onClicked: settings.jump(modelData.item)
+                        readonly property bool open: win.settingsGroup === modelData.id
+                        width: parent.width
+                        PanelRow {
+                            height: 38
+                            showMark: false
+                            strong: true
+                            text: navGroup.modelData.name
+                            chosen: navGroup.open
+                            onClicked: settings.showGroup(navGroup.modelData.id)
+                        }
+                        Repeater {
+                            model: navGroup.open ? settings.shown : []
+                            PanelRow {
+                                required property var modelData
+                                height: 30
+                                showMark: false
+                                indent: 14
+                                text: modelData.name
+                                dim: settings.current !== modelData.item
+                                onClicked: settings.jump(modelData.item)
+                            }
+                        }
+                        Item { width: 1; height: navGroup.open ? 8 : 0 }
                     }
                 }
             }
             Text {
                 anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 12 }
-                visible: text !== ""
+                visible: text !== "" && !win.v2   // v2: the version line is under the menu already
                 text: backend.version
                 elide: Text.ElideRight
                 color: "#5C6880"
@@ -5995,22 +6022,47 @@ Window {
             anchors { fill: viewArea; leftMargin: settingsNav.width }
             // Show a section (the menu, KAKAN's avatar, MODELLER's Hantera …); a folded card opens
             function jump(item) {
+                const sec = sections.find(x => x.item === item);
+                if (sec)
+                    win.settingsGroup = sec.group;
                 if (item.open !== undefined)
                     item.open = true;
-                Qt.callLater(() => { contentY = Math.max(0, Math.min(item.y + settingsCol.y - 20, contentHeight - height)); });
+                jumpTimer.item = item;
+                jumpTimer.restart();   // after the Column has laid out the group
             }
+            Timer {
+                id: jumpTimer
+                property Item item
+                interval: 30
+                onTriggered: if (item) settings.contentY = Math.max(0, Math.min(item.y + settingsCol.y - 20, settings.contentHeight - settings.height))
+            }
+            readonly property var groups: [
+                { id: "kakan", name: backend.aiName || "Kakan" }, { id: "minne", name: "Minne" },
+                { id: "verktyg", name: "Verktyg" }, { id: "tjanster", name: "AI-tjänster" }]
+            // in the order on the page (a group's own order)
             readonly property var sections: [
-                { name: "Namn", item: setName, key: "kakan" }, { name: "Avatar", item: setAvatar },
-                { name: "Minne", item: memCard }, { name: "Lärdomar", item: lessonCard }, { name: "Kunskap", item: knowCard, key: "kunskap" },
-                { name: "Körda kommandon", item: cmdLogCard }, { name: "Egna verktyg", item: ownToolsCard, key: "verktyg" },
-                { name: "Verktyg (MCP)", item: mcpCard },
-                { name: "Egna knappar", item: dailyCard }, { name: "Lokal AI", item: setLocal, key: "lokal" },
-                { name: "Skicka vidare", item: setHelper, key: "skicka" }, { name: "Skapa bilder", item: setImage }, { name: "Röst", item: setVoice, key: "rost" }, { name: "AI-tjänster och nycklar", item: setKeys }]
-            readonly property int current: {
-                let c = -1;
-                for (let i = 0; i < sections.length; i++)
-                    if (sections[i].item.y + settingsCol.y <= contentY + 80)
-                        c = i;
+                { name: "AI-tjänster och nycklar", item: setKeys, group: "tjanster" },
+                { name: "Namn", item: setName, key: "kakan", group: "kakan" }, { name: "Avatar", item: setAvatar, group: "kakan" },
+                { name: "Minne", item: memCard, group: "minne" }, { name: "Lärdomar", item: lessonCard, group: "minne" },
+                { name: "Kunskap", item: knowCard, key: "kunskap", group: "minne" },
+                { name: "Egna verktyg", item: ownToolsCard, key: "verktyg", group: "verktyg" },
+                { name: "Verktyg (MCP)", item: mcpCard, group: "verktyg" }, { name: "Egna knappar", item: dailyCard, group: "verktyg" },
+                { name: "Körda kommandon", item: cmdLogCard, group: "verktyg" },
+                { name: "Lokal AI", item: setLocal, key: "lokal", group: "tjanster" },
+                { name: "Skapa bilder", item: setImage, key: "bilder", group: "tjanster" },
+                { name: "Skicka vidare", item: setHelper, key: "skicka", group: "tjanster" },
+                { name: "Röst", item: setVoice, key: "rost", group: "kakan" }]
+            readonly property var shown: sections.filter(x => x.group === win.settingsGroup)
+                                                 .sort((a, b) => a.item.y - b.item.y)
+            function showGroup(g) {
+                win.settingsGroup = g;
+                contentY = 0;
+            }
+            readonly property var current: {   // the section on screen (of the group shown)
+                let c = null;
+                for (const x of shown)
+                    if (x.item.y + settingsCol.y <= contentY + 80)
+                        c = x.item;
                 return c;
             }
             Connections {
@@ -6033,6 +6085,7 @@ Window {
                 spacing: 16
 
                 Text {
+                    visible: !win.v2   // v2: the top bar says it
                     text: "INSTÄLLNINGAR"
                     color: "#E6ECF5"
                     font.family: "Chakra Petch"
@@ -6040,7 +6093,24 @@ Window {
                     font.pixelSize: 28
                     font.letterSpacing: 4
                 }
+                // A narrow window has no menu on the left: the groups as buttons here
+                Flow {
+                    visible: settingsNav.width === 0
+                    width: parent.width
+                    spacing: 8
+                    Repeater {
+                        model: settings.groups
+                        FlatButton {
+                            required property var modelData
+                            small: true
+                            primary: win.settingsGroup === modelData.id
+                            text: modelData.name
+                            onClicked: settings.showGroup(modelData.id)
+                        }
+                    }
+                }
                 Text {
+                    visible: win.settingsGroup === "tjanster"
                     width: parent.width
                     wrapMode: Text.WordWrap
                     text: "Goblin AI använder gratisnivåerna hos Gemini och OpenRouter – en gratis nyckel räcker, men fler gör att Goblin AI kan byta när en tjänst har slut på gratisfrågor. Tjänsterna märkta betald (Claude, OpenAI, DeepSeek, Grok, Perplexity, Mistral) kostar per fråga och används bara om du lägger in en nyckel – då före gratistjänsterna. Tjänsterna används i den här ordningen."
@@ -6049,6 +6119,7 @@ Window {
                     font.pixelSize: G.Type.body
                 }
                 Text {
+                    visible: win.settingsGroup === "tjanster"
                     width: parent.width
                     wrapMode: Text.WordWrap
                     text: "Obs: på gratisnivåerna får tjänsterna oftast använda frågorna för att förbättra sina AI:er. Skriv inga lösenord eller annat hemligt."
@@ -6057,10 +6128,118 @@ Window {
                     font.pixelSize: G.Type.small
                 }
 
+                // Where the services and their keys begin (INSTÄLLNINGAR → AI-tjänster)
+                Item { id: setKeys; visible: win.settingsGroup === "tjanster"; width: 1; height: 1 }
+                Repeater {
+                    model: JSON.parse(backend.providers)
+
+                    Rectangle {
+                        G.Light {}
+                        id: prov
+                        required property var modelData
+                        visible: win.settingsGroup === "tjanster"
+                        width: settingsCol.width
+                        height: provCol.height + 36
+                        color: win.fill("#0E1420")
+                        border.width: 1
+                        antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                        border.color: modelData.hasKey ? accent.color : "#1E2A40"
+
+                        Column {
+                            id: provCol
+                            x: 20
+                            y: 18
+                            width: parent.width - 40
+                            spacing: 10
+
+                            Row {
+                                spacing: 12
+                                Text {
+                                    text: prov.modelData.name
+                                    color: "#E6ECF5"
+                                    font.family: "IBM Plex Sans"
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: G.Type.body
+                                }
+                                Text {
+                                    text: prov.modelData.hasKey ? "Inställd" : "Inte inställd"
+                                    color: prov.modelData.hasKey ? accent.text : "#8B98AD"
+                                    font.family: "IBM Plex Sans"
+                                    font.pixelSize: G.Type.small
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: prov.modelData.how
+                                color: "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+                            Row {
+                                spacing: 10
+                                FlatButton {
+                                    small: true
+                                    text: "Hämta nyckel"
+                                    onClicked: backend.openKeyPage(prov.modelData.id)
+                                }
+                                Rectangle {
+                                    width: 300
+                                    height: 30
+                                    color: win.fill("#07090D")
+                                    border.width: 1
+                                    antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                                    border.color: keyInput.activeFocus ? accent.color : "#1E2A40"
+                                    TextInput {
+                                        id: keyInput
+                                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        echoMode: TextInput.Password
+                                        clip: true
+                                        color: "#E6ECF5"
+                                        font.family: "IBM Plex Mono"
+                                        font.pixelSize: G.Type.small
+                                        onAccepted: backend.setKey(prov.modelData.id, text)
+                                        Text {
+                                            visible: keyInput.text === ""
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "Klistra in nyckeln här"
+                                            color: "#5C6880"
+                                            font.family: "IBM Plex Sans"
+                                            font.pixelSize: G.Type.small
+                                        }
+                                    }
+                                }
+                                FlatButton {
+                                    small: true
+                                    primary: true
+                                    text: "Spara"
+                                    enabledState: keyInput.text !== ""
+                                    onClicked: { backend.setKey(prov.modelData.id, keyInput.text); keyInput.text = ""; }
+                                }
+                                FlatButton {
+                                    visible: prov.modelData.hasKey
+                                    small: true
+                                    text: "Ta bort"
+                                    onClicked: backend.removeKey(prov.modelData.id)
+                                }
+                            }
+                            Text {
+                                visible: text !== ""
+                                text: win.keyResults[prov.modelData.id] || ""
+                                color: "#E6ECF5"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+                        }
+                    }
+                }
+
                 // ── The AI's own name (16 Oct) ──
                 Rectangle {
                     G.Light {}
                     id: setName
+                    visible: win.settingsGroup === "kakan"
                     width: settingsCol.width
                     height: nameCol.height + 36
                     color: win.fill("#0E1420")
@@ -6163,6 +6342,7 @@ Window {
                 Rectangle {
                     G.Light {}
                     id: setAvatar
+                    visible: win.settingsGroup === "kakan"
                     width: settingsCol.width
                     height: avatarCol.height + 36
                     color: win.fill("#0E1420")
@@ -6347,6 +6527,7 @@ Window {
                 Rectangle {
                     G.Light {}
                     id: memCard
+                    visible: win.settingsGroup === "minne"
                     property bool open: false
                     width: settingsCol.width
                     height: memCol.height + 36
@@ -6465,6 +6646,7 @@ Window {
                 Rectangle {
                     G.Light {}
                     id: lessonCard
+                    visible: win.settingsGroup === "minne"
                     property bool open: false
                     width: settingsCol.width
                     height: heartCol.height + 36
@@ -6714,6 +6896,7 @@ Window {
                 Rectangle {
                     G.Light {}
                     id: knowCard
+                    visible: win.settingsGroup === "minne"
                     property bool open: false
                     width: settingsCol.width
                     height: knowCol.height + 36
@@ -6942,197 +7125,11 @@ Window {
                     }
                 }
 
-                // ── Körda kommandon (25 Oct): everything run from the chat, with Ångra; reading commands at once on/off ──
-                Rectangle {
-                    G.Light {}
-                    id: cmdLogCard
-                    property bool open: false
-                    width: settingsCol.width
-                    height: cmdLogCol.height + 36
-                    color: win.fill("#0E1420")
-                    border.width: 1
-                    antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: win.line("#1E2A40")
-                    property var items: JSON.parse(backend.commandLog)
-                    property var undoing: JSON.parse(backend.undoing)
-                    property string asking: ""  // the entry whose Ångra waits for "Ångra nu"
-                    property int shown: 10
-
-                    Column {
-                        id: cmdLogCol
-                        x: 20
-                        y: 18
-                        width: parent.width - 40
-                        spacing: 10
-                        // Folded by default (25 Oct, the user: AI-tjänster got long) – the title opens it
-                        Text {
-                            width: parent.width
-                            text: (cmdLogCard.open ? "▾  " : "▸  ") + "Körda kommandon" + (cmdLogCard.items.length ? "   (" + cmdLogCard.items.length + ")" : "")
-                            color: "#E6ECF5"
-                            font.family: "IBM Plex Sans"
-                            font.weight: Font.DemiBold
-                            font.pixelSize: G.Type.body
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: cmdLogCard.open = !cmdLogCard.open
-                            }
-                        }
-                        Column {
-                            visible: cmdLogCard.open
-                            width: parent.width
-                            spacing: 10
-                            Text {
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                text: "Kommandon som bara läser körs direkt. De som ändrar något körs först när du trycker Tillåt – före körningen sparas en kopia av filer som skrivs över "
-                                      + "och gamla värden, så att de går att ångra här. Sådant som inte går att ångra (radera för gott, formatera diskar, byta system …) körs aldrig."
-                                color: "#8B98AD"
-                                font.family: "IBM Plex Sans"
-                                font.pixelSize: G.Type.small
-                            }
-                            Item {
-                                width: autorunRow.width
-                                height: autorunRow.height
-                                Row {
-                                    id: autorunRow
-                                    spacing: 10
-                                    Rectangle {
-                                        width: 18
-                                        height: 18
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: backend.autorun ? accent.color : "transparent"
-                                        border.width: 1
-                                        antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                        border.color: backend.autorun ? accent.color : "#5C6880"
-                                        Text {
-                                            anchors.centerIn: parent
-                                            visible: backend.autorun
-                                            text: "✓"
-                                            color: accent.on
-                                            font.pixelSize: G.Type.small
-                                        }
-                                    }
-                                    Text {
-                                        text: "Kör kommandon som bara läser direkt (av = du trycker Kör på varje)"
-                                        color: "#E6ECF5"
-                                        font.family: "IBM Plex Sans"
-                                        font.pixelSize: G.Type.body
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: backend.setAutorun(!backend.autorun)
-                                }
-                            }
-                            Text {
-                                visible: cmdLogCard.items.length === 0
-                                text: "Inget kört än."
-                                color: "#5C6880"
-                                font.family: "IBM Plex Sans"
-                                font.pixelSize: G.Type.small
-                            }
-                            Repeater {
-                                model: cmdLogCard.items.slice(0, cmdLogCard.shown)
-                                Column {
-                                    id: logRow
-                                    required property var modelData
-                                    readonly property var e: modelData
-                                    width: cmdLogCol.width
-                                    spacing: 4
-                                    Text {
-                                        width: parent.width
-                                        elide: Text.ElideRight
-                                        text: logRow.e.t + "  ·  " + (logRow.e.by === "auto" ? "körde direkt (läser)" : logRow.e.by === "kakan" ? (backend.aiName || "Goblin AI") + " gjorde direkt" : logRow.e.by === "ångra" ? "ångring" : "du tillät")
-                                              + "  ·  " + (logRow.e.exit === null || logRow.e.exit === undefined ? "i terminalen" : logRow.e.exit === 0 ? "klart" : "fel " + logRow.e.exit)
-                                              + (logRow.e.undone ? "  ·  ångrat " + logRow.e.undone : "")
-                                        color: logRow.e.exit && logRow.e.exit !== 0 ? "#E8A0A4" : "#5C6880"
-                                        font.family: "IBM Plex Sans"
-                                        font.pixelSize: G.Type.meta
-                                    }
-                                    Text {
-                                        width: parent.width
-                                        wrapMode: Text.WrapAnywhere
-                                        maximumLineCount: 3
-                                        elide: Text.ElideRight
-                                        text: logRow.e.code
-                                        color: "#E6ECF5"
-                                        font.family: "IBM Plex Mono"
-                                        font.pixelSize: G.Type.small
-                                    }
-                                    Text {
-                                        visible: !!logRow.e.hint && !logRow.e.undone
-                                        width: parent.width
-                                        wrapMode: Text.WordWrap
-                                        text: "Ångra: " + (logRow.e.hint || "")
-                                        color: "#8B98AD"
-                                        font.family: "IBM Plex Sans"
-                                        font.pixelSize: G.Type.meta
-                                    }
-                                    // Ångra: shows what will run first, then "Ångra nu" runs it (that click is the Tillåt)
-                                    Text {
-                                        visible: cmdLogCard.asking === logRow.e.id
-                                        width: parent.width
-                                        wrapMode: Text.WrapAnywhere
-                                        text: logRow.e.undo || ""
-                                        color: "#8B98AD"
-                                        font.family: "IBM Plex Mono"
-                                        font.pixelSize: G.Type.meta
-                                    }
-                                    Row {
-                                        visible: !!logRow.e.undo && !logRow.e.undone
-                                        spacing: 10
-                                        FlatButton {
-                                            small: true
-                                            primary: cmdLogCard.asking === logRow.e.id
-                                            text: cmdLogCard.undoing.indexOf(logRow.e.id) >= 0 ? "Ångrar…"
-                                                : cmdLogCard.asking === logRow.e.id ? "Ångra nu" : "Ångra"
-                                            enabledState: cmdLogCard.undoing.indexOf(logRow.e.id) < 0
-                                            onClicked: {
-                                                if (cmdLogCard.asking === logRow.e.id) {
-                                                    backend.undoCommand(logRow.e.id)
-                                                    cmdLogCard.asking = ""
-                                                } else {
-                                                    cmdLogCard.asking = logRow.e.id
-                                                }
-                                            }
-                                        }
-                                        FlatButton {
-                                            visible: cmdLogCard.asking === logRow.e.id
-                                            small: true
-                                            text: "Avbryt"
-                                            onClicked: cmdLogCard.asking = ""
-                                        }
-                                    }
-                                    Text {
-                                        visible: !!logRow.e.undone && !!logRow.e.undo_out
-                                        width: parent.width
-                                        wrapMode: Text.WordWrap
-                                        maximumLineCount: 3
-                                        elide: Text.ElideRight
-                                        text: logRow.e.undo_out || ""
-                                        color: "#5C6880"
-                                        font.family: "IBM Plex Mono"
-                                        font.pixelSize: G.Type.meta
-                                    }
-                                }
-                            }
-                            FlatButton {
-                                visible: cmdLogCard.items.length > cmdLogCard.shown
-                                small: true
-                                text: "Visa fler"
-                                onClicked: cmdLogCard.shown += 20
-                            }
-                        }
-                    }
-                }
-
                 // ── Egna verktyg (1 Nov, the user): Kakan's own tools without a /command, what they do ──
                 Rectangle {
                     G.Light {}
                     id: ownToolsCard
+                    visible: win.settingsGroup === "verktyg"
                     property bool open: false
                     readonly property var items: JSON.parse(backend.ownTools)
                     width: settingsCol.width
@@ -7205,6 +7202,7 @@ Window {
                 Rectangle {
                     G.Light {}
                     id: mcpCard
+                    visible: win.settingsGroup === "verktyg"
                     property bool open: false
                     property var items: JSON.parse(backend.mcpServers)
                     readonly property bool hasGithub: items.some(function (x) { return x.server === "github"; })
@@ -7492,6 +7490,7 @@ Window {
                 Rectangle {
                     G.Light {}
                     id: dailyCard
+                    visible: win.settingsGroup === "verktyg"
                     property bool open: false
                     width: settingsCol.width
                     height: dailyCol.height + 36
@@ -7703,10 +7702,199 @@ Window {
                     }
                 }
 
+                // ── Körda kommandon (25 Oct): everything run from the chat, with Ångra; reading commands at once on/off ──
+                Rectangle {
+                    G.Light {}
+                    id: cmdLogCard
+                    visible: win.settingsGroup === "verktyg"
+                    property bool open: false
+                    width: settingsCol.width
+                    height: cmdLogCol.height + 36
+                    color: win.fill("#0E1420")
+                    border.width: 1
+                    antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                    border.color: win.line("#1E2A40")
+                    property var items: JSON.parse(backend.commandLog)
+                    property var undoing: JSON.parse(backend.undoing)
+                    property string asking: ""  // the entry whose Ångra waits for "Ångra nu"
+                    property int shown: 10
+
+                    Column {
+                        id: cmdLogCol
+                        x: 20
+                        y: 18
+                        width: parent.width - 40
+                        spacing: 10
+                        // Folded by default (25 Oct, the user: AI-tjänster got long) – the title opens it
+                        Text {
+                            width: parent.width
+                            text: (cmdLogCard.open ? "▾  " : "▸  ") + "Körda kommandon" + (cmdLogCard.items.length ? "   (" + cmdLogCard.items.length + ")" : "")
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: G.Type.body
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: cmdLogCard.open = !cmdLogCard.open
+                            }
+                        }
+                        Column {
+                            visible: cmdLogCard.open
+                            width: parent.width
+                            spacing: 10
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: "Kommandon som bara läser körs direkt. De som ändrar något körs först när du trycker Tillåt – före körningen sparas en kopia av filer som skrivs över "
+                                      + "och gamla värden, så att de går att ångra här. Sådant som inte går att ångra (radera för gott, formatera diskar, byta system …) körs aldrig."
+                                color: "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+                            Item {
+                                width: autorunRow.width
+                                height: autorunRow.height
+                                Row {
+                                    id: autorunRow
+                                    spacing: 10
+                                    Rectangle {
+                                        width: 18
+                                        height: 18
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: backend.autorun ? accent.color : "transparent"
+                                        border.width: 1
+                                        antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                                        border.color: backend.autorun ? accent.color : "#5C6880"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: backend.autorun
+                                            text: "✓"
+                                            color: accent.on
+                                            font.pixelSize: G.Type.small
+                                        }
+                                    }
+                                    Text {
+                                        text: "Kör kommandon som bara läser direkt (av = du trycker Kör på varje)"
+                                        color: "#E6ECF5"
+                                        font.family: "IBM Plex Sans"
+                                        font.pixelSize: G.Type.body
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: backend.setAutorun(!backend.autorun)
+                                }
+                            }
+                            Text {
+                                visible: cmdLogCard.items.length === 0
+                                text: "Inget kört än."
+                                color: "#5C6880"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+                            Repeater {
+                                model: cmdLogCard.items.slice(0, cmdLogCard.shown)
+                                Column {
+                                    id: logRow
+                                    required property var modelData
+                                    readonly property var e: modelData
+                                    width: cmdLogCol.width
+                                    spacing: 4
+                                    Text {
+                                        width: parent.width
+                                        elide: Text.ElideRight
+                                        text: logRow.e.t + "  ·  " + (logRow.e.by === "auto" ? "körde direkt (läser)" : logRow.e.by === "kakan" ? (backend.aiName || "Goblin AI") + " gjorde direkt" : logRow.e.by === "ångra" ? "ångring" : "du tillät")
+                                              + "  ·  " + (logRow.e.exit === null || logRow.e.exit === undefined ? "i terminalen" : logRow.e.exit === 0 ? "klart" : "fel " + logRow.e.exit)
+                                              + (logRow.e.undone ? "  ·  ångrat " + logRow.e.undone : "")
+                                        color: logRow.e.exit && logRow.e.exit !== 0 ? "#E8A0A4" : "#5C6880"
+                                        font.family: "IBM Plex Sans"
+                                        font.pixelSize: G.Type.meta
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        wrapMode: Text.WrapAnywhere
+                                        maximumLineCount: 3
+                                        elide: Text.ElideRight
+                                        text: logRow.e.code
+                                        color: "#E6ECF5"
+                                        font.family: "IBM Plex Mono"
+                                        font.pixelSize: G.Type.small
+                                    }
+                                    Text {
+                                        visible: !!logRow.e.hint && !logRow.e.undone
+                                        width: parent.width
+                                        wrapMode: Text.WordWrap
+                                        text: "Ångra: " + (logRow.e.hint || "")
+                                        color: "#8B98AD"
+                                        font.family: "IBM Plex Sans"
+                                        font.pixelSize: G.Type.meta
+                                    }
+                                    // Ångra: shows what will run first, then "Ångra nu" runs it (that click is the Tillåt)
+                                    Text {
+                                        visible: cmdLogCard.asking === logRow.e.id
+                                        width: parent.width
+                                        wrapMode: Text.WrapAnywhere
+                                        text: logRow.e.undo || ""
+                                        color: "#8B98AD"
+                                        font.family: "IBM Plex Mono"
+                                        font.pixelSize: G.Type.meta
+                                    }
+                                    Row {
+                                        visible: !!logRow.e.undo && !logRow.e.undone
+                                        spacing: 10
+                                        FlatButton {
+                                            small: true
+                                            primary: cmdLogCard.asking === logRow.e.id
+                                            text: cmdLogCard.undoing.indexOf(logRow.e.id) >= 0 ? "Ångrar…"
+                                                : cmdLogCard.asking === logRow.e.id ? "Ångra nu" : "Ångra"
+                                            enabledState: cmdLogCard.undoing.indexOf(logRow.e.id) < 0
+                                            onClicked: {
+                                                if (cmdLogCard.asking === logRow.e.id) {
+                                                    backend.undoCommand(logRow.e.id)
+                                                    cmdLogCard.asking = ""
+                                                } else {
+                                                    cmdLogCard.asking = logRow.e.id
+                                                }
+                                            }
+                                        }
+                                        FlatButton {
+                                            visible: cmdLogCard.asking === logRow.e.id
+                                            small: true
+                                            text: "Avbryt"
+                                            onClicked: cmdLogCard.asking = ""
+                                        }
+                                    }
+                                    Text {
+                                        visible: !!logRow.e.undone && !!logRow.e.undo_out
+                                        width: parent.width
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 3
+                                        elide: Text.ElideRight
+                                        text: logRow.e.undo_out || ""
+                                        color: "#5C6880"
+                                        font.family: "IBM Plex Mono"
+                                        font.pixelSize: G.Type.meta
+                                    }
+                                }
+                            }
+                            FlatButton {
+                                visible: cmdLogCard.items.length > cmdLogCard.shown
+                                small: true
+                                text: "Visa fler"
+                                onClicked: cmdLogCard.shown += 20
+                            }
+                        }
+                    }
+                }
+
                 // ── Local AI (15 Oct): Ollama on this computer ──
                 Rectangle {
                     G.Light {}
                     id: setLocal
+                    visible: win.settingsGroup === "tjanster"
                     width: settingsCol.width
                     height: localCol.height + 36
                     color: win.fill("#0E1420")
@@ -8090,140 +8278,11 @@ Window {
                     }
                 }
 
-                // ── Skicka vidare (2 Nov): who gets Kakan's reports – Claude Code, Codex or an own program ──
-                Rectangle {
-                    G.Light {}
-                    id: setHelper
-                    width: settingsCol.width
-                    height: helperCol.height + 36
-                    color: win.fill("#0E1420")
-                    border.width: 1
-                    antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: win.line("#1E2A40")
-
-                    Column {
-                        id: helperCol
-                        x: 20
-                        y: 18
-                        width: parent.width - 40
-                        spacing: 12
-                        Text {
-                            text: "Skicka vidare"
-                            color: "#E6ECF5"
-                            font.family: "IBM Plex Sans"
-                            font.weight: Font.DemiBold
-                            font.pixelSize: G.Type.body
-                        }
-                        Text {
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            text: "Det " + win.ai + " inte kan laga själv blir en rapport. Här väljer du vem som får den: knappen under svaren "
-                                  + "startar programmet i TERMINAL med rapporten som uppgift. Skriv \"skicka till Claude\" eller "
-                                  + "\"skicka till Codex\" i frågan så startar det av sig självt när rapporten är klar – det "
-                                  + "använder kvoten på ditt abonnemang. Bara \"skicka\" sparar rapporten utan att starta något."
-                            color: "#8B98AD"
-                            font.family: "IBM Plex Sans"
-                            font.pixelSize: G.Type.small
-                        }
-                        Flow {
-                            width: parent.width
-                            spacing: 10
-                            Repeater {
-                                model: (win.helpers.list || []).filter(h => h.id !== "egen")
-                                Pick {
-                                    required property var modelData
-                                    title: modelData.name
-                                    sub: modelData.installed ? (modelData.id === "claude" ? "Anthropic – Claude-abonnemanget"
-                                                                                         : "OpenAI – ChatGPT-abonnemanget")
-                                                             : "Inte installerat – GOBLINCAKES Config → Program"
-                                    chosen: win.helpers.chosen === modelData.id
-                                    onPicked: if (modelData.installed) backend.setHelper(modelData.id)
-                                }
-                            }
-                        }
-                        Label { visible: !!win.reserveInfo.helper; text: win.aiGen.toUpperCase() + " RESERV" }
-                        Text {
-                            visible: !!win.reserveInfo.helper
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            text: "När lokala AI:n vilar (ett spel kör) svarar " + (win.reserveInfo.fast || "") + " i " + (win.reserveInfo.program || "")
-                                  + " åt " + win.ai + ", och när hon fastnar kan du trycka \"Försök igen med " + (win.reserveInfo.fast || "") + "\" under svaret. "
-                                  + "Kommer den inte heller vidare tar " + (win.reserveInfo.strong || "") + " över. Den läser med " + win.aiGen + " verktyg och "
-                                  + "ändrar bara via korten (Tillåt). Det drar av kvoten på ditt abonnemang – du ser det i kvot-widgeten i toppfältet. "
-                                  + "Aldrig i ett Privat-projekt, aldrig bilder."
-                            color: "#8B98AD"
-                            font.family: "IBM Plex Sans"
-                            font.pixelSize: G.Type.small
-                        }
-                        Flow {
-                            visible: !!win.reserveInfo.helper
-                            width: parent.width
-                            spacing: 10
-                            Pick {
-                                title: "På"
-                                sub: "under spel och när du trycker Försök igen"
-                                chosen: win.reserveInfo.on === true
-                                onPicked: backend.setReserve(true)
-                            }
-                            Pick {
-                                title: "Av"
-                                sub: "används aldrig"
-                                chosen: win.reserveInfo.on !== true
-                                onPicked: backend.setReserve(false)
-                            }
-                        }
-                        Label { text: "ELLER ETT EGET PROGRAM" }
-                        Text {
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            text: "Ett annat AI-program i terminalen: skriv kommandot – uppgiften läggs sist. Tomt = inget eget."
-                            color: "#8B98AD"
-                            font.family: "IBM Plex Sans"
-                            font.pixelSize: G.Type.small
-                        }
-                        Row {
-                            spacing: 10
-                            Rectangle {
-                                width: 320
-                                height: 30
-                                color: win.fill("#07090D")
-                                border.width: win.helpers.chosen === "egen" ? 2 : 1
-                                antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                border.color: helperInput.activeFocus || win.helpers.chosen === "egen" ? accent.color : "#1E2A40"
-                                TextInput {
-                                    id: helperInput
-                                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-                                    verticalAlignment: TextInput.AlignVCenter
-                                    clip: true
-                                    color: "#E6ECF5"
-                                    font.family: "IBM Plex Mono"
-                                    font.pixelSize: G.Type.small
-                                    text: win.helpers.command || ""
-                                    onAccepted: backend.setHelperCommand(text)
-                                    Text {
-                                        visible: helperInput.text === ""
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "t.ex. aider"
-                                        color: "#5C6880"
-                                        font.family: "IBM Plex Mono"
-                                        font.pixelSize: G.Type.small
-                                    }
-                                }
-                            }
-                            FlatButton {
-                                small: true
-                                primary: true
-                                text: "Spara"
-                                onClicked: backend.setHelperCommand(helperInput.text)
-                            }
-                        }
-                    }
-                }
-
                 // ── Pictures (16 Oct): drawn on this computer, else in the cloud ──
                 Rectangle {
                     G.Light {}
                     id: setImage
+                    visible: win.settingsGroup === "tjanster"
                     width: settingsCol.width
                     height: imageCol.height + 36
                     color: win.fill("#0E1420")
@@ -8492,10 +8551,142 @@ Window {
                     }
                 }
 
+                // ── Skicka vidare (2 Nov): who gets Kakan's reports – Claude Code, Codex or an own program ──
+                Rectangle {
+                    G.Light {}
+                    id: setHelper
+                    visible: win.settingsGroup === "tjanster"
+                    width: settingsCol.width
+                    height: helperCol.height + 36
+                    color: win.fill("#0E1420")
+                    border.width: 1
+                    antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                    border.color: win.line("#1E2A40")
+
+                    Column {
+                        id: helperCol
+                        x: 20
+                        y: 18
+                        width: parent.width - 40
+                        spacing: 12
+                        Text {
+                            text: "Skicka vidare"
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: G.Type.body
+                        }
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: "Det " + win.ai + " inte kan laga själv blir en rapport. Här väljer du vem som får den: knappen under svaren "
+                                  + "startar programmet i TERMINAL med rapporten som uppgift. Skriv \"skicka till Claude\" eller "
+                                  + "\"skicka till Codex\" i frågan så startar det av sig självt när rapporten är klar – det "
+                                  + "använder kvoten på ditt abonnemang. Bara \"skicka\" sparar rapporten utan att starta något."
+                            color: "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                        }
+                        Flow {
+                            width: parent.width
+                            spacing: 10
+                            Repeater {
+                                model: (win.helpers.list || []).filter(h => h.id !== "egen")
+                                Pick {
+                                    required property var modelData
+                                    title: modelData.name
+                                    sub: modelData.installed ? (modelData.id === "claude" ? "Anthropic – Claude-abonnemanget"
+                                                                                         : "OpenAI – ChatGPT-abonnemanget")
+                                                             : "Inte installerat – GOBLINCAKES Config → Program"
+                                    chosen: win.helpers.chosen === modelData.id
+                                    onPicked: if (modelData.installed) backend.setHelper(modelData.id)
+                                }
+                            }
+                        }
+                        Label { visible: !!win.reserveInfo.helper; text: win.aiGen.toUpperCase() + " RESERV" }
+                        Text {
+                            visible: !!win.reserveInfo.helper
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: "När lokala AI:n vilar (ett spel kör) svarar " + (win.reserveInfo.fast || "") + " i " + (win.reserveInfo.program || "")
+                                  + " åt " + win.ai + ", och när hon fastnar kan du trycka \"Försök igen med " + (win.reserveInfo.fast || "") + "\" under svaret. "
+                                  + "Kommer den inte heller vidare tar " + (win.reserveInfo.strong || "") + " över. Den läser med " + win.aiGen + " verktyg och "
+                                  + "ändrar bara via korten (Tillåt). Det drar av kvoten på ditt abonnemang – du ser det i kvot-widgeten i toppfältet. "
+                                  + "Aldrig i ett Privat-projekt, aldrig bilder."
+                            color: "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                        }
+                        Flow {
+                            visible: !!win.reserveInfo.helper
+                            width: parent.width
+                            spacing: 10
+                            Pick {
+                                title: "På"
+                                sub: "under spel och när du trycker Försök igen"
+                                chosen: win.reserveInfo.on === true
+                                onPicked: backend.setReserve(true)
+                            }
+                            Pick {
+                                title: "Av"
+                                sub: "används aldrig"
+                                chosen: win.reserveInfo.on !== true
+                                onPicked: backend.setReserve(false)
+                            }
+                        }
+                        Label { text: "ELLER ETT EGET PROGRAM" }
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: "Ett annat AI-program i terminalen: skriv kommandot – uppgiften läggs sist. Tomt = inget eget."
+                            color: "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                        }
+                        Row {
+                            spacing: 10
+                            Rectangle {
+                                width: 320
+                                height: 30
+                                color: win.fill("#07090D")
+                                border.width: win.helpers.chosen === "egen" ? 2 : 1
+                                antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
+                                border.color: helperInput.activeFocus || win.helpers.chosen === "egen" ? accent.color : "#1E2A40"
+                                TextInput {
+                                    id: helperInput
+                                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    clip: true
+                                    color: "#E6ECF5"
+                                    font.family: "IBM Plex Mono"
+                                    font.pixelSize: G.Type.small
+                                    text: win.helpers.command || ""
+                                    onAccepted: backend.setHelperCommand(text)
+                                    Text {
+                                        visible: helperInput.text === ""
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "t.ex. aider"
+                                        color: "#5C6880"
+                                        font.family: "IBM Plex Mono"
+                                        font.pixelSize: G.Type.small
+                                    }
+                                }
+                            }
+                            FlatButton {
+                                small: true
+                                primary: true
+                                text: "Spara"
+                                onClicked: backend.setHelperCommand(helperInput.text)
+                            }
+                        }
+                    }
+                }
+
                 // Kakan's voice (step 9 E, 5 Nov): hold the key and talk – install, try, what she has learned
                 Rectangle {
                     G.Light {}
                     id: setVoice
+                    visible: win.settingsGroup === "kakan"
                     width: settingsCol.width
                     height: voiceCol.height + 36
                     color: win.fill("#0E1420")
@@ -8641,114 +8832,8 @@ Window {
                     }
                 }
 
-                // Where the services and their keys begin (INSTÄLLNINGAR → AI-tjänster)
-                Item { id: setKeys; width: 1; height: 1 }
-                Repeater {
-                    model: JSON.parse(backend.providers)
-
-                    Rectangle {
-                        G.Light {}
-                        id: prov
-                        required property var modelData
-                        width: settingsCol.width
-                        height: provCol.height + 36
-                        color: win.fill("#0E1420")
-                        border.width: 1
-                        antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                        border.color: modelData.hasKey ? accent.color : "#1E2A40"
-
-                        Column {
-                            id: provCol
-                            x: 20
-                            y: 18
-                            width: parent.width - 40
-                            spacing: 10
-
-                            Row {
-                                spacing: 12
-                                Text {
-                                    text: prov.modelData.name
-                                    color: "#E6ECF5"
-                                    font.family: "IBM Plex Sans"
-                                    font.weight: Font.DemiBold
-                                    font.pixelSize: G.Type.body
-                                }
-                                Text {
-                                    text: prov.modelData.hasKey ? "Inställd" : "Inte inställd"
-                                    color: prov.modelData.hasKey ? accent.text : "#8B98AD"
-                                    font.family: "IBM Plex Sans"
-                                    font.pixelSize: G.Type.small
-                                }
-                            }
-                            Text {
-                                width: parent.width
-                                wrapMode: Text.WordWrap
-                                text: prov.modelData.how
-                                color: "#8B98AD"
-                                font.family: "IBM Plex Sans"
-                                font.pixelSize: G.Type.small
-                            }
-                            Row {
-                                spacing: 10
-                                FlatButton {
-                                    small: true
-                                    text: "Hämta nyckel"
-                                    onClicked: backend.openKeyPage(prov.modelData.id)
-                                }
-                                Rectangle {
-                                    width: 300
-                                    height: 30
-                                    color: win.fill("#07090D")
-                                    border.width: 1
-                                    antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                    border.color: keyInput.activeFocus ? accent.color : "#1E2A40"
-                                    TextInput {
-                                        id: keyInput
-                                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-                                        verticalAlignment: TextInput.AlignVCenter
-                                        echoMode: TextInput.Password
-                                        clip: true
-                                        color: "#E6ECF5"
-                                        font.family: "IBM Plex Mono"
-                                        font.pixelSize: G.Type.small
-                                        onAccepted: backend.setKey(prov.modelData.id, text)
-                                        Text {
-                                            visible: keyInput.text === ""
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: "Klistra in nyckeln här"
-                                            color: "#5C6880"
-                                            font.family: "IBM Plex Sans"
-                                            font.pixelSize: G.Type.small
-                                        }
-                                    }
-                                }
-                                FlatButton {
-                                    small: true
-                                    primary: true
-                                    text: "Spara"
-                                    enabledState: keyInput.text !== ""
-                                    onClicked: { backend.setKey(prov.modelData.id, keyInput.text); keyInput.text = ""; }
-                                }
-                                FlatButton {
-                                    visible: prov.modelData.hasKey
-                                    small: true
-                                    text: "Ta bort"
-                                    onClicked: backend.removeKey(prov.modelData.id)
-                                }
-                            }
-                            Text {
-                                visible: text !== ""
-                                text: win.keyResults[prov.modelData.id] || ""
-                                color: "#E6ECF5"
-                                font.family: "IBM Plex Sans"
-                                font.pixelSize: G.Type.small
-                            }
-                        }
-                    }
-                }
-
                 FlatButton {
-                    visible: backend.hasKeys
+                    visible: backend.hasKeys && win.settingsGroup === "tjanster"
                     primary: true
                     text: "Till chatten"
                     onClicked: win.view = "chat"
