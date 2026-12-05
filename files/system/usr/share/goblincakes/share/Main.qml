@@ -198,6 +198,7 @@ Window {
         property string raw: ""
         property string note: ""
         G.Zoom { id: cwZoom; win: cw; startW: 460; startH: 640 }
+        G.V2Glass { id: cwGlass; on: win.glassOn; source: backend.glass }   // v2 in Levande: the glass, as the main window
         width: cwZoom.startWidth
         height: cwZoom.startHeight
         minimumWidth: cwZoom.px(360)
@@ -298,7 +299,7 @@ Window {
                 text: "Rensa chatten"
                 onClicked: Qt.callLater(() => { backend.chatClear(cw.fingerprint); cw.refresh(); })
             }
-            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#1A2438" }
+            Rectangle { visible: !win.v2; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#1A2438" }
         }
 
         ListView {
@@ -343,16 +344,17 @@ Window {
                 width: list.width - list.leftMargin - list.rightMargin
                 height: bubble.height + stamp.height + 4
                 Rectangle {
-                    G.Light { hovered: bubbleArea.containsMouse }
+                    G.Light { hovered: !win.v2 && bubbleArea.containsMouse }
                     id: bubble
                     anchors { right: m.out ? parent.right : undefined; left: m.out ? undefined : parent.left }
                     width: Math.min(m.width * 0.8, body.implicitWidth + 28)
                     height: body.height + 20
-                    color: m.out ? (m.failed ? "#3A1418" : accent.color) : "#0E1420"
-                    border.width: m.out && !m.failed ? 0 : 1
+                    color: m.out ? (m.failed ? "#3A1418" : accent.color) : win.tile("#0E1420", bubbleArea.containsMouse)
+                    border.width: win.v2 || (m.out && !m.failed) ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: m.failed ? accent.error : bubbleArea.containsMouse ? "#2A3852" : "#1E2A40"
                     opacity: m.modelData.state === "skickar" ? 0.7 : 1
+                    V2Edge { on: !m.out && bubbleArea.containsMouse }   // v2: under the mouse the accent line at the left
                     MouseArea { // click on the edge = copy all (the text itself: see below)
                         id: bubbleArea
                         anchors.fill: parent
@@ -415,10 +417,11 @@ Window {
             id: writeBox
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16 }
             height: Math.min(140, Math.max(46, input.contentHeight + 24))
-            color: "#0B1018"
-            border.width: 1
+            color: win.v2 ? win.fieldTone : "#0B1018"
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: input.activeFocus ? accent.color : "#2A3852"
+            V2Edge { on: input.activeFocus }   // v2: writing = the accent line at the left, as the fields
             Flickable {
                 id: inputFlick
                 anchors { left: parent.left; leftMargin: 14; right: sendBtn.left; rightMargin: 10; top: parent.top; topMargin: 12; bottom: parent.bottom; bottomMargin: 12 }
@@ -467,11 +470,13 @@ Window {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: writeBox.top; bottomMargin: 14 }
             width: cwNote.implicitWidth + 32
             height: 34
-            color: "#12203A"
-            border.width: 1
+            color: win.solid("#12203A")
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
             z: 3
+            G.V2PopGlass { glass: cwGlass; on: win.glassOn; tone: win.softColor; zoom: cwZoom.zoom }
+            V2PopTop {}
             Text { id: cwNote; anchors.centerIn: parent; text: cw.note; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: 13 }
         }
     }

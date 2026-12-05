@@ -3,7 +3,7 @@ reads the running GoblinShare service (your real devices) – the steps only loo
 
     python3 tools/shoot-share.py <out-dir> <step> …
 
-Steps (in order, ~1 s apart): set:<prop>=<json>  click:x,y  move:x,y  wait:<ms>  chat:<fingerprint>  shot:<name>
+Steps (in order, ~1 s apart): set:<prop>=<json>  click:x,y  move:x,y  wait:<ms>  chat:<fingerprint>  cset:<prop>=<json> (the chat window)  shot:<name>
   cshot:<name> (the chat window)  status:<json> (a fake service status in place of the real one, from then on)
 Env: LOOK=platt|levande (Stil), SHARELOOK=v2|klassisk, SCREEN=<w>x<h> (default 1920x1080), W/H the window's size.
 Klassisk unchanged? The same pictures, `git stash`, again, `git stash pop`, compare them (PIL ImageChops)."""
@@ -117,6 +117,11 @@ def step_run(i):
     elif kind in ("click", "move"):
         x, y = (float(v) for v in arg.split(","))
         mouse(x, y, kind)
+    elif kind == "cset":
+        k, _, v = arg.partition("=")
+        w = chat_window()
+        if w:
+            w.setProperty(k, json.loads(v))
     elif kind == "chat":
         backend.chatRequested.emit(arg)
     elif kind == "shot":
