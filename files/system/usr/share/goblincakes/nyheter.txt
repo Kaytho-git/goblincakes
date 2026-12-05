@@ -1,3 +1,4 @@
+2026-12-05  Goblin AI: när terminalen startar rullar GOBLINCAKES-loggan in medan allt laddas. Terminalen får också glaset direkt i stället för en svart bakgrund.
 2026-12-05  Dashboarden: efter en push syns det nya bygget inom en minut, även när dashboarden nyss hade frågat GitHub.
 2026-12-05  Goblin AI: har du commits som inte kommit upp på GitHub visar mappens meny "Pusha". Du ser vad som skickas och trycker Pusha – det går utan Claude, och krockar det händer ingenting.
 2026-12-05  Dashboard v2: knappen Byggen uppe till höger har fått samma ramlösa stil som resten, med en accentlinje som växer fram under musen.

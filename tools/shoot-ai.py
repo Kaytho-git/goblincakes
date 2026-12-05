@@ -5,7 +5,7 @@ your settings and chats, never the real ones (the other data folders are links â
 
 Steps (in order, ~1 s apart): view:<name>  set:<prop>=<json>  call:<function>=<text>  click:x,y  move:x,y  drag:x1,y1,x2,y2
   conv:<chat id>  bcall:<backend slot>=<text>  sock:<message>  wait:<ms>  wfile:<file in ~/.config/goblincakes>=<text>  cfg:<file> (print it)  shot:<name>
-  qshot:<name> / qset:<prop>=<json> (the quick box, with --quick)
+  qshot:<name> / qset:<prop>=<json> (the quick box, with --quick)  @<ms>:<step> = the step, then <ms> instead of its own wait
 Env: LOOK=platt|levande (Stil), AILOOK=v2|klassisk (GOBLIN_AI_LOOK; anything else = the file ai-utseende decides),
      SCREEN=<w>x<h> (the fake screen, default 1920x1080), W/H the window's size.
 Klassisk unchanged? Take the same pictures, `git stash`, again, `git stash pop`, and compare them (PIL ImageChops) â€“
@@ -65,6 +65,9 @@ class Eng(m.QQmlApplicationEngine):
             if not todo:
                 QApplication.instance().quit(); return
             p = todo.pop(0)
+            after = None
+            if p.startswith("@") and ":" in p:
+                after, p = p[1:].split(":", 1); after = int(after)
             delay = 900
             if p.startswith("view:"):
                 win.setProperty("view", p[5:]); delay = 1500
@@ -109,7 +112,7 @@ class Eng(m.QQmlApplicationEngine):
                 win.grabWindow().save(str(out / f"{p[5:]}.png")); delay = 200
             elif p.startswith("qshot:"):
                 quickwin().grabWindow().save(str(out / f"{p[6:]}.png")); delay = 200
-            QTimer.singleShot(delay, nxt)
+            QTimer.singleShot(delay if after is None else after, nxt)
         QTimer.singleShot(4000, nxt)
 m.QQmlApplicationEngine = Eng
 sys.argv = ["goblin-ai"] + (["--quick"] if quick else [])

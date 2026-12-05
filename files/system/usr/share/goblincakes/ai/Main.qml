@@ -719,9 +719,15 @@ Window {
         }
     }
     // TERMINAL (1 Nov): a new tab in a folder, with a command or a plain shell
+    // TerminalView rolls the logo in (~2 s) while the page loads – every first load (the user 5 Dec: "starta direkt
+    // när man startar terminal … det ser hela tiden ut som att något händer"); the text says what starts
+    property string termIntro: "Startar terminalen …"
     function openTerminal(folder, command) {
         view = "terminal";
         terminals.request(folder || "", command || "");
+        if (!termLoader.active)
+            termIntro = /codex/i.test(command || "") ? "Startar Codex …" : /claude/i.test(command || "") ? "Startar Claude Code …"
+                                                                                                : "Startar terminalen …";
         termLoader.active = true;
     }
     // INSTÄLLNINGAR at a section (the avatar in KAKAN → "kakan", Hantera … in MODELLER → "lokal")
@@ -2791,7 +2797,7 @@ Window {
                 }
             }
             Column {
-                visible: termTabs.count === 0 && termLoader.status === Loader.Ready
+                visible: termTabs.count === 0 && termLoader.status === Loader.Ready && termLoader.item.showTerm   // not under the logo's intro
                 anchors.centerIn: parent
                 spacing: 14
                 Text {
