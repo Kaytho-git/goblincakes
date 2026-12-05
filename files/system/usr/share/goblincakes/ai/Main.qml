@@ -72,6 +72,9 @@ Window {
              : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : c;
     }
     function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    // a box over the rest (a folder's menu, the screenshot menu, KVOT …): tight on the glass, else what lies under
+    // shows through (the user's picture 5 Dec – the folder menu over the chat)
+    function solid(c) { return glassOn ? "#131B28" : c; }
     property bool shownOnce: !startQuick
     readonly property int gap: 10
     readonly property int sideWidth: 330   // the boxes' column (lying screen)
@@ -2877,7 +2880,7 @@ Window {
             anchors.centerIn: parent
             width: Math.min(560, parent.width - 40)
             height: reserveCol.height + 44
-            color: win.fill("#0B1018")
+            color: win.solid("#0B1018")
             border.width: 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
@@ -2956,7 +2959,7 @@ Window {
             z: 41
             width: 280
             height: folderMenuCol.height + 2
-            color: win.fill("#0B1018")
+            color: win.solid("#0B1018")
             border.width: 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
@@ -4622,7 +4625,7 @@ Window {
                 height: Math.min(win.popupItems.length * 30, 360) + 2
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: inputBar.x
-                color: win.fill("#0B1018")
+                color: win.solid("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
@@ -4695,7 +4698,7 @@ Window {
                 height: shotMenuCol.height + 2
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: Math.max(24, Math.min(inputBar.x + shotButton.x, chatArea.width - width - 24))
-                color: win.fill("#0B1018")
+                color: win.solid("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
@@ -4764,7 +4767,7 @@ Window {
                 height: Math.min(modelList.contentHeight + 2, chatArea.height - inputBar.height - 80)
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: Math.max(24, Math.min(inputBar.x + modelButton.x, chatArea.width - width - 24))
-                color: win.fill("#0B1018")
+                color: win.solid("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
@@ -8564,7 +8567,7 @@ Window {
                 anchors.centerIn: parent
                 width: 420
                 height: quotaCol.height + 2
-                color: win.fill("#0B1018")
+                color: win.solid("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: win.line("#1E2A40")

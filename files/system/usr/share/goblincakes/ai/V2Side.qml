@@ -54,14 +54,12 @@ Rectangle {
         if (projOpen && !compact) {
             if (win.folders.length)
                 r.push({ "name": "MAPPAR", "kind": "group", "sub": true });
-            for (const f of win.folders)
-                r.push({ "name": f.name, "kind": "folder", "folder": f, "sub": true, "dim": !f.exists });
+            win.folders.forEach((f, i) => r.push({ "name": f.name, "kind": "folder", "folder": f, "idx": i, "sub": true, "dim": !f.exists }));
             // Kakan's projects only when there are any (the user 5 Dec: "tomt känns dumt att visa") – the folders first
             if (win.projects.length) {
                 r.push({ "name": (backend.aiName || "Goblin AI").toUpperCase(), "kind": "group", "sub": true });
                 r.push({ "name": "Inget projekt", "kind": "project", "id": "", "sub": true });
-                for (const p of win.projects)
-                    r.push({ "name": p.name, "kind": "project", "id": p.id, "sub": true });
+                win.projects.forEach((p, i) => r.push({ "name": p.name, "kind": "project", "id": p.id, "idx": i, "sub": true }));
             }
             r.push({ "name": "Hantera projekt …", "kind": "manage", "sub": true, "dim": true });
         }
@@ -72,6 +70,30 @@ Rectangle {
         r.push({ "name": "Modeller", "to": "models", "icon": "models" });
         r.push({ "name": "Inställningar", "to": "settings", "icon": "settings" });
         return r;
+    }
+
+    // Drag a folder or a project up or down to sort them – as Klassisk's PROJEKT (the user 5 Dec: "v2 ska funka
+    // som klassiska"): within its own kind; the line in the accent shows where it lands
+    property string dragKind: ""
+    property int dragFrom: -1
+    property int dragTo: -1
+    function dragOver(kind, from, yInList) {
+        dragKind = kind;
+        dragFrom = from;
+        const i = menuList.indexAt(10, menuList.contentY + yInList);
+        const row = i >= 0 ? rows[i] : null;
+        if (row && row.kind === kind && row.idx !== undefined)
+            dragTo = row.idx;
+    }
+    function dragEnd() {
+        if (dragFrom >= 0 && dragTo >= 0 && dragTo !== dragFrom) {
+            if (dragKind === "folder")
+                backend.moveFolder(dragFrom, dragTo);
+            else if (dragKind === "project")
+                backend.moveProject(win.projects[dragFrom].id, win.projects[dragTo].id);
+        }
+        dragKind = "";
+        dragFrom = dragTo = -1;
     }
 
     function current(row) {
@@ -233,12 +255,25 @@ Rectangle {
             readonly property bool group: modelData.kind === "group"
             readonly property bool on: side.current(modelData)
             readonly property bool chosenProject: modelData.kind === "project" && modelData.id === backend.currentProject
+            readonly property bool draggable: modelData.idx !== undefined
+                                              && (modelData.kind === "folder" ? win.folders.length : win.projects.length) > 1
+            readonly property bool dragging: side.dragKind === modelData.kind && side.dragFrom === modelData.idx && itemArea.moved
+            readonly property int dropEdge: side.dragKind !== modelData.kind || side.dragTo !== modelData.idx || side.dragTo === side.dragFrom ? 0
+                                            : side.dragTo < side.dragFrom ? -1 : 1
+            opacity: dragging ? 0.45 : 1
             // the rows end before the scroll bar when it shows (as Dashboard v2)
             width: menuList.width - (menuBar.needed ? 12 : 0)
             height: group ? 26 : sub ? 30 : 46
             color: on ? accent.dim : itemArea.containsMouse && !group ? "#121A28" : "transparent"
             Behavior on color { enabled: side.moving; ColorAnimation { duration: 160 } }
             Rectangle { visible: item.on; anchors.right: parent.right; width: 3; height: parent.height; color: accent.color }
+            Rectangle {   // the drop line
+                visible: item.dropEdge !== 0
+                y: item.dropEdge < 0 ? 0 : parent.height - height
+                width: parent.width
+                height: 2
+                color: accent.color
+            }
             Glyph {
                 visible: !item.sub
                 x: side.compact ? Math.round((side.width - width) / 2) : 22
@@ -287,11 +322,26 @@ Rectangle {
             }
             MouseArea {
                 id: itemArea
+                property real pressY: 0
+                property bool moved: false
                 anchors.fill: parent
                 enabled: !item.group
                 hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: side.press(item.modelData, item)
+                preventStealing: item.draggable   // the list would take the drag (the wheel still scrolls)
+                cursorShape: moved ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                onPressed: mouse => { pressY = mouse.y; moved = false; }
+                onPositionChanged: mouse => {
+                    if (!item.draggable || !pressed)
+                        return;
+                    if (!moved && Math.abs(mouse.y - pressY) > 6)
+                        moved = true;
+                    if (moved)
+                        side.dragOver(item.modelData.kind, item.modelData.idx, mapToItem(menuList, mouse.x, mouse.y).y);
+                }
+                onReleased: if (moved) side.dragEnd()
+                onCanceled: if (moved) side.dragEnd()
+                onClicked: if (!moved) side.press(item.modelData, item)
+                onPressedChanged: if (!pressed) Qt.callLater(() => moved = false)
             }
         }
         G.FastWheel { flick: menuList }
