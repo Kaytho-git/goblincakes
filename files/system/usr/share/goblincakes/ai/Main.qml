@@ -57,6 +57,8 @@ Window {
     // Goblin AI v2 (5 Dec, the user: "i samma look som v2 dashboard har"): the menu at the left (V2Side.qml), the
     // top bar (v2Top) and in Stil: Levande the glass – the views themselves as Klassisk. Config → Goblin AI.
     readonly property bool v2: backend.uiLook === "v2"
+    // Config can switch while the window is open: the pages only v2 has (Projekt, Kommandon, Modeller) → Svar
+    onV2Changed: if (!v2 && ["projects", "commands", "models"].indexOf(view) >= 0) view = "chat"
     readonly property bool glassOn: v2 && typeof look !== "undefined" && !!look && look.living === true && backend.glass !== ""
     readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
     readonly property int v2SideW: portrait ? 64 : 260   // a standing window: the menu's icons only
@@ -1658,6 +1660,14 @@ Window {
             height: parent ? parent.height : 0
             color: accent.color
         }
+        // v2: a popup (the folder menu, /-list, model menu …) has no frame – a thin accent line on top instead (5 Dec)
+        component V2PopTop: Rectangle {
+            visible: win.v2
+            width: parent ? parent.width : 0
+            height: 2
+            z: 2
+            color: accent.color
+        }
         component PanelRow: Rectangle {
             id: prow
             property string text
@@ -1665,7 +1675,7 @@ Window {
             property string tag          // in the accent before the note (I MINNET)
             property bool chosen: false
             property bool dim: false     // "+ Öppna mapp …"
-            property bool showMark: !dim
+            property bool showMark: !dim && !win.v2   // v2: no squares
             property bool gear: false    // ⚙ on hover (a Kakan project's settings)
             property int indent: 0       // INSTÄLLNINGAR's sections under their group
             property bool strong: false  // INSTÄLLNINGAR's groups
@@ -1681,6 +1691,12 @@ Window {
             color: chosen ? (win.v2 ? accent.dim : "#12203A")
                    : prowArea.containsMouse || prowGearArea.containsMouse ? (win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.06) : "#111A2A") : "transparent"
             opacity: dragging ? 0.45 : 1
+            Rectangle {   // v2: under the mouse the accent line on the left (the user 5 Dec: "hover ska vara på vänster sida")
+                visible: win.v2 && !prow.chosen && (prowArea.containsMouse || prowGearArea.containsMouse)
+                width: 3
+                height: parent.height
+                color: accent.color
+            }
             Rectangle {   // v2: the line on the right, as the menu's chosen row
                 visible: prow.chosen
                 x: win.v2 ? parent.width - width : 0
@@ -2982,9 +2998,10 @@ Window {
             width: Math.min(560, parent.width - 40)
             height: reserveCol.height + 44
             color: win.solid("#0B1018")
-            border.width: 1
+            border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
+            V2PopTop {}
             Column {
                 id: reserveCol
                 x: 24
@@ -3061,9 +3078,10 @@ Window {
             width: 280
             height: folderMenuCol.height + 2
             color: win.solid("#0B1018")
-            border.width: 1
+            border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
+            V2PopTop {}
             Column {
                 id: folderMenuCol
                 x: 1
@@ -4865,9 +4883,10 @@ Window {
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: inputBar.x
                 color: win.solid("#0B1018")
-                border.width: 1
+                border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
+                V2PopTop {}
 
                 ListView {
                     id: cmdList
@@ -4938,9 +4957,10 @@ Window {
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: Math.max(24, Math.min(inputBar.x + shotButton.x, chatArea.width - width - 24))
                 color: win.solid("#0B1018")
-                border.width: 1
+                border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
+                V2PopTop {}
                 Column {
                     id: shotMenuCol
                     x: 1
@@ -5007,9 +5027,10 @@ Window {
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: Math.max(24, Math.min(inputBar.x + modelButton.x, chatArea.width - width - 24))
                 color: win.solid("#0B1018")
-                border.width: 1
+                border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
+                V2PopTop {}
                 Keys.onEscapePressed: visible = false
 
                 ListView {
@@ -8919,9 +8940,10 @@ Window {
                 width: 420
                 height: quotaCol.height + 2
                 color: win.solid("#0B1018")
-                border.width: 1
+                border.width: win.v2 ? 0 : 1   // v2: no frame – the accent line on top (V2PopTop), as the quick box
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: win.line("#1E2A40")
+                V2PopTop {}
                 MouseArea { anchors.fill: parent }  // a click in the box doesn't close it
                 Item {
                     id: quotaFocus
