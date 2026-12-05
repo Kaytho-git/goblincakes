@@ -57,6 +57,7 @@ PICTURE_SIDE = 1600  # longest side sent to the AI – enough to read text, fewe
 
 # Own project folders (PROJEKT → MAPPAR, 1 Nov): opened in VS Code or Claude Code in the terminal
 FOLDERS = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "goblincakes" / "ai-mappar.json"
+AI_LOOK = FOLDERS.with_name("ai-utseende")   # Goblin AI v2 (5 Dec): "v2" or "klassisk"
 QUOTA_CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "goblincakes" / "quota.json"
 QUOTA_HELPER = Path(__file__).resolve().parent.parent / "libexec/goblincakes-quota"  # fetches quota.json (the top bar's widget, the dashboard, us)
 
@@ -406,6 +407,7 @@ class Backend(QObject):
 
     def __init__(self):
         super().__init__()
+        self._glass = None   # Goblin AI v2: the blurred desktop picture (made at the first ask)
         self._keys = goblinai.load_keys()
         self._project = ""  # the project chosen in the sidebar ("" = no project)
         self._projects = goblinai.load_projects()
@@ -2208,6 +2210,41 @@ class Backend(QObject):
     def setAiGender(self, gender):
         goblinai.set_ai_gender(gender)
         self.nameChanged.emit()
+
+    # ── Goblin AI v2 (5 Dec, the user: "ge goblin ai en v2 också, i samma look som v2 dashboard har"): Klassisk or
+    # v2 – a menu at the left with Kakan's profile, a top bar, the glass in Stil: Levande. Config → Goblin AI
+    # (~/.config/goblincakes/ai-utseende, one line); GOBLIN_AI_LOOK=v2 tries it without changing the choice ──
+
+    uiLookChanged = Signal()
+    glassChanged = Signal()
+
+    @Property(str, notify=uiLookChanged)
+    def uiLook(self):
+        tried = os.environ.get("GOBLIN_AI_LOOK", "")
+        if tried in ("v2", "klassisk"):
+            return tried
+        try:
+            return "v2" if AI_LOOK.read_text().strip() == "v2" else "klassisk"
+        except OSError:
+            return "klassisk"
+
+    @Property(str, notify=glassChanged)
+    def glass(self):
+        """v2 in Levande: the desktop's picture small and blurred (Dashboard v2's dash.glass_picture – the same copy
+        in ~/.cache/goblincakes/dashboard), "" until it is made or without a picture."""
+        if self._glass is None:
+            self._glass = ""
+
+            def work():
+                try:
+                    sys.path.insert(0, str(SHARE.parent / "dashboard"))
+                    import dash  # noqa: PLC0415
+                    self._glass = dash.glass_picture(dash.wallpaper())
+                except Exception:  # noqa: BLE001 – no glass, the soft background as Klassisk
+                    self._glass = ""
+                self.glassChanged.emit()
+            threading.Thread(target=work, daemon=True).start()
+        return self._glass
 
     # ── The AI's avatar (20 Oct): a picture of its own, shown at every answer ──
 

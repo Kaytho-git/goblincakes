@@ -22,6 +22,19 @@ Window {
     onVisibleChanged: backend.setWindowVisible(visible)
     title: "Goblin AI"
     color: "#07090D"
+    // v2 in Levande: the desktop's picture small and blurred (backend.glass – Dashboard v2's copy), darkened, behind all
+    Item {
+        anchors.fill: parent
+        z: -1
+        visible: win.glassOn
+        Image {
+            anchors.fill: parent
+            fillMode: Image.Stretch
+            smooth: true
+            source: win.glassOn ? "file://" + backend.glass : ""
+        }
+        Rectangle { anchors.fill: parent; color: "#07090D"; opacity: 0.62 }
+    }
     // Running terminals (the TERMINAL tab) end with the window: the first close only warns
     property bool closeAnyway: false
     onClosing: close => {
@@ -41,6 +54,14 @@ Window {
     // KOMMANDON and MODELLER left of the big box with the tabs SVAR · CHATTAR · LÄR DIG KODA · INSTÄLLNINGAR;
     // on a standing screen (portrait) the boxes are a row above it. Square corners, the accent only.
     readonly property bool portrait: zoomRoot.height > zoomRoot.width
+    // Goblin AI v2 (5 Dec, the user: "i samma look som v2 dashboard har"): the menu at the left (V2Side.qml), the
+    // top bar (v2Top) and in Stil: Levande the glass – the views themselves as Klassisk. Config → Goblin AI.
+    readonly property bool v2: backend.uiLook === "v2"
+    readonly property bool glassOn: v2 && typeof look !== "undefined" && !!look && look.living === true && backend.glass !== ""
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
+    readonly property int v2SideW: portrait ? 64 : 260   // a standing window: the menu's icons only
+    readonly property int v2TopH: 56
+    function openFolderMenu(row, f) { folderMenu.openAt(row, f); }
     property bool shownOnce: !startQuick
     readonly property int gap: 10
     readonly property int sideWidth: 330   // the boxes' column (lying screen)
@@ -1434,7 +1455,8 @@ Window {
             property bool noteLink: false
             signal noteClicked()
             default property alias content: panelBody.data
-            color: "#0E1420"
+            color: win.v2 ? "transparent" : "#0E1420"
+            border.width: win.v2 ? 0 : 1
             clip: true
             Item {
                 id: panelHead
@@ -1633,6 +1655,7 @@ Window {
 
         Item {
             id: sidePanel
+            visible: !win.v2   // v2: V2Side's menu (KOMMANDON, MODELLER and PROJEKT move to the middle as pages)
             x: win.gap
             y: win.gap
             width: win.portrait ? zoomRoot.width - 2 * win.gap : win.sideWidth
@@ -1738,10 +1761,12 @@ Window {
             // ── PROJEKT: own folders (VS Code or Claude Code in the terminal) and Kakan's projects ──
             Panel {
                 id: projBox
-                x: win.portrait ? kakanBox.width + win.gap : 0
-                y: win.portrait ? 0 : kakanBox.height + win.gap
-                width: win.portrait ? sidePanel.restAcross * 0.3 : parent.width
-                height: win.portrait ? parent.height : sidePanel.restDown * 0.4
+                parent: win.v2 ? viewArea : sidePanel   // v2: the page Projekt (Hantera projekt …)
+                visible: !win.v2 || win.view === "projects"
+                x: win.v2 ? 0 : win.portrait ? kakanBox.width + win.gap : 0
+                y: win.v2 ? 0 : win.portrait ? 0 : kakanBox.height + win.gap
+                width: win.v2 ? viewArea.width : win.portrait ? sidePanel.restAcross * 0.3 : parent.width
+                height: win.v2 ? viewArea.height : win.portrait ? parent.height : sidePanel.restDown * 0.4
                 title: "PROJEKT"
                 mark: "▣"
                 note: "" + (win.folders.length + win.projects.length)
@@ -1870,10 +1895,12 @@ Window {
             // ── KOMMANDON: the /commands – a click runs it, or writes it in the input when it needs more ──
             Panel {
                 id: cmdBox
-                x: win.portrait ? projBox.x + projBox.width + win.gap : 0
-                y: win.portrait ? 0 : projBox.y + projBox.height + win.gap
-                width: win.portrait ? sidePanel.restAcross * 0.3 : parent.width
-                height: win.portrait ? parent.height : sidePanel.restDown * 0.22
+                parent: win.v2 ? viewArea : sidePanel   // v2: the page Kommandon
+                visible: !win.v2 || win.view === "commands"
+                x: win.v2 ? 0 : win.portrait ? projBox.x + projBox.width + win.gap : 0
+                y: win.v2 ? 0 : win.portrait ? 0 : projBox.y + projBox.height + win.gap
+                width: win.v2 ? viewArea.width : win.portrait ? sidePanel.restAcross * 0.3 : parent.width
+                height: win.v2 ? viewArea.height : win.portrait ? parent.height : sidePanel.restDown * 0.22
                 title: "KOMMANDON"
                 mark: "/"
                 note: "skriv /"
@@ -1932,10 +1959,12 @@ Window {
             // ── MODELLER: who answers (click = choose), the local ones in memory (the quota: KVOT by the tabs) ──
             Panel {
                 id: modelBox
-                x: win.portrait ? cmdBox.x + cmdBox.width + win.gap : 0
-                y: win.portrait ? 0 : cmdBox.y + cmdBox.height + win.gap
-                width: win.portrait ? sidePanel.restAcross * 0.4 : parent.width
-                height: win.portrait ? parent.height : sidePanel.restDown * 0.38
+                parent: win.v2 ? viewArea : sidePanel   // v2: the page Modeller
+                visible: !win.v2 || win.view === "models"
+                x: win.v2 ? 0 : win.portrait ? cmdBox.x + cmdBox.width + win.gap : 0
+                y: win.v2 ? 0 : win.portrait ? 0 : cmdBox.y + cmdBox.height + win.gap
+                width: win.v2 ? viewArea.width : win.portrait ? sidePanel.restAcross * 0.4 : parent.width
+                height: win.v2 ? viewArea.height : win.portrait ? parent.height : sidePanel.restDown * 0.38
                 title: "MODELLER"
                 mark: "◈"
                 note: "Hantera …"
@@ -1998,17 +2027,19 @@ Window {
         Rectangle {
             G.Light {}
             id: mainBox
-            x: win.portrait ? win.gap : sidePanel.x + sidePanel.width + win.gap
-            y: win.portrait ? sidePanel.y + sidePanel.height + win.gap : win.gap
+            x: win.v2 ? win.v2SideW + win.gap : win.portrait ? win.gap : sidePanel.x + sidePanel.width + win.gap
+            y: win.v2 ? win.v2TopH + win.gap : win.portrait ? sidePanel.y + sidePanel.height + win.gap : win.gap
             width: zoomRoot.width - x - win.gap
             height: zoomRoot.height - y - win.gap
-            color: "#0B1018"
-            border.width: 1
+            // v2: no frame; on the glass a little see-through (as Dashboard v2's frames)
+            color: win.glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.72) : "#0B1018"
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: "#1E2A40"
 
             Item {
                 id: tabBar
+                visible: !win.v2   // v2: the menu and the top bar instead
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
                 height: 44
                 // The tabs scroll sideways when they don't fit beside "+ Ny chatt" (hid behind it in a small window,
@@ -2202,10 +2233,119 @@ Window {
         // Where the views (SVAR, CHATTAR, LÄR DIG KODA, INSTÄLLNINGAR, a project) are drawn
         Item {
             id: viewArea
-            x: mainBox.x + 1
-            y: mainBox.y + 1 + tabBar.height
-            width: mainBox.width - 2
-            height: mainBox.height - 2 - tabBar.height
+            x: mainBox.x + (win.v2 ? 0 : 1)
+            y: mainBox.y + (win.v2 ? 0 : 1 + tabBar.height)
+            width: mainBox.width - (win.v2 ? 0 : 2)
+            height: mainBox.height - (win.v2 ? 0 : 2 + tabBar.height)
+        }
+
+        // ── Goblin AI v2 (5 Dec): the menu at the left (V2Side.qml) and the top bar ──
+        V2Side {
+            visible: win.v2
+            win: win
+            width: win.v2SideW
+            height: zoomRoot.height
+            color: win.softColor
+            compact: win.portrait
+            termWaiting: zoomRoot.termWaiting
+            quotaPct: v2Top.quotaService ? v2Top.quotaService.windows[0].percent : -1
+            Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
+        }
+        Rectangle {
+            id: v2Top
+            visible: win.v2
+            // KVOT: the first subscription that answers with a window (5 h) – the ring as Dashboard v2's
+            readonly property var quotaService: win.quotaServices.find(q => !q.error && (q.windows || []).length > 0) || null
+            readonly property real quotaPct: quotaService ? quotaService.windows[0].percent : 0
+            readonly property var titles: ({ "chat": "Svar", "chats": "Historia", "learn": "Lär dig koda", "terminal": "Terminal",
+                                             "commands": "Kommandon", "models": "Modeller", "settings": "Inställningar",
+                                             "projects": "Projekt", "project": "Projekt" })
+            x: win.v2SideW
+            width: zoomRoot.width - x
+            height: win.v2TopH
+            color: win.softColor
+            Rectangle { visible: !win.glassOn; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
+            Row {
+                anchors { left: parent.left; leftMargin: 24; right: v2Actions.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
+                spacing: 14
+                Text {
+                    id: v2Title
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: v2Top.titles[win.view] || ""
+                    color: "#E6ECF5"
+                    font.family: "Chakra Petch"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: 20
+                }
+                // which project the chat belongs to, or the project whose settings show
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: text !== ""
+                    width: Math.min(implicitWidth, parent.width - v2Title.width - 14)
+                    elide: Text.ElideRight
+                    text: (win.view === "chat" || win.view === "project") && win.project ? win.project.name : ""
+                    color: accent.text
+                    font.family: "IBM Plex Sans"
+                    font.pixelSize: G.Type.small
+                }
+            }
+            Row {
+                id: v2Actions
+                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                spacing: 14
+                Item {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!v2Top.quotaService
+                    width: v2Quota.implicitWidth
+                    height: v2Quota.implicitHeight
+                    Row {
+                        id: v2Quota
+                        spacing: 10
+                        G.Ring {
+                            side: 38
+                            value: v2Top.quotaPct / 100
+                            text: Math.round(v2Top.quotaPct) + "%"
+                            color: v2Top.quotaPct >= 90 ? "#F06B6B" : v2Top.quotaPct >= 75 ? "#F0B232" : accent.color
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            Text { text: "Kvot"; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.small }
+                            Text {
+                                text: v2Top.quotaService ? v2Top.quotaService.name + " · " + v2Top.quotaService.windows[0].label : ""
+                                color: "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.meta
+                            }
+                        }
+                    }
+                    MouseArea {   // KVOT's box with every window
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { backend.refreshQuota(); quotaBox.visible = !quotaBox.visible; }
+                    }
+                }
+                Item { width: 6; height: 1 }
+                // Stäng chatten (the user 5 Dec): the chat stays in Historia, an empty one comes
+                FlatButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: win.view === "chat" && chatModel.count > 0
+                    small: true
+                    text: "Stäng chatten"
+                    enabledState: !backend.busy
+                    onClicked: {
+                        backend.newConversation();
+                        toast.show("Chatten finns kvar i Historia");
+                    }
+                }
+                FlatButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    small: true
+                    primary: true
+                    text: "+  Ny chatt"
+                    enabledState: !backend.busy
+                    onClicked: { backend.newConversation(); win.view = backend.hasKeys ? "chat" : "settings"; }
+                }
+            }
         }
 
         // ── TERMINAL (1 Nov, the user): shells in tabs – xterm.js in TerminalView.qml, the shells in ptyterm.py ──
