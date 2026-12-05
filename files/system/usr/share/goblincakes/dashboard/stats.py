@@ -357,6 +357,21 @@ RUN_KEYS = ("id", "status", "conclusion", "head_sha", "display_title", "created_
             "html_url", "event", "name", "workflow_id", "head_branch")
 
 
+PUSH_FRESH = 600   # a push's build is looked for this long; a push of only docs/ or .md never starts one
+
+
+def _just_pushed(test_items=None):
+    """The commits of the build watches (ai/reminders.py, `bevaka bygge`) made the last 10 minutes."""
+    try:
+        if test_items is None:
+            import reminders  # noqa: PLC0415
+            test_items = reminders.load()
+        return {i.get("sha") for i in test_items
+                if i.get("kind") == "bygge" and i.get("sha") and time.time() - float(i.get("made") or 0) < PUSH_FRESH}
+    except Exception:  # noqa: BLE001 – the dashboard must never stop on this
+        return set()
+
+
 def _repo_runs(repo, count, cache):
     """GitHub's latest runs of one repo, saved per repo in dashboard-builds.json: GOBLINCAKES' own = only the image
     (build.yml) as before, another repo = all its workflows. Raises when GitHub does not answer and nothing is saved."""
@@ -364,7 +379,11 @@ def _repo_runs(repo, count, cache):
     import github  # noqa: PLC0415
     saved = (cache.get("repos") or {}).get(repo) or {}
     running = any(r.get("status") != "completed" for r in saved.get("runs") or [])
-    if time.time() - saved.get("at", 0) < (BUILD_AGE_RUNNING if running else BUILD_AGE) and saved.get("runs"):
+    # Just pushed (a `bevaka bygge` < 10 min old – Claude's pushes and Goblin AI's Pusha both make one) and its build
+    # not in the saved list yet: ask GitHub again at once (5 Dec – the list was saved seconds before the build started)
+    waiting = repo == buildstatus.REPO and bool(_just_pushed() - {r.get("head_sha") for r in saved.get("runs") or []})
+    if (time.time() - saved.get("at", 0) < (BUILD_AGE_RUNNING if running else BUILD_AGE) and saved.get("runs")
+            and not waiting):
         return saved["runs"]
     try:
         if repo == buildstatus.REPO:
