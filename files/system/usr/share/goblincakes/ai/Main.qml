@@ -2025,12 +2025,14 @@ Window {
 
         // ── The big box: the tabs SVAR · CHATTAR · LÄR DIG KODA · INSTÄLLNINGAR, the view under them ──
         Rectangle {
-            G.Light {}
+            G.Light { visible: !win.v2 && typeof look !== "undefined" && !!look && look.living === true }
             id: mainBox
-            x: win.v2 ? win.v2SideW + win.gap : win.portrait ? win.gap : sidePanel.x + sidePanel.width + win.gap
-            y: win.v2 ? win.v2TopH + win.gap : win.portrait ? sidePanel.y + sidePanel.height + win.gap : win.gap
-            width: zoomRoot.width - x - win.gap
-            height: zoomRoot.height - y - win.gap
+            // v2: straight against the menu and the top bar, no gap or light line (the user 5 Dec: the frame round
+            // it – the glass in the gap and the light inside – "en ram jag inte är nöjd med")
+            x: win.v2 ? win.v2SideW : win.portrait ? win.gap : sidePanel.x + sidePanel.width + win.gap
+            y: win.v2 ? win.v2TopH : win.portrait ? sidePanel.y + sidePanel.height + win.gap : win.gap
+            width: zoomRoot.width - x - (win.v2 ? 0 : win.gap)
+            height: zoomRoot.height - y - (win.v2 ? 0 : win.gap)
             // v2: no frame; on the glass a little see-through (as Dashboard v2's frames)
             color: win.glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.72) : "#0B1018"
             border.width: win.v2 ? 0 : 1
@@ -2248,7 +2250,6 @@ Window {
             color: win.softColor
             compact: win.portrait
             termWaiting: zoomRoot.termWaiting
-            quotaPct: v2Top.quotaService ? v2Top.quotaService.windows[0].percent : -1
             Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
         }
         Rectangle {

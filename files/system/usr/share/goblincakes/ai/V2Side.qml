@@ -1,6 +1,6 @@
 // ── Goblin AI v2: the menu at the left (5 Dec, the user: "ge goblin ai en v2 också, i samma look som v2 dashboard
 // har") – Kakan's profile at the top (her picture without a frame, name, model, what she does, minne · lärdomar ·
-// kvot, the code's version), then Svar, Historia, Projekt (folds out: MAPPAR and Kakan's projects), Lär dig koda,
+// the code's version – no kvot: that is the subscriptions', not hers, and it is in the top bar – the user 5 Dec), then Svar, Historia, Projekt (folds out: MAPPAR and Kakan's projects), Lär dig koda,
 // Terminal, Kommandon, Modeller, Inställningar. As Dashboard v2's menu: no frames, the chosen row in accent.dim with
 // the accent line at the right. A standing window (win.portrait): only the icons. ──
 import QtQuick
@@ -11,7 +11,6 @@ Rectangle {
     id: side
     property var win               // Goblin AI's window
     property int termWaiting: 0    // terminal tabs where Claude Code is done or asks
-    property real quotaPct: -1     // the first subscription's 5 h window, -1 = none
     property bool compact: false   // a standing window: the icons only
     property bool projOpen: false  // Projekt folded out
     readonly property bool thinking: backend.busy
@@ -57,10 +56,13 @@ Rectangle {
                 r.push({ "name": "MAPPAR", "kind": "group", "sub": true });
             for (const f of win.folders)
                 r.push({ "name": f.name, "kind": "folder", "folder": f, "sub": true, "dim": !f.exists });
-            r.push({ "name": (backend.aiName || "Goblin AI").toUpperCase(), "kind": "group", "sub": true });
-            r.push({ "name": "Inget projekt", "kind": "project", "id": "", "sub": true });
-            for (const p of win.projects)
-                r.push({ "name": p.name, "kind": "project", "id": p.id, "sub": true });
+            // Kakan's projects only when there are any (the user 5 Dec: "tomt känns dumt att visa") – the folders first
+            if (win.projects.length) {
+                r.push({ "name": (backend.aiName || "Goblin AI").toUpperCase(), "kind": "group", "sub": true });
+                r.push({ "name": "Inget projekt", "kind": "project", "id": "", "sub": true });
+                for (const p of win.projects)
+                    r.push({ "name": p.name, "kind": "project", "id": p.id, "sub": true });
+            }
             r.push({ "name": "Hantera projekt …", "kind": "manage", "sub": true, "dim": true });
         }
         r.push({ "name": "Lär dig koda", "to": "learn", "icon": "learn" });
@@ -179,19 +181,17 @@ Rectangle {
                 font.family: "IBM Plex Sans"
                 font.pixelSize: G.Type.meta
             }
-            // Three numbers, as the dashboard's profile: minne, lärdomar, kvot
+            // Her numbers, as the dashboard's profile: minne, lärdomar
             Row {
                 visible: !side.compact
                 width: parent.width
                 topPadding: 6
                 Repeater {
                     model: [{ "v": String(JSON.parse(backend.memory).length), "l": "minne", "col": "#E6ECF5" },
-                            { "v": String(JSON.parse(backend.lessons).length), "l": "lärdomar", "col": "#E6ECF5" },
-                            { "v": side.quotaPct < 0 ? "–" : Math.round(side.quotaPct) + "%", "l": "kvot",
-                              "col": side.quotaPct >= 90 ? "#F06B6B" : side.quotaPct >= 75 ? "#F0B232" : "#E6ECF5" }]
+                            { "v": String(JSON.parse(backend.lessons).length), "l": "lärdomar", "col": "#E6ECF5" }]
                     Column {
                         required property var modelData
-                        width: profileCol.width / 3
+                        width: profileCol.width / 2
                         spacing: 2
                         Text {
                             width: parent.width
