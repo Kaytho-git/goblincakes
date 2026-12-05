@@ -30,6 +30,7 @@ Item {
     property alias tabs: tabSlot.data
     readonly property alias page: pageItem
     property int tabsHeight: 44         // kept even when the tabs are hidden, so the page doesn't jump
+    property bool divider: true         // the line under the header – v2 has none (docs/ux/v2-recept.md, rule 1)
     // the title (not the subtitle – it shortens) and the right group side by side, or the group under the title
     readonly property bool wrapped: rightSlot.width > 0
                                     && logoSize + 22 + titleRow.implicitWidth + 32 + rightSlot.width > pageItem.width
@@ -127,5 +128,6 @@ Item {
         antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
         color: "#1E2A40"
         z: -1
+        visible: head.divider
     }
 }

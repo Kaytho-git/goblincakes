@@ -63,3 +63,35 @@ def sharp_text():
     """After a file dialog: Qt's own text again (KDE's dialog style switches to native text – CLAUDE.md)."""
     from PySide6.QtQuick import QQuickWindow  # noqa: PLC0415
     QQuickWindow.setTextRenderType(QQuickWindow.TextRenderType.QtTextRendering)
+
+
+def ui_look(file_name, env_name):
+    """v2 or Klassisk for a Goblin program (docs/ux/v2-recept.md – GoblinShare v2 5 Dec): one line in
+    ~/.config/goblincakes/<file_name> that Config → Utseende writes; the env (e.g. GOBLIN_SHARE_LOOK=v2) tries it
+    without changing the choice. Klassisk is the default."""
+    import os  # noqa: PLC0415
+    tried = os.environ.get(env_name, "")
+    if tried in ("v2", "klassisk"):
+        return tried
+    cfg = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    try:
+        return "v2" if (cfg / "goblincakes" / file_name).read_text().strip() == "v2" else "klassisk"
+    except OSError:
+        return "klassisk"
+
+
+def glass_async(done):
+    """v2's glass: the desktop's picture small and blurred (Dashboard v2's dash.glass_picture, the same copy in
+    ~/.cache/goblincakes/dashboard), made in a thread; done(path) – "" without a picture."""
+    import threading  # noqa: PLC0415
+
+    def work():
+        try:
+            if str(HERE / "dashboard") not in sys.path:
+                sys.path.insert(0, str(HERE / "dashboard"))
+            import dash  # noqa: PLC0415
+            path = dash.glass_picture(dash.wallpaper())
+        except Exception:  # noqa: BLE001 – no glass: the soft background as Klassisk
+            path = ""
+        done(path or "")
+    threading.Thread(target=work, daemon=True).start()

@@ -23,6 +23,10 @@ Rectangle {
     property int smallFontSize: 12
     property int fontWeight: Font.Medium
     property color borderColor: "#2A3852"
+    // v2 (docs/ux/v2-recept.md – GoblinShare v2 5 Dec): V2Button's look on this button, the size kept – no frame, a
+    // faint light fill (white 6 → 14 % under the mouse) and an accent line growing out from the middle of the bottom
+    // edge; primary = accent.dim with the line under it, filled with the accent under the mouse. Off = as before.
+    property bool v2: false
     readonly property bool hovered: area.containsMouse && enabledState
     readonly property bool pressed: area.pressed && enabledState
     signal clicked()
@@ -33,9 +37,11 @@ Rectangle {
     height: small ? smallHeight : normalHeight
     opacity: enabledState ? 1 : 0.4
     color: danger && dangerFill ? (area.containsMouse ? accent.errorBright : accent.error)
+         : v2 ? (primary ? (hovered ? accent.color : accent.dim)
+                 : danger && hovered ? Qt.rgba(0.64, 0.15, 0.17, 0.35) : Qt.rgba(0.9, 0.93, 0.96, hovered ? 0.14 : 0.06))
          : primary ? (hovered ? accent.hover : accent.color)
          : hovered ? (danger ? "#3A1418" : "#1A2438") : "transparent"
-    border.width: primary ? 0 : 1
+    border.width: primary || v2 ? 0 : 1
     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
     border.color: danger && !dangerFill && hovered ? accent.error : borderColor
     // Levande: the colours fade (140 ms) and the button is pressed down 1 px while held
@@ -43,11 +49,20 @@ Rectangle {
     Behavior on border.color { enabled: btn.moving; ColorAnimation { duration: 140 } }
     transform: Translate { y: btn.moving && btn.pressed ? 1 : 0 }
 
+    Rectangle {   // v2: the accent line under it (primary always, the others under the mouse)
+        visible: btn.v2 && !(btn.danger && btn.dangerFill) && width > 0
+        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+        width: btn.primary || btn.hovered ? parent.width : 0
+        height: 2
+        color: btn.danger ? accent.error : accent.color
+        Behavior on width { enabled: btn.moving; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    }
     Text {
         id: label
         anchors.centerIn: parent
         text: btn.text
-        color: btn.primary && !(btn.danger && btn.dangerFill) ? accent.on : "#E6ECF5"
+        color: btn.v2 && btn.primary && !btn.hovered ? accent.text
+             : btn.primary && !(btn.danger && btn.dangerFill) ? accent.on : "#E6ECF5"
         font.family: "IBM Plex Sans"
         font.weight: btn.fontWeight
         font.pixelSize: btn.small ? btn.smallFontSize : btn.fontSize

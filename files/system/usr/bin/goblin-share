@@ -36,7 +36,7 @@ TERMINAL = Path(__file__).resolve().parents[1] / "libexec/goblincakes-terminal"
 sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "share/goblincakes",
                                       Path("/usr/share/goblincakes")) if (d / "goblinapp.py").exists()),
                          "/usr/share/goblincakes")))
-from goblinapp import cached_qml, use_accent  # noqa: E402
+from goblinapp import cached_qml, glass_async, ui_look, use_accent  # noqa: E402
 
 
 class Backend(QObject):
@@ -59,9 +59,42 @@ class Backend(QObject):
         self.timer.start()
         self.scan_timer = QTimer(self, interval=30000, timeout=lambda: S.call("scan", sweep=False, timeout=1))
         self.scan_timer.start()
+        # GoblinShare v2 (5 Dec): Config → Utseende writes share-utseende – the open window follows within a few seconds
+        self._look_seen = self.uiLook
+        self._glass = None
+        self.look_timer = QTimer(self, interval=3000, timeout=self._check_look)
+        self.look_timer.start()
         self.poll()
         if self.running:
             S.call("scan", sweep=True, timeout=1)
+
+    # ---------------------------------------------------------- v2 (docs/ux/v2-recept.md, 5 Dec)
+    # Klassisk or v2: the same tabs without frames, and in Stil: Levande the desktop's picture as glass behind.
+    # GOBLIN_SHARE_LOOK=v2 tries it without changing the choice.
+    uiLookChanged = Signal()
+    glassChanged = Signal()
+
+    @Property(str, notify=uiLookChanged)
+    def uiLook(self):
+        return ui_look("share-utseende", "GOBLIN_SHARE_LOOK")
+
+    def _check_look(self):
+        now = self.uiLook
+        if now != self._look_seen:
+            self._look_seen = now
+            self.uiLookChanged.emit()
+
+    @Property(str, notify=glassChanged)
+    def glass(self):
+        """The blurred desktop picture (made at the first ask, in a thread), "" until then or without a picture."""
+        if self._glass is None:
+            self._glass = ""
+
+            def done(path):
+                self._glass = path
+                self.glassChanged.emit()
+            glass_async(done)
+        return self._glass
 
     # ---------------------------------------------------------- state
     def poll(self):

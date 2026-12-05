@@ -12,6 +12,23 @@ Window {
     // The layout is in units, drawn at G.Zoom's zoom (docs/ux/norm.md 2, 22 Nov – before: 0.9 and everything up
     // to 60 % bigger in a big window; now the page stays centred and the text grows a little, as in Config)
     G.Zoom { id: zoomer; win: win; startW: 1080; startH: 720 }
+    G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; source: backend.glass }   // v2 in Levande: the desktop's picture behind (over G.Backdrop)
+
+    // GoblinShare v2 (5 Dec, docs/ux/v2-recept.md – the user: Klassisk stays the default, the tabs stay tabs): the
+    // same pages without frames, V2's buttons, and in Stil: Levande the glass. Config → Utseende → GoblinShare v2.
+    readonly property bool v2: backend.uiLook === "v2"
+    readonly property bool glassOn: v2 && typeof look !== "undefined" && !!look && look.living === true && backend.glass !== ""
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
+    // On the glass the dark fills see-through (as Goblin AI v2): a page's ground clear, a card a faint lift, a field a
+    // little of the menu's tone; frames' lines faint; a box over the rest tight. Else as given.
+    function fill(c) {
+        if (!glassOn)
+            return c;
+        return c === "#0B1018" ? "transparent" : c === "#0E1420" ? Qt.rgba(0.9, 0.93, 0.96, 0.04)
+             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : c;
+    }
+    function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    function solid(c) { return glassOn ? "#131B28" : c; }
     width: zoomer.startWidth
     height: zoomer.startHeight
     minimumWidth: zoomer.px(760)
@@ -91,7 +108,7 @@ Window {
 
     component FlatField: G.FlatField { height: 40; fontSize: 14 }
 
-    component FlatButton: G.FlatButton { minWidth: 96; padding: 32; normalHeight: 32; fontSize: 13 }   // shared (qml/Goblin) – 32 = the norm's compact button (granskning #19)
+    component FlatButton: G.FlatButton { minWidth: 96; padding: 32; normalHeight: 32; fontSize: 13; v2: win.v2 }   // shared (qml/Goblin) – 32 = the norm's compact button (granskning #19)
 
     component ToggleSwitch: G.ToggleSwitch {}
 
@@ -457,6 +474,7 @@ Window {
             tabsGap: 15
             sideMargin: 48   // the norm's margin (40 until 22 Nov)
             title: "GOBLINSHARE"
+            divider: !win.v2
             subtitle: !win.st.running ? (win.st.on || win.st.starting ? "Startar …" : "Avstängt – ingen på nätverket ser dig")
                     : win.st.error ? win.st.error
                     : win.st.paused ? "Pausad – inte på ett hemnät, ingen här ser dig"
