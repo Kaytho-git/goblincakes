@@ -62,6 +62,7 @@ Window {
     readonly property int v2SideW: portrait ? 64 : 260   // a standing window: the menu's icons only
     readonly property int v2TopH: 56
     function openFolderMenu(row, f) { folderMenu.openAt(row, f); }
+    function addFolder() { addFolderDialog.open(); }
     // v2 on the glass (the user 5 Dec: "Tona ner det mörka, inget mörkare än vänstra delen på dashboarden"): the
     // pages' dark fills see-through – a page's ground (#0B1018) clear, a card or a hover (#0E1420) a faint lift, a
     // field or code (#07090D) a little of the menu's tone, never as dark as it; the frames' lines faint. Else as given.
@@ -1809,12 +1810,10 @@ Window {
             // ── PROJEKT: own folders (VS Code or Claude Code in the terminal) and Kakan's projects ──
             Panel {
                 id: projBox
-                parent: win.v2 ? viewArea : sidePanel   // v2: the page Projekt (Hantera projekt …)
-                visible: !win.v2 || win.view === "projects"
-                x: win.v2 ? 0 : win.portrait ? kakanBox.width + win.gap : 0
-                y: win.v2 ? 0 : win.portrait ? 0 : kakanBox.height + win.gap
-                width: win.v2 ? viewArea.width : win.portrait ? sidePanel.restAcross * 0.3 : parent.width
-                height: win.v2 ? viewArea.height : win.portrait ? parent.height : sidePanel.restDown * 0.4
+                x: win.portrait ? kakanBox.width + win.gap : 0
+                y: win.portrait ? 0 : kakanBox.height + win.gap
+                width: win.portrait ? sidePanel.restAcross * 0.3 : parent.width
+                height: win.portrait ? parent.height : sidePanel.restDown * 0.4
                 title: "PROJEKT"
                 mark: "▣"
                 note: "" + (win.folders.length + win.projects.length)
@@ -2737,6 +2736,12 @@ Window {
         }
 
         // ── CHATTAR: the chats (of the chosen project), a search, + Ny chatt ──
+        // v2: PROJEKT (V2Projects.qml) – the folders and Kakan's projects as tiles ("Hantera projekt …")
+        V2Projects {
+            visible: win.v2 && win.view === "projects"
+            anchors.fill: viewArea
+            win: win
+        }
         // v2: HISTORIA (V2History.qml) – every project's chats, grouped
         V2History {
             visible: win.v2 && win.view === "chats"
