@@ -29,6 +29,8 @@ Window {
     }
     function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     function solid(c) { return glassOn ? "#131B28" : c; }
+    // v2: a card is a faint light lift without a frame (as V2Tile: white 4.5 %, 9 % under the mouse), Klassisk as given
+    function tile(c, hot) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, hot ? 0.09 : 0.045) : c; }
     width: zoomer.startWidth
     height: zoomer.startHeight
     minimumWidth: zoomer.px(760)
@@ -119,6 +121,16 @@ Window {
     component SectionTitle: G.SectionTitle {}
 
     component Note: G.Note {}
+
+    // v2: a card whose frame was the accent (it wants an answer) – the accent line at the left instead, as the tiles
+    component V2Edge: Rectangle {
+        property bool on: false
+        visible: win.v2 && on
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 3
+        z: 2
+        color: accent.color
+    }
 
     // A computer or a phone, drawn flat (no font glyphs)
     component DeviceGlyph: Canvas {
@@ -587,10 +599,11 @@ Window {
                     visible: !!win.st.paused
                     width: parent.width
                     height: pausedText.implicitHeight + 40
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px
                     border.color: accent.color
+                    V2Edge { on: true }
                     Column {
                         id: pausedText
                         anchors { left: parent.left; leftMargin: 20; right: homeButton.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
@@ -624,9 +637,10 @@ Window {
                     width: parent.width
                     height: 64
                     color: accent.dim
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: accent.color
+                    V2Edge { on: true }
                     Text {
                         anchors { left: parent.left; leftMargin: 20; right: stagedCancel.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
                         text: "Att skicka – " + win.stagedText() + ". Klicka på den som ska få " + (win.staged.length === 1 ? "den." : "dem.")
@@ -659,10 +673,11 @@ Window {
                             readonly property bool failed: modelData.state === "fel" || modelData.state === "ej skickad"
                             width: devCol.width
                             height: ordCol.height + 32
-                            color: "#0E1420"
-                            border.width: 1
+                            color: win.tile("#0E1420", false)
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: ord.modelData.state === "väntar" ? accent.color : "#1E2A40"
+                            V2Edge { on: ord.modelData.state === "väntar" }
                             Column {
                                 id: ordCol
                                 anchors { left: parent.left; leftMargin: 22; right: ordButtons.left; rightMargin: 20; top: parent.top; topMargin: 16 }
@@ -733,10 +748,11 @@ Window {
                         required property var modelData
                         width: devCol.width
                         height: reqCol.height + 36
-                        color: "#0E1420"
-                        border.width: 1
+                        color: win.tile("#0E1420", false)
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: accent.color
+                        V2Edge { on: true }
                         Column {
                             id: reqCol
                             anchors { left: parent.left; leftMargin: 22; right: reqButtons.left; rightMargin: 20; top: parent.top; topMargin: 18 }
@@ -778,10 +794,11 @@ Window {
                     visible: !!win.help
                     width: devCol.width
                     height: helpCol.height + 40
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: accent.color
+                    V2Edge { on: true }
                     Column {
                         id: helpCol
                         anchors { left: parent.left; leftMargin: 22; right: helpButtons.left; rightMargin: 20; top: parent.top; topMargin: 20 }
@@ -844,8 +861,8 @@ Window {
                                                            || modelData.state === "avbruten"
                             width: devCol.width
                             height: 66
-                            color: "#0B1018"
-                            border.width: 1
+                            color: win.tile("#0B1018", false)
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#1E2A40"
                             Column {
@@ -907,8 +924,8 @@ Window {
                     visible: win.peers.length === 0 && !win.st.paused
                     width: Math.min(parent.width, 760)   // a readable line, not the whole page (granskning #11, norm 1: löptext)
                     height: emptyCol.height + 48
-                    color: "#0B1018"
-                    border.width: 1
+                    color: win.tile("#0B1018", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     Column {
@@ -937,18 +954,20 @@ Window {
                     Repeater {
                         model: win.peers
                         Rectangle {
-                            G.Light { hovered: cardArea.containsMouse }
+                            G.Light { hovered: !win.v2 && cardArea.containsMouse }   // v2: the line at the left instead (recipe rule 3)
                             id: card
                             required property var modelData
                             readonly property color tone: modelData.goblincakes ? (modelData.accent || "#2F6FED") : "#8B98AD"
                             readonly property bool hot: cardArea.containsMouse || drop.containsDrag
                             width: modelData.goblincakes ? 310 : 236 // room for Beställ (3 Nov)
                             height: 186
-                            color: hot ? "#12203A" : "#0E1420"
-                            border.width: drop.containsDrag || (win.staged.length && cardArea.containsMouse) ? 2 : 1
+                            color: win.v2 && (drop.containsDrag || (win.staged.length && cardArea.containsMouse)) ? accent.dim
+                                 : win.tile(hot ? "#12203A" : "#0E1420", hot)
+                            border.width: win.v2 ? 0 : drop.containsDrag || (win.staged.length && cardArea.containsMouse) ? 2 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: drop.containsDrag || (win.staged.length && cardArea.containsMouse) ? accent.color : "#1E2A40"
 
+                            V2Edge { on: card.hot }   // v2: under the mouse or a drag – the accent line at the left
                             Rectangle { // the device's own accent colour (another GOBLINCAKES computer)
                                 anchors { left: parent.left; right: parent.right; top: parent.top }
                                 height: 4
