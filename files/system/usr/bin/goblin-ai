@@ -1365,6 +1365,21 @@ class Backend(QObject):
                 continue
         return json.dumps(items)
 
+    @Property(str, notify=conversationsChanged)
+    def allConversations(self):
+        """Goblin AI v2's HISTORIA (5 Dec, the user: "Alla projekts chattar, uppdelade i projekt"): every chat with
+        its project ("" = none), newest first – the page groups them."""
+        items = []
+        for f in sorted(DATA.glob("2*.json"), reverse=True) if DATA.exists() else []:
+            try:
+                d = json.loads(f.read_text())
+                items.append({"id": d["id"], "title": " ".join(d["title"].split()) or "Samtal",
+                              "project": d.get("project", ""), "time": int(f.stat().st_mtime)})
+            except (OSError, ValueError, KeyError):
+                continue
+        items.sort(key=lambda c: -c["time"])
+        return json.dumps(items)
+
     @Slot(str)
     def openConversation(self, conv_id):
         if self._busy:

@@ -2737,9 +2737,15 @@ Window {
         }
 
         // ── CHATTAR: the chats (of the chosen project), a search, + Ny chatt ──
+        // v2: HISTORIA (V2History.qml) – every project's chats, grouped
+        V2History {
+            visible: win.v2 && win.view === "chats"
+            anchors.fill: viewArea
+            win: win
+        }
         Item {
             id: chatsView
-            visible: win.view === "chats"
+            visible: win.view === "chats" && !win.v2
             anchors.fill: viewArea
             property string query: ""
             // [{header} | {chat}], newest first, under I DAG / I GÅR / TIDIGARE
@@ -3329,6 +3335,8 @@ Window {
                     // Goblin AI v2 (5 Dec): a chat – her answers at the left beside her picture, your questions at the
                     // right in a bubble in a faint accent; the names in ordinary letters
                     readonly property bool mine: win.v2 && m.role === "user"
+                    readonly property bool showActions: !win.v2 || msgHover.hovered
+                    HoverHandler { id: msgHover }
                     readonly property real inset: win.v2 && !mine ? 44 : 16
                     readonly property string whoV2: m.role === "user" ? "Du" : m.role === "error" ? "Fel"
                                                     : /^Claude .*läste/.test(m.service || "") ? "Claude" : (backend.aiName || "Goblin AI")
@@ -4271,6 +4279,10 @@ Window {
 
                         Flow {
                             visible: !msgItem.m.stopped  // STOPP: nothing to copy, save or ♥
+                            // v2: only while the mouse is over the answer (the user 5 Dec: "det blir snyggt") – the room stays
+                            opacity: msgItem.showActions ? 1 : 0
+                            enabled: msgItem.showActions
+                            Behavior on opacity { enabled: typeof look !== "undefined" && !!look && look.motion === true; NumberAnimation { duration: 140 } }
                             width: parent.width  // wraps when the window is narrow (Skicka till Claude made it long)
                             spacing: 14
                             Text {
@@ -4497,6 +4509,9 @@ Window {
                         Row {
                             spacing: 14
                             visible: !!msgItem.m.text && !backend.busy
+                            opacity: msgItem.showActions ? 1 : 0   // v2: as the row above
+                            enabled: msgItem.showActions
+                            Behavior on opacity { enabled: typeof look !== "undefined" && !!look && look.motion === true; NumberAnimation { duration: 140 } }
                             Repeater {
                                 model: [["kortare", "Gör kortare"], ["formell", "Mer formell"],
                                         ["stavning", "Rätta stavningen"], ["engelska", "Översätt till engelska"]]
