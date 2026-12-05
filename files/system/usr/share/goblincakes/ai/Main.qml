@@ -2737,6 +2737,7 @@ Window {
                 }
                 G.ClaudeMap {
                     visible: !zoomRoot.filesOpen
+                    flat: win.v2
                     anchors { fill: parent; leftMargin: 15; rightMargin: 14; topMargin: 12; bottomMargin: 8 }
                     info: {
                         try {

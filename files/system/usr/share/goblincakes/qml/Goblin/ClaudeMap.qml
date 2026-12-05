@@ -15,6 +15,7 @@ Item {
     property int rowsMax: 16
     property string coreName: "CLAUDE"
     property bool chips: true                // the sessions to choose between, over the map
+    property bool flat: false                // Goblin AI v2: chips without a frame – accent.dim + a line on the left (5 Dec)
     property bool chipDetail: false          // the dashboard v2: a chip = folder · start · the session's title (5 Dec)
     property real mapShare: 0.58             // how much of the height the drawing may take when rows are shown
     signal picked(string id)
@@ -107,10 +108,18 @@ Item {
                 required property var modelData
                 width: chipText.implicitWidth + 20
                 height: 24
-                color: modelData.on ? "#12203A" : chipArea.containsMouse ? "#0E1420" : "transparent"
-                border.width: 1
+                color: map.flat ? (modelData.on ? accent.dim : Qt.rgba(0.9, 0.93, 0.96, chipArea.containsMouse ? 0.10 : 0.05))
+                       : modelData.on ? "#12203A" : chipArea.containsMouse ? "#0E1420" : "transparent"
+                Behavior on color { enabled: map.flat && map.moving; ColorAnimation { duration: 140 } }
+                border.width: map.flat ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: modelData.on ? accent.color : "#1E2A40"
+                Rectangle {   // flat: the chosen one's line, and under the mouse (as Goblin AI v2's tiles)
+                    visible: map.flat && (parent.modelData.on || chipArea.containsMouse)
+                    width: 2
+                    height: parent.height
+                    color: accent.color
+                }
                 Text {
                     id: chipText
                     anchors.centerIn: parent
