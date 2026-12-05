@@ -1,3 +1,4 @@
+2026-12-05  Dashboard v2: menyns rader slutar före rullisten, så den markerade raden inte längre hamnar under den.
 2026-12-05  GoblinRecorder: CS2-kartorna visas med sina rätta namn, till exempel Cobblestone och Dust II – även i dina gamla matcher.
 2026-12-05  Dashboard v2 finputsad: ljusare meny och programrad utan ramar, programikonerna hälften så stora (namnet syns när musen är över), din karaktärs ansikte direkt på glaset och musens batteri vid klockan. WoW visas per karaktär med Mythic+ och Raid, och du väljer vilken spec som ska räknas. I CS2 fälls kartans matcher ut och en match visar båda lagen. Spelas nu heter Musik och visar spellistan och staplar till musiken, och på Kakans sida kan du skriva till henne direkt.
 2026-12-05  Dashboard v2 med Levande: din skrivbordsbild syns suddig bakom panelerna, och delarna glider fram när den öppnas. Systemfältets ikoner, öppna program, GoblinRecorder bredvid System, Spelas nu och Kakans rapporter finns nu också i v2.

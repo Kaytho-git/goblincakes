@@ -204,7 +204,8 @@ DashWindow {
                 required property int index
                 readonly property bool sub: !!modelData.sub
                 readonly property bool current: index === win.menuAt
-                width: menuList.width
+                // the rows end before the scroll bar when it shows (the user 5 Dec: "scrollen ligger över det andra")
+                width: menuList.width - (menuBar.needed ? 12 : 0)
                 height: modelData.deep ? 28 : sub ? 32 : 46
                 color: current ? accent.dim : itemArea.containsMouse ? "#121A28" : "transparent"
                 Behavior on color { enabled: typeof look !== "undefined" && !!look && look.motion === true; ColorAnimation { duration: 160 } }
@@ -244,7 +245,7 @@ DashWindow {
             }
             FastWheel { dash: win; flick: menuList }
         }
-        FlatScrollBar { flick: menuList }
+        FlatScrollBar { id: menuBar; flick: menuList }
         Text {
             id: sideFoot
             anchors { left: parent.left; leftMargin: 24; bottom: parent.bottom; bottomMargin: 18 }
