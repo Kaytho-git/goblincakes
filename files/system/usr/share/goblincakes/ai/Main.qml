@@ -62,6 +62,16 @@ Window {
     readonly property int v2SideW: portrait ? 64 : 260   // a standing window: the menu's icons only
     readonly property int v2TopH: 56
     function openFolderMenu(row, f) { folderMenu.openAt(row, f); }
+    // v2 on the glass (the user 5 Dec: "Tona ner det mörka, inget mörkare än vänstra delen på dashboarden"): the
+    // pages' dark fills see-through – a page's ground (#0B1018) clear, a card or a hover (#0E1420) a faint lift, a
+    // field or code (#07090D) a little of the menu's tone, never as dark as it; the frames' lines faint. Else as given.
+    function fill(c) {
+        if (!glassOn)
+            return c;
+        return c === "#0B1018" ? "transparent" : c === "#0E1420" ? Qt.rgba(0.9, 0.93, 0.96, 0.04)
+             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : c;
+    }
+    function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     property bool shownOnce: !startQuick
     readonly property int gap: 10
     readonly property int sideWidth: 330   // the boxes' column (lying screen)
@@ -1416,7 +1426,7 @@ Window {
             property int maxHeight: 280
             width: parent ? parent.width : 400
             height: Math.min(codeText.implicitHeight + 24, maxHeight)
-            color: "#07090D"
+            color: win.fill("#07090D")
             border.width: 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: "#1A2438"
@@ -2033,11 +2043,11 @@ Window {
             y: win.v2 ? win.v2TopH : win.portrait ? sidePanel.y + sidePanel.height + win.gap : win.gap
             width: zoomRoot.width - x - (win.v2 ? 0 : win.gap)
             height: zoomRoot.height - y - (win.v2 ? 0 : win.gap)
-            // v2: no frame; on the glass a little see-through (as Dashboard v2's frames)
-            color: win.glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.72) : "#0B1018"
+            // v2: no frame
+            color: win.glassOn ? "transparent" : "#0B1018"   // v2 on the glass: lighter than the menu, as Dashboard v2's middle
             border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-            border.color: "#1E2A40"
+            border.color: win.line("#1E2A40")
 
             Item {
                 id: tabBar
@@ -2459,7 +2469,7 @@ Window {
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.topMargin: 6
-                                color: termTab.on ? "#12203A" : termTabArea.containsMouse ? "#0E1420" : "transparent"
+                                color: termTab.on ? "#12203A" : termTabArea.containsMouse ? win.fill("#0E1420") : "transparent"
                             }
                             WaitDot {
                                 id: termDot
@@ -2532,7 +2542,7 @@ Window {
                     Rectangle {
                         anchors.fill: parent
                         anchors.topMargin: 6
-                        color: mapToggle.on ? "#12203A" : mapToggleArea.containsMouse ? "#0E1420" : "transparent"
+                        color: mapToggle.on ? "#12203A" : mapToggleArea.containsMouse ? win.fill("#0E1420") : "transparent"
                     }
                     Text {
                         id: mapToggleText
@@ -2574,7 +2584,7 @@ Window {
                     Rectangle {
                         anchors.fill: parent
                         anchors.topMargin: 6
-                        color: zoomRoot.filesOpen ? "#12203A" : filesToggleArea.containsMouse ? "#0E1420" : "transparent"
+                        color: zoomRoot.filesOpen ? "#12203A" : filesToggleArea.containsMouse ? win.fill("#0E1420") : "transparent"
                     }
                     Text {
                         id: filesToggleText
@@ -2629,7 +2639,7 @@ Window {
                 // a file open in FILER: half the tab (the terminal keeps the rest)
                 width: zoomRoot.filesOpen && filesPane.fileOpen ? Math.max(420, Math.round(parent.width * 0.5))
                        : Math.min(420, Math.max(320, parent.width * 0.3))
-                color: "#0B1018"
+                color: win.fill("#0B1018")
                 Rectangle { width: 1; height: parent.height; color: "#1A2438" }
                 readonly property bool wanted: claudeFeed.pane && !zoomRoot.filesOpen && terminalView.visible && win.visible && terminalView.width >= 700
                 onWantedChanged: claudeFeed.active = wanted
@@ -2732,7 +2742,7 @@ Window {
                 Rectangle {
                     width: Math.min(420, chatsView.width - 220)
                     height: 40
-                    color: "#07090D"
+                    color: win.fill("#07090D")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: chatsSearch.activeFocus ? accent.color : "#1E2A40"
@@ -2867,7 +2877,7 @@ Window {
             anchors.centerIn: parent
             width: Math.min(560, parent.width - 40)
             height: reserveCol.height + 44
-            color: "#0B1018"
+            color: win.fill("#0B1018")
             border.width: 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
@@ -2946,7 +2956,7 @@ Window {
             z: 41
             width: 280
             height: folderMenuCol.height + 2
-            color: "#0B1018"
+            color: win.fill("#0B1018")
             border.width: 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
@@ -3432,7 +3442,7 @@ Window {
                                     visible: segItem.s.type !== "text"
                                     width: parent.width
                                     height: segItem.s.type === "text" ? 0 : cardCol.height + 32
-                                    color: "#0E1420"
+                                    color: win.fill("#0E1420")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: segItem.s.type === "blocked" ? accent.error
@@ -3516,7 +3526,7 @@ Window {
                                             visible: segItem.s.type === "command" && !!segItem.s.diff && (segItem.showCode || segItem.s.state === "new")
                                             width: parent.width
                                             height: Math.min(diffCol.implicitHeight + 24, 320)
-                                            color: "#07090D"
+                                            color: win.fill("#07090D")
                                             border.width: 1
                                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                             border.color: "#1A2438"
@@ -4302,7 +4312,7 @@ Window {
                             Rectangle {
                                 width: Math.min(460, answer.width - 220)
                                 height: 30
-                                color: "#07090D"
+                                color: win.fill("#07090D")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: whyInput.activeFocus ? accent.color : "#1E2A40"
@@ -4612,7 +4622,7 @@ Window {
                 height: Math.min(win.popupItems.length * 30, 360) + 2
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: inputBar.x
-                color: "#0B1018"
+                color: win.fill("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
@@ -4685,7 +4695,7 @@ Window {
                 height: shotMenuCol.height + 2
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: Math.max(24, Math.min(inputBar.x + shotButton.x, chatArea.width - width - 24))
-                color: "#0B1018"
+                color: win.fill("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
@@ -4754,7 +4764,7 @@ Window {
                 height: Math.min(modelList.contentHeight + 2, chatArea.height - inputBar.height - 80)
                 anchors { bottom: inputBar.top; bottomMargin: 6 }
                 x: Math.max(24, Math.min(inputBar.x + modelButton.x, chatArea.width - width - 24))
-                color: "#0B1018"
+                color: win.fill("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#2A3852"
@@ -4867,7 +4877,7 @@ Window {
             signal picked()
             width: 290
             height: pickCol.implicitHeight + 22
-            color: chosen ? "#12203A" : pickArea.containsMouse ? "#111A2A" : "#0E1420"
+            color: chosen ? "#12203A" : pickArea.containsMouse ? "#111A2A" : win.fill("#0E1420")
             border.width: chosen ? 2 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: chosen ? accent.color : "#1E2A40"
@@ -4995,7 +5005,7 @@ Window {
                     Rectangle {
                         width: parent.width
                         height: 38
-                        color: "#07090D"
+                        color: win.fill("#07090D")
                         border.width: 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: ownGoal.activeFocus ? accent.color : "#1E2A40"
@@ -5094,7 +5104,7 @@ Window {
                     id: planPane
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                     width: 290
-                    color: "#0B1018"
+                    color: win.fill("#0B1018")
                     Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: "#1E2A40" }
 
                     Column {
@@ -5282,7 +5292,7 @@ Window {
                                 readonly property var run: win.learnRuns[modelData.id] || null
                                 width: lessonCol.width
                                 height: taskCol.height + 32
-                                color: "#0E1420"
+                                color: win.fill("#0E1420")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: modelData.done ? "#3FB950" : win.testTask === modelData.id ? "#D29922" : "#1E2A40"
@@ -5311,7 +5321,7 @@ Window {
                                     Rectangle {
                                         width: parent.width
                                         height: Math.max(140, Math.min(360, editor.contentHeight + 24))
-                                        color: "#07090D"
+                                        color: win.fill("#07090D")
                                         border.width: 1
                                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                         border.color: editor.activeFocus ? accent.color : "#1E2A40"
@@ -5489,7 +5499,7 @@ Window {
                 Rectangle {
                     width: 360
                     height: 36
-                    color: "#07090D"
+                    color: win.fill("#07090D")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: projName.activeFocus ? accent.color : "#1E2A40"
@@ -5519,7 +5529,7 @@ Window {
                 Rectangle {
                     width: parent.width
                     height: 140
-                    color: "#07090D"
+                    color: win.fill("#07090D")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: projInstr.activeFocus ? accent.color : "#1E2A40"
@@ -5840,10 +5850,10 @@ Window {
                     id: setName
                     width: settingsCol.width
                     height: nameCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
 
                     Column {
                         id: nameCol
@@ -5873,7 +5883,7 @@ Window {
                             Rectangle {
                                 width: 240
                                 height: 30
-                                color: "#07090D"
+                                color: win.fill("#07090D")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: nameInput.activeFocus ? accent.color : "#1E2A40"
@@ -5942,10 +5952,10 @@ Window {
                     id: setAvatar
                     width: settingsCol.width
                     height: avatarCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
 
                     Column {
                         id: avatarCol
@@ -5966,10 +5976,10 @@ Window {
                             Rectangle {
                                 width: 72
                                 height: 72
-                                color: "#07090D"
+                                color: win.fill("#07090D")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                border.color: "#1E2A40"
+                                border.color: win.line("#1E2A40")
                                 Image {
                                     visible: backend.avatar !== ""
                                     anchors { fill: parent; margins: 1 }
@@ -6006,7 +6016,7 @@ Window {
                             Rectangle {
                                 width: 320
                                 height: 30
-                                color: "#07090D"
+                                color: win.fill("#07090D")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: avatarInput.activeFocus ? accent.color : "#1E2A40"
@@ -6059,10 +6069,10 @@ Window {
                             Rectangle {
                                 width: 72
                                 height: 72
-                                color: "#07090D"
+                                color: win.fill("#07090D")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                border.color: "#1E2A40"
+                                border.color: win.line("#1E2A40")
                                 Image {
                                     visible: backend.avatarThinking !== ""
                                     anchors { fill: parent; margins: 1 }
@@ -6127,10 +6137,10 @@ Window {
                     property bool open: false
                     width: settingsCol.width
                     height: memCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
                     property var items: JSON.parse(backend.memory)
 
                     Column {
@@ -6202,7 +6212,7 @@ Window {
                                 Rectangle {
                                     width: Math.min(460, memCol.width - 110)
                                     height: 30
-                                    color: "#07090D"
+                                    color: win.fill("#07090D")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: memInput.activeFocus ? accent.color : "#1E2A40"
@@ -6245,10 +6255,10 @@ Window {
                     property bool open: false
                     width: settingsCol.width
                     height: heartCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
                     property var items: JSON.parse(backend.lessons)
                     property var categories: JSON.parse(backend.lessonCategories)
                     property string openCat: ""  // the category shown (28 Oct: one at a time, the list grows fast)
@@ -6441,7 +6451,7 @@ Window {
                                                     Rectangle {
                                                         width: parent.width - 30
                                                         height: lessonEdit.contentHeight + 12
-                                                        color: lessonEdit.activeFocus ? "#07090D" : "transparent"
+                                                        color: lessonEdit.activeFocus ? win.fill("#07090D") : "transparent"
                                                         border.width: lessonEdit.activeFocus ? 1 : 0
                                                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                                         border.color: accent.color
@@ -6494,10 +6504,10 @@ Window {
                     property bool open: false
                     width: settingsCol.width
                     height: knowCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
                     property var items: JSON.parse(backend.knowledge)
                     property var denied: JSON.parse(backend.knowledgeDenied)
                     property string shown: ""     // the subject opened
@@ -6726,10 +6736,10 @@ Window {
                     property bool open: false
                     width: settingsCol.width
                     height: cmdLogCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
                     property var items: JSON.parse(backend.commandLog)
                     property var undoing: JSON.parse(backend.undoing)
                     property string asking: ""  // the entry whose Ångra waits for "Ångra nu"
@@ -6914,10 +6924,10 @@ Window {
                     readonly property var items: JSON.parse(backend.ownTools)
                     width: settingsCol.width
                     height: ownToolsCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
 
                     Column {
                         id: ownToolsCol
@@ -6988,10 +6998,10 @@ Window {
                     readonly property bool hasBrowser: items.some(function (x) { return x.server === "webblasare"; })
                     width: settingsCol.width
                     height: mcpCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
 
                     Column {
                         id: mcpCol
@@ -7166,7 +7176,7 @@ Window {
                                 Rectangle {
                                     width: 300
                                     height: 30
-                                    color: "#07090D"
+                                    color: win.fill("#07090D")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: githubInput.activeFocus ? accent.color : "#1E2A40"
@@ -7226,7 +7236,7 @@ Window {
                             Rectangle {
                                 width: parent.width
                                 height: Math.max(60, mcpPaste.contentHeight + 16)
-                                color: "#07090D"
+                                color: win.fill("#07090D")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: mcpPaste.activeFocus ? accent.color : "#1E2A40"
@@ -7272,10 +7282,10 @@ Window {
                     property bool open: false
                     width: settingsCol.width
                     height: dailyCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
                     property var items: JSON.parse(backend.daily)
                     readonly property var picks: JSON.parse(backend.modelChoices).filter(i => i.name !== "")
 
@@ -7399,7 +7409,7 @@ Window {
                                 Rectangle {
                                     width: 150
                                     height: 30
-                                    color: "#07090D"
+                                    color: win.fill("#07090D")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: dailyName.activeFocus ? accent.color : "#1E2A40"
@@ -7426,7 +7436,7 @@ Window {
                                 Rectangle {
                                     width: Math.min(420, dailyCol.width - 420)
                                     height: 30
-                                    color: "#07090D"
+                                    color: win.fill("#07090D")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: dailyInput.activeFocus ? accent.color : "#1E2A40"
@@ -7486,7 +7496,7 @@ Window {
                     id: setLocal
                     width: settingsCol.width
                     height: localCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.localStatus.installed ? accent.color : "#1E2A40"
@@ -7669,7 +7679,7 @@ Window {
                                     readonly property bool pickedHave: have.indexOf(picked) >= 0
                                     width: localCol.width
                                     height: roleCol.height + 24
-                                    color: "#0B1018"
+                                    color: win.fill("#0B1018")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: current && have.indexOf(current) >= 0 ? accent.color : "#1E2A40"
@@ -7791,7 +7801,7 @@ Window {
                                 Rectangle {
                                     width: 300
                                     height: 30
-                                    color: "#07090D"
+                                    color: win.fill("#07090D")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: otherModel.activeFocus ? accent.color : "#1E2A40"
@@ -7873,10 +7883,10 @@ Window {
                     id: setHelper
                     width: settingsCol.width
                     height: helperCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                    border.color: "#1E2A40"
+                    border.color: win.line("#1E2A40")
 
                     Column {
                         id: helperCol
@@ -7963,7 +7973,7 @@ Window {
                             Rectangle {
                                 width: 320
                                 height: 30
-                                color: "#07090D"
+                                color: win.fill("#07090D")
                                 border.width: win.helpers.chosen === "egen" ? 2 : 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: helperInput.activeFocus || win.helpers.chosen === "egen" ? accent.color : "#1E2A40"
@@ -8003,7 +8013,7 @@ Window {
                     id: setImage
                     width: settingsCol.width
                     height: imageCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.imageStatus.installed ? accent.color : "#1E2A40"
@@ -8128,7 +8138,7 @@ Window {
                                     readonly property bool changing: modelData.ready && picked !== modelData.file
                                     width: imageCol.width
                                     height: imageModelCol.height + 24
-                                    color: "#0B1018"
+                                    color: win.fill("#0B1018")
                                     border.width: used ? 2 : 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: used ? accent.color : modelData.ready ? "#2A3852" : "#1E2A40"
@@ -8275,7 +8285,7 @@ Window {
                     id: setVoice
                     width: settingsCol.width
                     height: voiceCol.height + 36
-                    color: "#0E1420"
+                    color: win.fill("#0E1420")
                     border.width: 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: win.voiceStatus.installed ? accent.color : "#1E2A40"
@@ -8383,10 +8393,10 @@ Window {
                                 required property int index
                                 width: voiceCol.width
                                 height: 40
-                                color: "#0B1018"
+                                color: win.fill("#0B1018")
                                 border.width: 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                border.color: "#1E2A40"
+                                border.color: win.line("#1E2A40")
                                 Text {
                                     anchors { left: parent.left; leftMargin: 14; right: forgetBtn.left; rightMargin: 10
                                               verticalCenter: parent.verticalCenter }
@@ -8429,7 +8439,7 @@ Window {
                         required property var modelData
                         width: settingsCol.width
                         height: provCol.height + 36
-                        color: "#0E1420"
+                        color: win.fill("#0E1420")
                         border.width: 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: modelData.hasKey ? accent.color : "#1E2A40"
@@ -8475,7 +8485,7 @@ Window {
                                 Rectangle {
                                     width: 300
                                     height: 30
-                                    color: "#07090D"
+                                    color: win.fill("#07090D")
                                     border.width: 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: keyInput.activeFocus ? accent.color : "#1E2A40"
@@ -8554,10 +8564,10 @@ Window {
                 anchors.centerIn: parent
                 width: 420
                 height: quotaCol.height + 2
-                color: "#0B1018"
+                color: win.fill("#0B1018")
                 border.width: 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                border.color: "#1E2A40"
+                border.color: win.line("#1E2A40")
                 MouseArea { anchors.fill: parent }  // a click in the box doesn't close it
                 Item {
                     id: quotaFocus
