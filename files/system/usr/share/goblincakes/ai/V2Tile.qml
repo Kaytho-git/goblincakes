@@ -8,6 +8,7 @@ Rectangle {
     id: tile
     readonly property bool moving: typeof look !== "undefined" && !!look && look.motion === true
     property bool mono: false   // the title in IBM Plex Mono and the accent (a /command)
+    property bool subMono: true   // the line under the title in Mono (a path); false = Sans (words)
     property string icon
     property string title
     property string sub
@@ -67,7 +68,7 @@ Rectangle {
             elide: Text.ElideMiddle
             text: tile.sub
             color: "#8B98AD"
-            font.family: "IBM Plex Mono"
+            font.family: tile.subMono ? "IBM Plex Mono" : "IBM Plex Sans"
             font.pixelSize: G.Type.meta
         }
         Text {

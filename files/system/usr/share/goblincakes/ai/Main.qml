@@ -2005,12 +2005,10 @@ Window {
             // ── MODELLER: who answers (click = choose), the local ones in memory (the quota: KVOT by the tabs) ──
             Panel {
                 id: modelBox
-                parent: win.v2 ? viewArea : sidePanel   // v2: the page Modeller
-                visible: !win.v2 || win.view === "models"
-                x: win.v2 ? 0 : win.portrait ? cmdBox.x + cmdBox.width + win.gap : 0
-                y: win.v2 ? 0 : win.portrait ? 0 : cmdBox.y + cmdBox.height + win.gap
-                width: win.v2 ? viewArea.width : win.portrait ? sidePanel.restAcross * 0.4 : parent.width
-                height: win.v2 ? viewArea.height : win.portrait ? parent.height : sidePanel.restDown * 0.38
+                x: win.portrait ? cmdBox.x + cmdBox.width + win.gap : 0
+                y: win.portrait ? 0 : cmdBox.y + cmdBox.height + win.gap
+                width: win.portrait ? sidePanel.restAcross * 0.4 : parent.width
+                height: win.portrait ? parent.height : sidePanel.restDown * 0.38
                 title: "MODELLER"
                 mark: "◈"
                 note: "Hantera …"
@@ -2736,6 +2734,12 @@ Window {
         // v2: KOMMANDON (V2Commands.qml) – the /commands and your own buttons as tiles
         V2Commands {
             visible: win.v2 && win.view === "commands"
+            anchors.fill: viewArea
+            win: win
+        }
+        // v2: MODELLER (V2Models.qml) – who answers, as tiles per group
+        V2Models {
+            visible: win.v2 && win.view === "models"
             anchors.fill: viewArea
             win: win
         }
