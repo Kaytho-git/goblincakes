@@ -124,6 +124,10 @@ Window {
 
     component Note: G.Note {}
 
+    // v2: a box over the rest (the code, a message, the note) – the glass under it, a little darker, the accent line on
+    // top, no frame (recipe rule 5); without the glass the tight tone (win.solid)
+    component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn; tone: win.softColor; zoom: zoomer.zoom }
+    component V2PopTop: G.V2PopTop { visible: win.v2 }
     // v2: a card whose frame was the accent (it wants an answer) – the accent line at the left instead, as the tiles
     component V2Edge: Rectangle {
         property bool on: false
@@ -1393,12 +1397,14 @@ Window {
             z: 11
             MouseArea { anchors.fill: parent; onClicked: win.codeTo = null }
             Rectangle {
+                V2PopGlass {}
                 G.Light {}
+                V2PopTop {}
                 anchors.centerIn: parent
                 width: Math.min(520, stage.width - 80)
                 height: codeCol.height + 48
-                color: "#0E1420"
-                border.width: 1
+                color: win.solid("#0E1420")
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 MouseArea { anchors.fill: parent }
@@ -1450,12 +1456,14 @@ Window {
             z: 10
             MouseArea { anchors.fill: parent; onClicked: win.textTo = null }
             Rectangle {
+                V2PopGlass {}
                 G.Light {}
+                V2PopTop {}
                 anchors.centerIn: parent
                 width: Math.min(560, stage.width - 80)
                 height: textCol.height + 48
-                color: "#0E1420"
-                border.width: 1
+                color: win.solid("#0E1420")
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 MouseArea { anchors.fill: parent }
@@ -1467,10 +1475,11 @@ Window {
                     Rectangle {
                         width: parent.width
                         height: 150
-                        color: "#07090D"
-                        border.width: 1
+                        color: win.v2 ? win.fieldTone : "#07090D"
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: textEdit.activeFocus ? accent.color : "#2A3852"
+                        V2Edge { on: textEdit.activeFocus }   // v2: writing = the accent line at the left, as the fields
                         Flickable {
                             id: textFlick
                             anchors { fill: parent; margins: 12 }
@@ -1525,11 +1534,13 @@ Window {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 24 }
             width: noteText.implicitWidth + 40
             height: 40
-            color: "#12203A"
-            border.width: 1
+            color: win.solid("#12203A")
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
             z: 11
+            V2PopGlass {}
+            V2PopTop {}
             Text {
                 id: noteText
                 anchors.centerIn: parent
