@@ -271,20 +271,12 @@ def wow(fetch=False):
 
 # ── CS2 ───────────────────────────────────────────────────────
 
-# The maps' real names where the file name is short (5 Dec, the user: "Rätt namn på kartor" – de_cbble showed as
-# "Cbble"); the others are their file name with a capital (de_mirage → Mirage)
-MAP_NAMES = {"cbble": "Cobblestone", "dust2": "Dust II", "dust": "Dust", "aztec": "Aztec", "tuscan": "Tuscan",
-             "shortdust": "Shortdust", "shortnuke": "Shortnuke", "lake": "Lake", "assault": "Assault"}
-
-
 def map_name(m):
-    """A match's map as people say it: from its file name (de_cbble → Cobblestone), else the saved name."""
-    raw = str(m.get("map") or "").rsplit("/", 1)[-1]
-    if raw[:3] in ("de_", "cs_", "ar_", "dz_", "gd_"):
-        key = raw.split("_", 1)[1]
-        return MAP_NAMES.get(key.lower()) or key.replace("_", " ").title()
-    name = m.get("name") or raw or "?"
-    return MAP_NAMES.get(name.lower(), name)
+    """A match's map as people say it (5 Dec, the user: "Rätt namn på kartor"): GoblinRecorder's names
+    (recorder.cs2_map_name – de_cbble → Cobblestone), from the file name, else the saved name."""
+    r = _recorder()
+    raw = str(m.get("map") or "")
+    return r.cs2_map_name(raw) if raw else r.cs2_shown_name(m.get("name") or "?")
 
 
 def _match_players(m):

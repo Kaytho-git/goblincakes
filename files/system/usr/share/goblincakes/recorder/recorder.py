@@ -1067,12 +1067,22 @@ def cs2_running(max_age=0.0):
     return "cs2" in processes(max_age)
 
 
+# The maps' real names where the file name is short (5 Dec, the user: "Rätt namn på kartor" – de_cbble showed as "Cbble")
+CS2_MAP_NAMES = {"cbble": "Cobblestone", "dust2": "Dust II", "shortdust": "Shortdust", "shortnuke": "Shortnuke"}
+
+
 def cs2_map_name(raw):
-    """de_mirage → Mirage, cs_office → Office, workshop/123/aim_map → aim_map."""
+    """de_mirage → Mirage, cs_office → Office, de_cbble → Cobblestone, workshop/123/aim_map → aim_map."""
     name = raw.rsplit("/", 1)[-1]
     if re.match(r"^(de|cs|ar|dz|gd)_", name):
-        name = name.split("_", 1)[1].replace("_", " ").title()
+        key = name.split("_", 1)[1]
+        name = CS2_MAP_NAMES.get(key.lower()) or key.replace("_", " ").title()
     return name
+
+
+def cs2_shown_name(name):
+    """A name saved before 5 Dec as it is shown now ("Cbble" → Cobblestone) – the saved files are left as they are."""
+    return CS2_MAP_NAMES.get(str(name or "").lower().replace(" ", ""), name)
 
 
 def cs2_mode_on(cfg, mode):
@@ -2396,6 +2406,8 @@ def video_files(folder, grouped=False):
         video = folder / data.get("file", "")
         if not video.is_file() and not data.get("videoRemoved"):
             continue
+        if data.get("kind") in ("cs2", "cs2clip"):
+            data["name"] = cs2_shown_name(data.get("name", ""))
         data["path"] = str(video)
         data["size"] = video.stat().st_size if video.is_file() else 0
         thumb = meta.with_suffix(".jpg")
@@ -4209,7 +4221,7 @@ def cs2_overview(folder, count=10, season="", private=False):
                 "clutches", "flashed", "teamFlashed", "flashAssists", "heDmg", "fireDmg")
     maps = {}
     for m in ms:
-        g = maps.setdefault(m.get("name", "?"), [])
+        g = maps.setdefault(cs2_shown_name(m.get("name", "?")), [])
         g.append(m)
     guns = {}
     for m in recent:
@@ -4240,7 +4252,7 @@ def cs2_overview(folder, count=10, season="", private=False):
         "maps": sorted(({"name": n, "matches": len(g), "wins": sum(m.get("result") == "win" for m in g),
                          "adr": avg("adr", g), "kd": avg("kd", g)} for n, g in maps.items()), key=lambda x: -x["matches"]),
         "weapons": sorted(guns.values(), key=lambda g: -g["kills"])[:10],
-        "matches": [{"path": m["path"], "name": m.get("name", ""), "mode": m.get("difficulty", ""), "score": m.get("score", ""),
+        "matches": [{"path": m["path"], "name": cs2_shown_name(m.get("name", "")), "mode": m.get("difficulty", ""), "score": m.get("score", ""),
                      "result": m.get("result", ""), "started": m.get("started", 0), "demo": not m["stats"].get("fromGame"),
                      **{k: m["stats"].get(k) for k in ("kd", "adr", "kast", "hs", "ttd", "cp", "kills", "deaths")},
                      "s": {k: v for k, v in m["stats"].items() if k != "weapons"},  # unfolded under the row
