@@ -333,10 +333,19 @@ DashWindow {
                       verticalCenter: parent.verticalCenter }
             width: visible ? buildRow.implicitWidth + 28 : 0
             height: 36
-            color: win.buildsOpen || buildArea.containsMouse ? "#12203A" : "transparent"
-            border.width: 1
-            antialiasing: true
-            border.color: win.buildsOpen ? accent.color : "#1E2A40"
+            // no frame (5 Dec, as Goblin AI v2's V2Button): a faint fill, under the mouse lighter and the accent line
+            // growing out from the middle of the bottom edge; open = accent.dim with the line
+            readonly property bool moving: typeof look !== "undefined" && !!look && look.motion === true
+            color: win.buildsOpen ? accent.dim : Qt.rgba(0.9, 0.93, 0.96, buildArea.containsMouse ? 0.14 : 0.06)
+            Behavior on color { enabled: buildButton.moving; ColorAnimation { duration: 160 } }
+            Rectangle {
+                anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                width: win.buildsOpen || buildArea.containsMouse ? parent.width : 0
+                height: 2
+                visible: width > 0
+                color: accent.color
+                Behavior on width { enabled: buildButton.moving; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            }
             Row {
                 id: buildRow
                 anchors.centerIn: parent
