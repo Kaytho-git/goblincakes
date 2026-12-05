@@ -341,6 +341,13 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
 - INSTÄLLNINGAR i fyra grupper (5 dec), en i taget: Kakan (Namn, Avatar, Röst), Minne (Minne, Lärdomar, Kunskap),
   Verktyg (Egna verktyg, MCP, Egna knappar, Körda kommandon), AI-tjänster (nycklarna, Lokal AI, Skapa bilder, Skicka vidare).
   Säg till exempel "Inställningar → AI-tjänster → Lokal AI".
+- Goblin AI v2 (5 dec) – ett eget utseende, valbart i Config → Inställningar → Utseende → "Goblin AI v2" (filen
+  ~/.config/goblincakes/ai-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova utan att
+  ändra valet: `GOBLIN_AI_LOOK=v2 goblin-ai`). En meny till vänster (din bild, Svar, Historia, Projekt, Lär dig koda, Terminal,
+  Kommandon, Modeller, Inställningar), ett toppfält (sidans namn, kvotringen, Stäng chatten, + Ny chatt) och med Stil: Levande
+  skrivbordets bild som glas bakom (samma suddade kopia som Dashboard v2, ~/.cache/goblincakes/dashboard). Historia = alla chattar
+  per projekt (i Klassisk: CHATTAR). Filerna: ai/Main.qml (win.v2) + ai/V2*.qml. Glaset saknas → Stil är Platt eller ingen
+  skrivbordsbild; terminalen svart på glaset → terminal/index.html (xterm-viewport ska vara genomskinlig).
 - Ett /planering-steg som visar "Kontrollerar svaret – fel (saknar sammanfattning …)" fast verktyget sa "Sparade …": det var kontrollen, inte steget – kolla att filen finns (ls) och säg att steget gick. Planeringsturer (`plan`) hoppar över felsöknings­kontrollerna (7 nov).
 - MAPPAR = användarens egna projektmappar i ~/.config/goblincakes/ai-mappar.json (en lista med sökvägar). Klick på en
   mapp: Öppna i VS Code (~/.local/share/vscode/bin/code <mapp>) eller Claude Code i terminalen (goblincakes-terminal run
