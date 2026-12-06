@@ -26,6 +26,7 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 `goblinapp.blur_behind(window, True, done)` ber KWin sudda det som ligger bakom fönstret. Fönstret måste vara genomskinligt (`QQuickWindow.setDefaultAlphaBuffer(True)` före laddningen, genomskinlig färg). Anropa igen vid varje show. Utan KWins blur: bildglaset från fönstrets skärm (`dash.wallpaper(goblinapp.screen_index(win))`). Mönstret: goblin-dashboard `apply_glass`. Detaljerna: anteckningarna "Äkta glas".
 
 ### Delat i qml/Goblin sedan GoblinShare v2 (6 dec) – använd dem, kopiera inte
+- `G.V2Menu` (GoblinRecorder v2, 6 dec): menyn till vänster utan Goblin AI:s egna delar – `rows [{name,to,icon}]`, `current`, `onPicked`, `profile: Column { … }` (programmets bild, namn och läge), `foot`, `compact`. Använd den i nästa program med meny.
 - `G.V2Button`, `G.V2Tile`, `G.V2Glass { id: glassBg; on: win.glassOn; source: backend.glass }` (lägg `z: -0.5` om fönstret har `G.Backdrop {}` – annars ritas Backdrop över glaset), `G.V2PopGlass { glass; on; tone; zoom }`, `G.V2PopTop`. Goblin AI:s egna V2Button/V2Tile är tunna omslag.
 - **`v2: win.v2` på fönstrets `component FlatButton` och `component FlatField`:** då får alla knappar och fält v2-utseendet på en gång (inga dubbla knappar). Av som standard – andra fönster rörs inte.
 - `G.PageHeader { divider: !win.v2 }` tar bort strecket under rubriken.
@@ -46,6 +47,7 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 ## 4. Så provas det
 - **GoblinAmp:** `python3 tools/shoot-amp.py <mapp> play:<json> pl:<json> shot:…` – påhittad musik och spellista, inget riktigt läses. `AMPLOOK=v2|klassisk`. Ett litet fönster: `G.V2Glass { fillMode: Image.PreserveAspectCrop }`.
 - **GoblinShare:** `python3 tools/shoot-share.py <mapp> status:<json> shot:…` – fönstret med påhittad status (datorer, beställningar, historik) i stället för tjänstens, `chat:<fp>` + `cset:messages=<json>` + `cshot:` för chattfönstret. `SHARELOOK=v2|klassisk`, `LOOK=levande|platt`.
+- **GoblinRecorder:** `python3 tools/shoot-recorder.py <mapp> tab:<videos|wowstats|cs2stats|settings> set:… click:… move:… wheel:x,y,dy shot:…` – påhittade inspelningar (också en CS2-match med demo och klipp), WoW- och CS2-historik och en tom filmmapp; dina filmer och tjänsten rörs inte. `RECLOOK=v2|klassisk`. Text med mellanslag i ett steg: lägg stegen i en bash-lista (`S=(…); … "${S[@]}"`).
 - **Bilder:** `python3 tools/shoot-ai.py <mapp> view:… shot:…` (stegen står överst i skriptet). Det körs offscreen på kopior av inställningarna och chattarna. Ta v2 liggande och stående (`SCREEN=1080x1920`). För långa sidor: `SCREEN=1920x2200 W=1920 H=2100`.
 - **Klassisk pixel-lik:** samma bilder före och efter (`git stash` / `git stash pop`), jämförda med `ImageChops.difference(...).getbbox()`. Bara markörens blink och "Repo <hash>"-raderna får skilja. Jämför med stash, inte med äldre bilder, för chattarna och kartan ändras under tiden.
 - **WebEngine (terminalen):** genomskinligt fungerar offscreen också. Är det svart, målar något under raderna (xterm.css `.xterm-viewport`). Prova på riktiga skärmen med ett litet testfönster med röd bakgrund.
@@ -67,6 +69,8 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 - **Popuper med `fill()` blir genomskinliga** – använd `solid()` och V2PopGlass.
 - **Användaren hittar det som glömts sist** (toppfältets knappar, kartans flikar, mappmenyn, ett streck i Inställningar, en ram i terminalen). Gå igenom varje popup, chip och ram före "klart".
 - **Långa listor delas i grupper** (Inställningar: Kakan, Minne, Verktyg, AI-tjänster – en grupp i taget). Grupperna gäller i Klassisk också, när användaren säger det.
+- **Ett valt kort som fälls ut ska inte bli ett blått block** (GoblinRecorder: CS2-matchen). Bara kortets huvud i accent.dim, det utfällda på en lugn mörk botten (`Qt.rgba(0.043, 0.063, 0.094, 0.35)` på glaset), accentlinjen längs hela kanten.
+- **En sidokolumn** (Spelas in) får menyns ton (`softColor`) och inget skiljestreck på glaset. Rullningslisternas spår: `win.track("")`, inte #0E1420.
 - **Ordningen användaren valde för Dashboard + Goblin AI:** en sak i taget, bild efter varje, "kör på" – sedan nästa. Ta inte flera sidor på en gång.
 
 ## 7. Nästa program – starta så här

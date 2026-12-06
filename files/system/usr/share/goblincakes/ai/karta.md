@@ -575,6 +575,12 @@ Ord: goblinrecorder, recorder, inspelning, spela in, obs, film, raid, mythic, m+
 - Tyst vid inloggning (6 dec): Inställningar → Vid inloggning skriver ~/.config/autostart/goblin-recorder-tray.desktop
   (`goblin-recorder --tray` = bara ikonen i systemfältet, fönstret dolt tills man klickar; inget systemfält inom 30 s =
   startar inte). Fönstret syns ändå vid inloggning → en annan autostart som kör `goblin-recorder` utan --tray.
+- GoblinRecorder v2 (6 dec) – ett eget utseende, valbart i Config → Inställningar → Utseende → "GoblinRecorder v2"
+  (filen ~/.config/goblincakes/recorder-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom
+  3 s; prova utan att ändra valet: `GOBLIN_RECORDER_LOOK=v2 goblin-recorder`). En meny till vänster (Inspelningar, WoW
+  Stats, CS2 Stats, Inställningar) i stället för flikarna, OBS-knapparna i toppfältet, inga ramar; med Stil: Levande
+  äkta glas (KWins oskärpa, bara om v2 var valt när fönstret startade – annars skrivbordsbilden). Samma funktioner som
+  Klassisk – strular något bara i v2: be användaren prova Klassisk för att skilja utseendet från funktionen.
 - Kolla: `systemctl --user status goblincakes-recorder`, `journalctl --user -u goblincakes-recorder -n 80`
   (varför en inspelning inte startade står där). Kräver OBS (Flatpak).
 - OBS frågar vilken skärm (KDE-rutan) fast den är vald: hände första starten efter inloggning (portalen skrev
