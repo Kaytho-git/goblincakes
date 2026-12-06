@@ -44,6 +44,23 @@ Window {
     }
     function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     function solid(c) { return glassOn ? "#131B28" : c; }
+    // v2: a card is a faint light lift without a frame (as V2Tile: white 4.5 %, 9 % under the mouse); a track a little more
+    function tile(c, hot) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, hot ? 0.09 : 0.045) : c; }
+    function track(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    // v2: a field (the description) – a little of the menu's tone on the glass, a faint lift without it
+    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
+    // v2: the accent line at the left where the frame was (the chosen card, under the mouse, a field being written in)
+    component V2Edge: Rectangle {
+        property bool on: true
+        visible: win.v2 && on
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 2
+        color: accent.color
+        z: 3
+    }
+    // v2: a box over the rest – the glass under it, a little darker, the accent line on top, no frame (recipe rule 5)
+    component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn && !backend.realGlass; tone: win.softColor; zoom: zoomer.zoom }
+    component V2PopTop: G.V2PopTop { visible: win.v2 }
     G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; real: backend.realGlass; source: backend.glass }   // over G.Backdrop
 
     readonly property var st: JSON.parse(backend.status)
@@ -834,7 +851,8 @@ Window {
     }
 
     component Choice: Rectangle {
-        G.Light { hovered: chArea.containsMouse }
+        G.Light { hovered: !win.v2 && chArea.containsMouse }
+        V2Edge { on: ch.chosen || chArea.containsMouse && ch.enabledState }
         id: ch
         property string text
         property string sub
@@ -843,8 +861,9 @@ Window {
         signal picked()
         width: Math.max(88, chText.implicitWidth + 32)
         height: 34
-        color: chosen ? "#12203A" : (chArea.containsMouse && enabledState ? "#0E1420" : "transparent")
-        border.width: chosen ? 2 : 1
+        color: win.v2 ? (chosen ? accent.dim : win.tile("", chArea.containsMouse && enabledState))
+             : chosen ? "#12203A" : (chArea.containsMouse && enabledState ? "#0E1420" : "transparent")
+        border.width: win.v2 ? 0 : chosen ? 2 : 1
         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
         border.color: chosen ? accent.color : "#2A3852"
         opacity: enabledState ? 1 : 0.35
@@ -1426,8 +1445,8 @@ Window {
             anchors { left: parent.left; bottom: parent.bottom; leftMargin: 24; bottomMargin: 20 }
             width: list.width - 16
             height: 50
-            color: "#0B1018"
-            border.width: 1
+            color: win.v2 ? win.softColor : "#0B1018"
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: "#1E2A40"
             readonly property int n: win.pickedList().length
@@ -1459,7 +1478,8 @@ Window {
             model: win.videos
 
             delegate: Rectangle {
-                G.Light { hovered: cardArea.containsMouse }
+                G.Light { hovered: !win.v2 && cardArea.containsMouse }
+                V2Edge { on: card.ticked || card.active && !win.pickMode || cardArea.containsMouse }
                 id: card
                 required property var modelData
                 readonly property bool active: win.selected && (win.selected.path === modelData.path
@@ -1474,8 +1494,9 @@ Window {
                 height: headHeight + (open ? (cs2match ? clipsCol.height : statsCol.height) + 12 : 0)
                 readonly property bool ticked: win.pickMode && !!win.picked[modelData.path]
                 opacity: win.pickMode && !win.pickable(modelData) ? 0.45 : 1
-                color: ticked || active && !win.pickMode ? "#12203A" : cardArea.containsMouse ? "#0E1420" : "transparent"
-                border.width: ticked || active && !win.pickMode ? 2 : 1
+                color: win.v2 ? (ticked || active && !win.pickMode ? accent.dim : win.tile("", cardArea.containsMouse))
+                     : ticked || active && !win.pickMode ? "#12203A" : cardArea.containsMouse ? "#0E1420" : "transparent"
+                border.width: win.v2 ? 0 : ticked || active && !win.pickMode ? 2 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: ticked || active && !win.pickMode ? accent.color : "#1E2A40"
 
@@ -1489,7 +1510,7 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 120
                     height: 68
-                    color: "#0E1420"
+                    color: win.v2 ? Qt.rgba(0.043, 0.063, 0.094, 0.5) : "#0E1420"
                     Image {
                         anchors.fill: parent
                         source: card.modelData.thumb ? backend.fileUrl(card.modelData.thumb) : ""
@@ -1528,10 +1549,11 @@ Window {
                             width: tagText.implicitWidth + 12
                             height: 18
                             anchors.verticalCenter: parent.verticalCenter
-                            color: "transparent"
-                            border.width: 1
+                            readonly property color tone: win.resultColor(card.modelData)
+                            color: win.v2 ? Qt.rgba(tone.r, tone.g, tone.b, 0.16) : "transparent"
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                            border.color: win.resultColor(card.modelData)
+                            border.color: tone
                             Text {
                                 id: tagText
                                 anchors.centerIn: parent
@@ -1626,7 +1648,7 @@ Window {
                     visible: card.open && card.cs2match
                     anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 12; rightMargin: 12 }
                     spacing: 2
-                    Rectangle { width: parent.width; height: 1; color: "#1E2A40" }
+                    Rectangle { width: parent.width; height: 1; color: win.line("#1E2A40") }
                     Column {
                         visible: card.modelData.demo === "waiting"
                         width: parent.width
@@ -1748,8 +1770,8 @@ Window {
                             required property var modelData
                             width: statsCol.width
                             height: groupCol.height + 12
-                            color: "#0B1018"
-                            border.width: 1
+                            color: win.v2 ? Qt.rgba(0.043, 0.063, 0.094, 0.35) : "#0B1018"
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#1E2A40"
                             Column {
@@ -1923,7 +1945,7 @@ Window {
                 height: Math.max(200, Math.min(width * 9 / 16, playerPane.height - 14 - timeline.height - 10
                                                 - controls.height - 18 - info.height))
                 color: "#000000"
-                border.width: 1
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 Loader { // the video surface loads FFmpeg too: made with the player (win.realPlayer)
@@ -1946,7 +1968,7 @@ Window {
                     width: 72
                     height: 72
                     color: "#C007090D"
-                    border.width: 2
+                    border.width: win.v2 ? 0 : 2
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#E6ECF5"
                     Canvas {
@@ -1982,7 +2004,7 @@ Window {
                     id: track
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                     height: 8
-                    color: "#1A2438"
+                    color: win.track("#1A2438")
                     Rectangle {
                         width: playerPane.dur > 0 ? parent.width * Math.min(1, player.position / 1000 / playerPane.dur) : 0
                         height: parent.height
@@ -2020,14 +2042,16 @@ Window {
                             onClicked: win.realPlayer().position = Math.max(0, mark.modelData.t - 5) * 1000
                         }
                         Rectangle {
+                            V2PopGlass {}
                             G.Light {}
+                            V2PopTop {}
                             visible: markArea.containsMouse
                             y: -32
                             x: -width / 2
                             width: tipText.implicitWidth + 14
                             height: 24
-                            color: "#0E1420"
-                            border.width: 1
+                            color: win.v2 ? win.solid("#0E1420") : "#0E1420"
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#2A3852"
                             z: 5
@@ -2242,10 +2266,11 @@ Window {
                     Rectangle {
                         width: parent.width
                         height: 110
-                        color: "#07090D"
-                        border.width: 1
+                        color: win.v2 ? win.fieldTone : "#07090D"
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: descEdit.activeFocus ? accent.color : "#2A3852"
+                        V2Edge { on: descEdit.activeFocus }
                         Flickable {
                             id: descFlick
                             anchors { fill: parent; margins: 10 }

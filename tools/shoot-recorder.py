@@ -45,16 +45,19 @@ from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtQuick import QQuickWindow  # noqa: E402,F401 – the window comes as QQuickWindow (grabWindow)
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-NOW = time.time()
+NOW = time.mktime((2026, 12, 6, 12, 0, 0, 0, 0, -1))   # fixed: the same pictures before and after
 STATUS = {"time": NOW, "wow": True, "logging": True, "logDelay": 2, "obs": "connected", "screen": True,
           "audioPlugin": True, "cs2": False}
 VIDEOS = [
     {"path": "/nonexistent/raid.mp4", "kind": "raid", "name": "Fyrakkens skugga", "difficulty": "Heroic",
-     "result": "kill", "started": NOW - 3600, "fight": 312, "duration": 330, "size": 512 * 2**20, "thumb": "", "player": "Goblin"},
+     "result": "kill", "started": NOW - 3600, "fight": 312, "duration": 330, "size": 512 * 2**20, "thumb": "", "player": "Goblin", "file": "raid.mp4",
+     "fightStart": 18, "markers": [{"t": 95, "kind": "death", "text": "Goblin"}, {"t": 300, "kind": "kill", "text": "Kill"}]},
     {"path": "/nonexistent/key.mp4", "kind": "mplus", "name": "Grottan", "level": 12, "result": "timed",
-     "difficulty": "Mythic+", "started": NOW - 7200, "fight": 1790, "duration": 1810, "size": 2100 * 2**20, "thumb": "", "player": "Goblin"},
+     "difficulty": "Mythic+", "started": NOW - 7200, "fight": 1790, "duration": 1810, "size": 2100 * 2**20, "thumb": "", "player": "Goblin",
+     "file": "key.mp4", "fightStart": 10, "markers": []},
     {"path": "/nonexistent/cs2.mp4", "kind": "cs2", "name": "Dust II", "score": "13–9", "result": "win",
-     "difficulty": "Premier", "started": NOW - 86400, "fight": 2380, "duration": 2400, "size": 3000 * 2**20, "thumb": "", "clips": []},
+     "difficulty": "Premier", "started": NOW - 86400, "fight": 2380, "duration": 2400, "size": 3000 * 2**20, "thumb": "", "clips": [],
+     "file": "cs2.mp4", "fightStart": 5, "markers": []},
 ]
 
 out = Path(sys.argv[1])
