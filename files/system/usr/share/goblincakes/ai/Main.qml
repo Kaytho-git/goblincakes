@@ -6,7 +6,7 @@ import QtQuick.Window
 import QtQuick.Dialogs
 
 Window {
-    G.Backdrop {}   // Stil: Levande – the soft background (qml/Goblin)
+    G.Backdrop { visible: !win.glassOn }   // Stil: Levande – the soft background (qml/Goblin); the glass instead when it is on (as dashboard/MainV2.qml)
     id: win
 
     // A 1440p screen draws a little bigger – the same rule as G.Zoom in the other windows (docs/ux/norm.md 2,
