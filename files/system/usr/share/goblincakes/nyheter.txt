@@ -1,3 +1,4 @@
+2026-12-06  GoblinRecorder kan starta tyst vid inloggning: bara ikonen i systemfältet, fönstret kommer när du klickar på den. Slå på i GoblinRecorder → Inställningar → Vid inloggning.
 2026-12-06  GoblinAmp v2: glaset är äkta nu, som i Goblin AI och GoblinShare – med Stil: Levande syns det som verkligen ligger bakom spelaren suddigt, också bakom den lossade spellistan.
 2026-12-06  GoblinShare v2: glaset är äkta nu, som i Goblin AI – med Stil: Levande syns det som verkligen ligger bakom fönstret suddigt, också bakom chattfönstren.
 2026-12-06  Goblin AI v2: glaset är äkta nu, som i dashboarden – med Stil: Levande syns det som verkligen ligger bakom fönstret suddigt, på den skärm där Goblin AI står.

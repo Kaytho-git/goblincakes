@@ -17,7 +17,7 @@ Window {
     height: zoomer.startHeight
     minimumWidth: zoomer.px(win.v2 ? 1120 : 980)   // v2: the menu takes 240 – the recordings page keeps its room
     minimumHeight: zoomer.px(620)
-    visible: true
+    visible: typeof startHidden === "undefined" || !startHidden   // goblin-recorder --tray: only the icon at first
     title: "GoblinRecorder" // the desktop adds nothing when the title is the program name
     // real glass (v2 in Levande): see-through, KWin blurs what lies behind (backend.realGlass); else dark as before
     color: backend.realGlass ? "transparent" : "#07090D"
@@ -450,6 +450,10 @@ Window {
         property string name
         property string sub
         property string key
+        // not in recorder.json (the start at login): the switch shows `isOn` and says toggled()
+        property bool external: false
+        property bool isOn: false
+        signal toggled()
         width: Math.min(820, settingsCol.width)
         height: Math.max(54, rowText.implicitHeight + 12)
         Column {
@@ -468,8 +472,8 @@ Window {
         }
         ToggleSwitch {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            on: !!win.cfg[row.key]
-            onToggled: win.set(row.key, !win.cfg[row.key])
+            on: row.external ? row.isOn : !!win.cfg[row.key]
+            onToggled: row.external ? row.toggled() : win.set(row.key, !win.cfg[row.key])
         }
     }
 
@@ -3822,6 +3826,17 @@ Window {
                         onPicked: win.set("maxGB", modelData)
                     }
                 }
+            }
+
+            Item { width: 1; height: 14; visible: hasTray }
+            SectionTitle { text: "VID INLOGGNING"; visible: hasTray }
+            SettingRow {
+                visible: hasTray
+                name: "Starta i systemfältet vid inloggning"
+                sub: "GoblinRecorder startar tyst: bara ikonen i systemfältet, fönstret kommer när du klickar på den. Inspelningen sköts av sin egen tjänst ändå. Ersätter en egen autostart som öppnar fönstret, om du har en."
+                external: true
+                isOn: backend.trayAutostart
+                onToggled: backend.setTrayAutostart(!backend.trayAutostart)
             }
 
             Item { width: 1; height: 14 }

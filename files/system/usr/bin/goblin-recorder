@@ -36,6 +36,21 @@ from PySide6.QtQuick import QQuickWindow  # noqa: E402
 
 ALPHA_WINDOW = False   # the window was made see-through (v2 at the start) – real glass possible
 
+# Quietly in the system tray at login (6 Dec, the user: "startar goblinrecorder tyst i bakgrunden vid uppstart") –
+# Inställningar → Vid inloggning writes or removes this file; `goblin-recorder --tray` = only the icon, no window
+AUTOSTART_DIR = R.CONFIG_DIR.parent / "autostart"
+TRAY_AUTOSTART = AUTOSTART_DIR / "goblin-recorder-tray.desktop"
+TRAY_ENTRY = """[Desktop Entry]
+# GoblinRecorder quietly in the system tray at login – GoblinRecorder → Inställningar → Vid inloggning
+Type=Application
+Name=GoblinRecorder i systemfältet
+Comment=Ikonen i systemfältet, fönstret dolt tills du klickar på den
+Exec=goblin-recorder --tray
+Icon=goblincakes-recorder
+NoDisplay=true
+X-KDE-autostart-phase=2
+"""
+
 
 class Backend(QObject):
     statusChanged = Signal()
@@ -155,6 +170,32 @@ class Backend(QObject):
             if not ok:
                 self.screenMoved()
         blur_behind(win, True, done)
+
+    # ---------------------------------------------------------- quietly in the tray at login
+    trayAutostartChanged = Signal()
+
+    @Property(bool, notify=trayAutostartChanged)
+    def trayAutostart(self):
+        return TRAY_AUTOSTART.exists()
+
+    @Slot(bool)
+    def setTrayAutostart(self, on):
+        """On: the autostart file – and an own autostart entry that opens the window (one made in Systeminställningar
+        → Autostart, Exec=goblin-recorder) goes, or the window would show anyway (one GoblinRecorder at a time: the
+        second start shows the first). Off: the file goes."""
+        try:
+            if on:
+                AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
+                TRAY_AUTOSTART.write_text(TRAY_ENTRY)
+                for f in AUTOSTART_DIR.glob("*.desktop"):
+                    if f != TRAY_AUTOSTART and any(line.strip() in ("Exec=goblin-recorder", "Exec=/usr/bin/goblin-recorder")
+                                                   for line in f.read_text(errors="replace").splitlines()):
+                        f.unlink()
+            else:
+                TRAY_AUTOSTART.unlink(missing_ok=True)
+        except OSError as e:
+            self.message.emit(f"Kunde inte ändra starten vid inloggning: {e}")
+        self.trayAutostartChanged.emit()
 
     # ---------------------------------------------------------- game icons on the cards
     def _load_game_icons(self):
@@ -866,13 +907,23 @@ def main():
     server = QLocalServer()
     server.listen(name)
 
+    has_tray = QSystemTrayIcon.isSystemTrayAvailable()
+    tray_start = "--tray" in sys.argv[1:]
+    if tray_start and not has_tray:   # at login the tray can come a moment after us
+        deadline = time.time() + 30
+        while not has_tray and time.time() < deadline:
+            app.processEvents()
+            time.sleep(0.5)
+            has_tray = QSystemTrayIcon.isSystemTrayAvailable()
+        if not has_tray:   # no tray: nothing to start quietly in (the service records anyway)
+            return 0
     backend = Backend()
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
+    engine.rootContext().setContextProperty("startHidden", tray_start)
     engine.rootContext().setContextProperty("logoUrl", QUrl.fromLocalFile(
         os.environ.get("GOBLINCAKES_LOGO") or season_logo()))
     use_accent(engine)
-    has_tray = QSystemTrayIcon.isSystemTrayAvailable()
     engine.rootContext().setContextProperty("hasTray", has_tray)
     engine.rootContext().setContextProperty("appIconUrl", QUrl.fromLocalFile(   # v2's menu: the program's own icon
         str(icon) if icon.exists() else "/usr/share/icons/hicolor/scalable/apps/goblincakes-recorder.svg"))
