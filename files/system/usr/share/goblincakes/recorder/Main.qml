@@ -4111,10 +4111,13 @@ Window {
         y: win.tipItem && at.y + win.tipItem.height + 6 + height > zoomer.layer.height - 8
            ? at.y - height - 6 : at.y + (win.tipItem ? win.tipItem.height : 0) + 6
         z: 100
-        color: "#0E1420"
-        border.width: 1
+        // v2: the glass under it, a little darker, the accent line on top – no frame (recipe rule 5)
+        color: win.v2 ? win.solid("#0E1420") : "#0E1420"
+        border.width: win.v2 ? 0 : 1
         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
         border.color: accent.color
+        V2PopGlass {}
+        V2PopTop {}
         Text {
             id: tipLabel
             x: 12
@@ -4140,10 +4143,12 @@ Window {
             anchors.centerIn: parent
             width: 460
             height: askCol.implicitHeight + 48
-            color: "#0E1420"
-            border.width: 1
+            color: win.v2 ? win.solid("#0E1420") : "#0E1420"
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
+            V2PopGlass {}
+            V2PopTop {}
             MouseArea { anchors.fill: parent } // clicks inside don't close it
             Column {
                 id: askCol
@@ -4199,10 +4204,12 @@ Window {
             anchors.centerIn: parent
             width: 460
             height: pickAskCol.implicitHeight + 48
-            color: "#0E1420"
-            border.width: 1
+            color: win.v2 ? win.solid("#0E1420") : "#0E1420"
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.error
+            V2PopGlass {}
+            V2PopTop { color: accent.error }   // the files go for good: the warning's colour on top
             MouseArea { anchors.fill: parent } // clicks inside don't close it
             Column {
                 id: pickAskCol
@@ -4241,11 +4248,13 @@ Window {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 24 }
         width: noteText.implicitWidth + 40
         height: 42
-        color: "#12203A"
-        border.width: 1
+        color: win.v2 ? win.solid("#0E1420") : "#12203A"
+        border.width: win.v2 ? 0 : 1
         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
         border.color: accent.color
         z: 10
+        V2PopGlass {}
+        V2PopTop {}
         Text {
             id: noteText
             anchors.centerIn: parent
