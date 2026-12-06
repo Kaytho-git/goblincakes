@@ -633,18 +633,73 @@ class Amp(QObject):
 
     @Property(str, notify=glassChanged)
     def glass(self):
-        """The blurred desktop picture (made at the first ask, in a thread), "" until then or without a picture."""
+        """The picture glass (without KWin's blur): the blurred desktop picture of the player's screen (made at the
+        first ask, in a thread), "" until then or without a picture. At first the main screen's; screenMoved() makes
+        the window's own screen's (as Goblin AI)."""
         if self._glass is None:
             self._glass = ""
-            from goblinapp import glass_async  # noqa: PLC0415
+            self._make_glass(0)
+        return self._glass
 
-            def done(path):
-                def set_it():
+    def _make_glass(self, screen):
+        from goblinapp import glass_async  # noqa: PLC0415
+
+        def done(path):
+            def set_it():
+                if path != self._glass:
                     self._glass = path
                     self.glassChanged.emit()
-                self._main.emit(set_it)   # from the thread: set in the window's thread
-            glass_async(done)
-        return self._glass
+            self._main.emit(set_it)   # from the thread: set in the window's thread
+        glass_async(done, screen)
+
+    # Real glass (6 Dec, as Goblin AI and GoblinShare): KWin blurs what lies behind the window
+    # (goblinapp.blur_behind) – only when the windows were made see-through (v2 at the start: setDefaultAlphaBuffer).
+    # The player and the detached playlist ask for it themselves; without it the picture glass above.
+    win = None
+    _want_glass = False
+    _real_glass = False
+
+    @Property(bool, notify=glassChanged)
+    def realGlass(self):
+        return self._real_glass
+
+    @Slot(bool)
+    def wantGlass(self, on):
+        self._want_glass = on
+        self.apply_glass()
+
+    @Slot()
+    def screenMoved(self):
+        """The player moved to another screen: the picture glass (the fallback) from that screen."""
+        if self.win is not None and self._glass is not None and not self._real_glass:
+            from goblinapp import screen_index  # noqa: PLC0415
+            self._make_glass(screen_index(self.win))
+
+    @Slot()
+    def apply_glass(self):
+        """The player – asked again at each show (from the tray too): a hidden Wayland window loses its blur."""
+        self.glassFor(self.win)
+
+    @Slot(QObject)
+    def glassFor(self, win):
+        """Real glass behind one window (the player or the detached playlist), when it is shown."""
+        if win is None or not win.isVisible():
+            return
+        from goblinapp import blur_behind  # noqa: PLC0415
+        if not (self._want_glass and ALPHA_WINDOW):
+            if self._real_glass:
+                blur_behind(win, False)
+                self._real_glass = False
+                self.glassChanged.emit()
+            return
+
+        def done(ok):
+            if ok != self._real_glass:
+                self._real_glass = ok
+                self.glassChanged.emit()
+            if not ok:
+                self.screenMoved()
+        blur_behind(win, True, done)
 
     def _read(self, state):
         try:
@@ -1989,6 +2044,8 @@ sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "sha
                          "/usr/share/goblincakes")))
 from goblinapp import cached_qml  # noqa: E402
 
+ALPHA_WINDOW = False   # the windows were made see-through (v2 at the start) – real glass possible
+
 
 def main():
     if sys.argv[1:2] in (["-h"], ["--help"], ["help"]):
@@ -2051,9 +2108,15 @@ def main():
     if watcher is not None:   # after accent.py's own update, so GoblinAmp's colour stays
         watcher.directoryChanged.connect(lambda *_: amp.applyAccent())
         watcher.fileChanged.connect(lambda *_: amp.applyAccent())
+    global ALPHA_WINDOW
+    if amp.uiLook == "v2":   # real glass: see-through windows KWin can blur behind (a switch to v2 later: the picture)
+        QQuickWindow.setDefaultAlphaBuffer(True)
+        ALPHA_WINDOW = True
     engine.load(QUrl.fromLocalFile(cached_qml(SHARE / "Main.qml")))
     if not engine.rootObjects():
         return 1
+    amp.win = engine.rootObjects()[0]
+    amp.apply_glass()
     tray = make_tray(app, engine.rootObjects()[0], amp) if has_tray else None  # noqa: F841 – kept alive
     app.setQuitOnLastWindowClosed(not has_tray)
     if files:

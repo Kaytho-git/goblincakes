@@ -1,3 +1,4 @@
+2026-12-06  GoblinAmp v2: glaset är äkta nu, som i Goblin AI och GoblinShare – med Stil: Levande syns det som verkligen ligger bakom spelaren suddigt, också bakom den lossade spellistan.
 2026-12-06  GoblinShare v2: glaset är äkta nu, som i Goblin AI – med Stil: Levande syns det som verkligen ligger bakom fönstret suddigt, också bakom chattfönstren.
 2026-12-06  Goblin AI v2: glaset är äkta nu, som i dashboarden – med Stil: Levande syns det som verkligen ligger bakom fönstret suddigt, på den skärm där Goblin AI står.
 2026-12-06  Dashboard v2: glaset är äkta nu – med Stil: Levande syns det som verkligen ligger bakom dashboarden suddigt, i stället för en kopia av skrivbordsbilden. Utan KDE:s oskärpeeffekt används skrivbordsbilden från skärmen dashboarden står på, som förut.

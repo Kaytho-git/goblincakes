@@ -622,8 +622,11 @@ Ord: goblinamp, amp, musikspelare, winamp, spotify, spellista, låtar, mediatang
 - GoblinAmp v2 (6 dec) – ett eget utseende ("skinn"), valbart i Config → Inställningar → Utseende → "GoblinAmp v2" (filen
   ~/.config/goblincakes/amp-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova
   utan att ändra valet: `GOBLIN_AMP_LOOK=v2 goblin-amp`). Samma knappar och tangenter, men utan ramar, och med Stil:
-  Levande skrivbordets bild som glas bakom (också upprullat och i den lossade spellistan; samma suddade kopia som
-  Dashboard v2). Glaset saknas → Stil är Platt eller ingen skrivbordsbild. Filen: amp/Main.qml (win.v2).
+  Levande äkta glas (6 dec): spelaren och den lossade spellistan genomskinliga och KWins oskärpa suddar det som ligger
+  bakom (goblinapp.blur_behind; också upprullat; bara om v2 var valt när GoblinAmp startade – byte till v2 medan den är
+  öppen ger bildglaset tills nästa start). Popuperna är då täta. Utan KWins oskärpa: bildglaset, skrivbordsbilden för
+  skärmen spelaren står på (samma suddade kopia som Dashboard v2). Glaset saknas → Stil är Platt eller ingen
+  skrivbordsbild. Prova utan äkta glas: GOBLINCAKES_NO_BLUR=1. Filen: amp/Main.qml (win.v2).
 
 ## GoblinShare
 Ord: goblinshare, share, dela, skicka fil, ta emot, localsend, airdrop, filer till telefonen, filer mellan datorerna

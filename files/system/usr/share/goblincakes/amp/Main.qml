@@ -48,13 +48,19 @@ Window {
     }
     visible: true
     // Not see-through any more: GRAF without a background (29 Oct) didn't look good, the user 30 Oct
-    color: v2 && !glassOn ? "#0B1018" : "#07090D"
+    // real glass (6 Dec, as Goblin AI): see-through, KWin blurs what lies behind (amp.realGlass); else dark as before
+    color: amp.realGlass ? "transparent" : v2 && !glassOn ? "#0B1018" : "#07090D"
+    onVisibleChanged: if (visible) Qt.callLater(amp.apply_glass)   // from the tray too: a hidden window loses its blur
+    onScreenChanged: amp.screenMoved()
+    Component.onCompleted: amp.wantGlass(glassWanted)
 
     // GoblinAmp v2 (6 Dec, docs/ux/v2-recept.md – the user: Klassisk stays the default; "winamp-tänket, där kunde man
     // byta skin"): the same window without frames, V2's buttons, and in Stil: Levande the desktop's picture as glass
     // behind (rolled up too). Config → Utseende → GoblinAmp v2.
     readonly property bool v2: amp.uiLook === "v2"
-    readonly property bool glassOn: v2 && typeof look !== "undefined" && !!look && look.living === true && amp.glass !== ""
+    readonly property bool glassWanted: v2 && typeof look !== "undefined" && !!look && look.living === true
+    onGlassWantedChanged: amp.wantGlass(glassWanted)
+    readonly property bool glassOn: glassWanted && (amp.realGlass || amp.glass !== "")
     readonly property bool moving: typeof look !== "undefined" && !!look && look.motion === true
     // v2: a box (the display, the title) is a faint light lift without a frame, as V2Tile; a bar's track a little more
     function tile(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.045) : c; }
@@ -75,13 +81,13 @@ Window {
         color: accent.color
         z: 3
     }
-    G.V2Glass { id: glassBg; on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }
+    G.V2Glass { id: glassBg; on: win.glassOn; real: amp.realGlass; source: amp.glass; fillMode: Image.PreserveAspectCrop }
     // v2: a box over the rest (a tip, the menu, the ✕'s question) – the glass under it, a little darker, the accent
     // line on top, no frame (recipe rule 5); without the glass the tight tone (win.solid). In the playlist's own window
     // its own glass (plGlass).
     readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"
     function solid(c) { return glassOn ? "#131B28" : c; }
-    component V2PopGlass: G.V2PopGlass { on: win.glassOn; tone: win.softColor }
+    component V2PopGlass: G.V2PopGlass { on: win.glassOn && !amp.realGlass; tone: win.softColor }   // real glass: the tight tone (win.solid)
     component V2PopTop: G.V2PopTop { visible: win.v2 }
 
     property bool shade: false          // rolled up to the title line (double-click on it)
@@ -2151,8 +2157,9 @@ Window {
         height: amp.savedPlSize[1]
         minimumWidth: 300
         minimumHeight: 200
-        color: "#0B1018"
-        G.V2Glass { id: plGlass; on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }   // v2: the glass, as GoblinAmp's
+        color: amp.realGlass ? "transparent" : "#0B1018"   // real glass of its own, as the player
+        onVisibleChanged: if (visible) Qt.callLater(() => amp.glassFor(plWin))
+        G.V2Glass { id: plGlass; on: win.glassOn; real: amp.realGlass; source: amp.glass; fillMode: Image.PreserveAspectCrop }   // v2: the glass, as GoblinAmp's
         onWidthChanged: plSizeSave.restart()
         onHeightChanged: plSizeSave.restart()
         Timer { id: plSizeSave; interval: 600; onTriggered: if (plWin.visible) amp.setPlSize(plWin.width, plWin.height) }
