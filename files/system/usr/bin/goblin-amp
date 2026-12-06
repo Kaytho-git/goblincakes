@@ -2047,6 +2047,16 @@ from goblinapp import cached_qml  # noqa: E402
 ALPHA_WINDOW = False   # the windows were made see-through (v2 at the start) – real glass possible
 
 
+def _real_glass_wanted():
+    """GoblinAmp v2 and Stil: Levande – the real glass will be asked for (then the GPU draws, see main())."""
+    try:
+        from goblinapp import ui_look  # noqa: PLC0415
+        import accent  # noqa: PLC0415
+        return ui_look("amp-utseende", "GOBLIN_AMP_LOOK") == "v2" and accent.look_id() == "levande"
+    except Exception:  # noqa: BLE001 – unsure: the CPU as before
+        return False
+
+
 def main():
     if sys.argv[1:2] in (["-h"], ["--help"], ["help"]):
         print(__doc__)
@@ -2058,7 +2068,9 @@ def main():
     fmt = QSurfaceFormat.defaultFormat()
     fmt.setAlphaBufferSize(8)
     QSurfaceFormat.setDefaultFormat(fmt)
-    if "QT_QUICK_BACKEND" not in os.environ:
+    # v2 in Stil: Levande at the start: drawn by the GPU instead – KWin's blur doesn't reach a window the CPU draws
+    # (proved 6 Dec: the desktop almost sharp behind it); ~45 MB more on the GPU, only with that choice (the user: A)
+    if "QT_QUICK_BACKEND" not in os.environ and not _real_glass_wanted():
         QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
     app = QApplication(sys.argv[:1])   # Widgets for the system tray's menu
     app.setApplicationName("goblin-amp")
