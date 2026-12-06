@@ -13,6 +13,8 @@ Window {
     // to 60 % bigger in a big window; now the page stays centred and the text grows a little, as in Config)
     G.Zoom { id: zoomer; win: win; startW: 1080; startH: 720 }
     G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; real: backend.realGlass; source: backend.glass }   // v2 in Levande: KWin's blur behind (real glass, 6 Dec), else the desktop's picture
+    // v2 chosen while the window was open: "Starta om för glaset" (G.V2Restart, 6 Dec)
+    G.V2Restart { wanted: win.glassWanted && backend.glassRestart; onRestart: backend.restartForGlass() }
 
     // GoblinShare v2 (5 Dec, docs/ux/v2-recept.md – the user: Klassisk stays the default, the tabs stay tabs): the
     // same pages without frames, V2's buttons, and in Stil: Levande the glass. Config → Utseende → GoblinShare v2.

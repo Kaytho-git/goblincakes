@@ -37,7 +37,7 @@ TERMINAL = Path(__file__).resolve().parents[1] / "libexec/goblincakes-terminal"
 sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "share/goblincakes",
                                       Path("/usr/share/goblincakes")) if (d / "goblinapp.py").exists()),
                          "/usr/share/goblincakes")))
-from goblinapp import blur_behind, cached_qml, glass_async, screen_index, ui_look, use_accent  # noqa: E402
+from goblinapp import blur_behind, cached_qml, glass_async, restart_self, screen_index, ui_look, use_accent  # noqa: E402
 
 ALPHA_WINDOW = False   # the windows were made see-through (v2 at the start) – real glass possible
 
@@ -86,6 +86,17 @@ class Backend(QObject):
         if now != self._look_seen:
             self._look_seen = now
             self.uiLookChanged.emit()
+
+    @Property(bool, notify=uiLookChanged)
+    def glassRestart(self):
+        """v2 but the windows were made before it (not see-through): the glass needs a new start (G.V2Restart –
+        6 Dec; GoblinShare has no tray, so only the strip, never a restart by itself)."""
+        return self.uiLook == "v2" and not ALPHA_WINDOW
+
+    @Slot()
+    def restartForGlass(self):
+        """G.V2Restart's button: start again with the main window (open chat windows close)."""
+        restart_self([])
 
     @Property(str, notify=glassChanged)
     def glass(self):

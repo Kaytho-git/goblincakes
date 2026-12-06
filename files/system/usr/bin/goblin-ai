@@ -348,7 +348,7 @@ sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "sha
                                       Path("/usr/share/goblincakes")) if (d / "goblinapp.py").exists()),
                          "/usr/share/goblincakes")))
 ALPHA_WINDOW = False   # the main window was made see-through (v2 at the start) – real glass possible
-from goblinapp import blur_behind, cached_qml, screen_index, season_logo, use_accent  # noqa: E402
+from goblinapp import blur_behind, cached_qml, restart_self, screen_index, season_logo, use_accent  # noqa: E402
 
 
 def _similar_items(entry, lessons=None):
@@ -2257,6 +2257,17 @@ class Backend(QObject):
         if now != self._look_seen:
             self._look_seen = now
             self.uiLookChanged.emit()
+
+    @Property(bool, notify=uiLookChanged)
+    def glassRestart(self):
+        """v2 but the window was made before it (not see-through): the glass needs a new start (G.V2Restart –
+        6 Dec; only the strip, never a restart by itself: a chat or Claude Code in TERMINAL may be going on)."""
+        return self.uiLook == "v2" and not ALPHA_WINDOW
+
+    @Slot()
+    def restartForGlass(self):
+        """G.V2Restart's button: start again (the chats are saved; open terminals close)."""
+        restart_self([])
 
     @Property(str, notify=glassChanged)
     def glass(self):

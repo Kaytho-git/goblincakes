@@ -326,6 +326,10 @@ class LocalPlayer(QObject):
         return self._player is not None and \
             self._player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
 
+    def idle(self):
+        """Nothing playing or paused (a restart for v2's glass would lose the place in the song)."""
+        return self._player is None or self._player.playbackState() == QMediaPlayer.PlaybackState.StoppedState
+
     def state(self):
         row = self.current()
         if row is None:
@@ -630,6 +634,22 @@ class Amp(QObject):
         if now != self._look_seen:
             self._look_seen = now
             self.uiLookChanged.emit()
+            # v2 chosen while running: the windows aren't see-through – hidden in the tray with nothing playing or
+            # paused it starts again quietly (still in the tray); else "Starta om för glaset" when the window opens
+            if self.glassRestart and self.win is not None and not self.win.isVisible() and self.local.idle():
+                from goblinapp import restart_self  # noqa: PLC0415
+                restart_self([a for a in sys.argv[1:] if a != "--tray" and not Path(a).exists()] + ["--tray"])
+
+    @Property(bool, notify=uiLookChanged)
+    def glassRestart(self):
+        """v2 but the windows were made before it (not see-through): the glass needs a new start (G.V2Restart)."""
+        return self.uiLook == "v2" and not ALPHA_WINDOW
+
+    @Slot()
+    def restartForGlass(self):
+        """G.V2Restart's button: start again with the window shown (the music stops; the queue is kept)."""
+        from goblinapp import restart_self  # noqa: PLC0415
+        restart_self([a for a in sys.argv[1:] if a != "--tray" and not Path(a).exists()])
 
     @Property(str, notify=glassChanged)
     def glass(self):
@@ -2112,6 +2132,9 @@ def main():
     icon = HERE.parents[1] / "share/icons/hicolor/scalable/apps/goblincakes-amp.svg"
     has_tray = QSystemTrayIcon.isSystemTrayAvailable()
     engine.rootContext().setContextProperty("hasTray", has_tray)
+    # --tray: only the icon (a restart for v2's glass while hidden, 6 Dec)
+    start_hidden = has_tray and "--tray" in sys.argv[1:]
+    engine.rootContext().setContextProperty("startHidden", start_hidden)
     engine.rootContext().setContextProperty("iconUrl", QUrl.fromLocalFile(str(icon)) if icon.exists() else QUrl())
     G.use_accent(engine)
     amp.engine = engine
@@ -2130,6 +2153,8 @@ def main():
     amp.win = engine.rootObjects()[0]
     amp.apply_glass()
     tray = make_tray(app, engine.rootObjects()[0], amp) if has_tray else None  # noqa: F841 – kept alive
+    if tray is not None and start_hidden:
+        tray.setVisible(True)
     app.setQuitOnLastWindowClosed(not has_tray)
     if files:
         amp.openFiles(files)

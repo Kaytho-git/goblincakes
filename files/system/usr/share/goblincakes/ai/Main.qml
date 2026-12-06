@@ -1331,6 +1331,10 @@ Window {
         scale: zoom
         transformOrigin: Item.TopLeft
 
+        // v2 chosen while the window was open: "Starta om för glaset" (G.V2Restart, 6 Dec)
+        G.V2Restart { wanted: win.glassWanted && backend.glassRestart; extra: "Öppna terminaler stängs."; atTop: true
+                      onRestart: backend.restartForGlass() }
+
         DropArea {
             anchors.fill: parent
             onDropped: drop => {

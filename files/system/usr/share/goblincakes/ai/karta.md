@@ -350,7 +350,8 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   ändra valet: `GOBLIN_AI_LOOK=v2 goblin-ai`). En meny till vänster (din bild, Svar, Historia, Projekt, Lär dig koda, Terminal,
   Kommandon, Modeller, Inställningar), ett toppfält (sidans namn, kvotringen, Stäng chatten, + Ny chatt) och med Stil: Levande
   äkta glas (6 dec): fönstret genomskinligt och KWins oskärpa suddar det som ligger bakom (goblinapp.blur_behind; bara om
-  v2 var valt när Goblin AI startade – byte till v2 medan det är öppet ger bildglaset tills nästa start). Popuperna är då
+  v2 var valt när Goblin AI startade – byte till v2 medan det är öppet ger bildglaset och en rad överst "Starta om för
+  glaset" (G.V2Restart; knappen startar om, öppna terminaler stängs)). Popuperna är då
   täta (#131B28). Utan KWins oskärpa: bildglaset, skrivbordsbilden för skärmen fönstret står på (följer med till den andra
   skärmen; samma suddade kopior som Dashboard v2, ~/.cache/goblincakes/dashboard). Historia = alla chattar
   per projekt (i Klassisk: CHATTAR). Filerna: ai/Main.qml (win.v2) + ai/V2*.qml. Glaset saknas → Stil är Platt eller ingen
@@ -579,7 +580,9 @@ Ord: goblinrecorder, recorder, inspelning, spela in, obs, film, raid, mythic, m+
   (filen ~/.config/goblincakes/recorder-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom
   3 s; prova utan att ändra valet: `GOBLIN_RECORDER_LOOK=v2 goblin-recorder`). En meny till vänster (Inspelningar, WoW
   Stats, CS2 Stats, Inställningar) i stället för flikarna, OBS-knapparna i toppfältet, inga ramar; med Stil: Levande
-  äkta glas (KWins oskärpa, bara om v2 var valt när fönstret startade – annars skrivbordsbilden). Samma funktioner som
+  äkta glas (KWins oskärpa, bara om v2 var valt när fönstret startade – annars skrivbordsbilden). Byte till v2 medan det
+  kör: gömt i systemfältet startar det om sig självt (--tray, inspelningen är tjänstens och fortsätter), öppet visar det
+  raden "Starta om för glaset" längst ner (goblinapp.restart_self, 6 dec). Samma funktioner som
   Klassisk – strular något bara i v2: be användaren prova Klassisk för att skilja utseendet från funktionen.
 - Kolla: `systemctl --user status goblincakes-recorder`, `journalctl --user -u goblincakes-recorder -n 80`
   (varför en inspelning inte startade står där). Kräver OBS (Flatpak).
@@ -632,8 +635,9 @@ Ord: goblinamp, amp, musikspelare, winamp, spotify, spellista, låtar, mediatang
   ~/.config/goblincakes/amp-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova
   utan att ändra valet: `GOBLIN_AMP_LOOK=v2 goblin-amp`). Samma knappar och tangenter, men utan ramar, och med Stil:
   Levande äkta glas (6 dec): spelaren och den lossade spellistan genomskinliga och KWins oskärpa suddar det som ligger
-  bakom (goblinapp.blur_behind; också upprullat; bara om v2 var valt när GoblinAmp startade – byte till v2 medan den är
-  öppen ger bildglaset tills nästa start). Popuperna är då täta. Utan KWins oskärpa: bildglaset, skrivbordsbilden för
+  bakom (goblinapp.blur_behind; också upprullat; bara om v2 var valt när GoblinAmp startade). Byte till v2 medan den kör:
+  gömd i systemfältet utan musik (inte ens pausad) startar den om sig själv (--tray), annars raden "Starta om för glaset"
+  längst ner (musiken stannar, kön finns kvar). Popuperna är då täta. Utan KWins oskärpa: bildglaset, skrivbordsbilden för
   skärmen spelaren står på (samma suddade kopia som Dashboard v2). Glaset saknas → Stil är Platt eller ingen
   skrivbordsbild. Prova utan äkta glas: GOBLINCAKES_NO_BLUR=1. Filen: amp/Main.qml (win.v2).
 
@@ -667,7 +671,7 @@ Ord: goblinshare, share, dela, skicka fil, ta emot, localsend, airdrop, filer ti
   att ändra valet: `GOBLIN_SHARE_LOOK=v2 goblin-share`). Samma flikar och knappar, men korten, rutorna, fälten och
   popuperna utan ramar, och med Stil: Levande äkta glas (6 dec): fönstret och chattfönstren genomskinliga och KWins oskärpa
   suddar det som ligger bakom (goblinapp.blur_behind; bara om v2 var valt när GoblinShare startade – byte till v2 medan det
-  är öppet ger bildglaset tills nästa start). Popuperna är då täta. Utan KWins oskärpa: bildglaset, skrivbordsbilden för
+  är öppet ger bildglaset och raden "Starta om för glaset" längst ner; öppna chattfönster stängs vid omstarten). Popuperna är då täta. Utan KWins oskärpa: bildglaset, skrivbordsbilden för
   skärmen huvudfönstret står på (samma suddade kopia som Dashboard v2). Glaset saknas → Stil är Platt eller ingen
   skrivbordsbild. Prova utan äkta glas: GOBLINCAKES_NO_BLUR=1. Filen: share/Main.qml (win.v2).
   Förutsättning hos den som får hjälp: "Tillåt hjälp via terminal" (Inställningar; första Be om hjälp slår på den;

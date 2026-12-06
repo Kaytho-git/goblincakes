@@ -46,7 +46,7 @@ Window {
             maximumHeight = wantedHeight;
         }
     }
-    visible: true
+    visible: typeof startHidden === "undefined" || !startHidden   // --tray: only the icon (a restart for v2's glass, 6 Dec)
     // Not see-through any more: GRAF without a background (29 Oct) didn't look good, the user 30 Oct
     // real glass (6 Dec, as Goblin AI): see-through, KWin blurs what lies behind (amp.realGlass); else dark as before
     color: amp.realGlass ? "transparent" : v2 && !glassOn ? "#0B1018" : "#07090D"
@@ -82,6 +82,9 @@ Window {
         z: 3
     }
     G.V2Glass { id: glassBg; on: win.glassOn; real: amp.realGlass; source: amp.glass; fillMode: Image.PreserveAspectCrop }
+    // v2 chosen while the window was open (or music played while it lay in the tray): "Starta om för glaset"
+    G.V2Restart { wanted: win.glassWanted && amp.glassRestart; extra: win.playing && !!win.st.local ? "Musiken stannar." : ""
+                  onRestart: amp.restartForGlass() }
     // v2: a box over the rest (a tip, the menu, the ✕'s question) – the glass under it, a little darker, the accent
     // line on top, no frame (recipe rule 5); without the glass the tight tone (win.solid). In the playlist's own window
     // its own glass (plGlass).

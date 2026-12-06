@@ -62,6 +62,8 @@ Window {
     component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn && !backend.realGlass; tone: win.softColor; zoom: zoomer.zoom }
     component V2PopTop: G.V2PopTop { visible: win.v2 }
     G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; real: backend.realGlass; source: backend.glass }   // over G.Backdrop
+    // v2 chosen while the window was open: "Starta om för glaset" (hidden in the tray it restarts by itself)
+    G.V2Restart { wanted: win.glassWanted && backend.glassRestart; onRestart: backend.restartForGlass() }
 
     readonly property var st: JSON.parse(backend.status)
     readonly property var cfg: JSON.parse(backend.config)

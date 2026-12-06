@@ -31,7 +31,8 @@ import recorder as R  # noqa: E402
 sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "share/goblincakes",
                                       Path("/usr/share/goblincakes")) if (d / "goblinapp.py").exists()),
                          "/usr/share/goblincakes")))
-from goblinapp import blur_behind, cached_qml, glass_async, screen_index, season_logo, ui_look, use_accent  # noqa: E402
+from goblinapp import (blur_behind, cached_qml, glass_async, restart_self, screen_index, season_logo,  # noqa: E402
+                       ui_look, use_accent)
 from PySide6.QtQuick import QQuickWindow  # noqa: E402
 
 ALPHA_WINDOW = False   # the window was made see-through (v2 at the start) – real glass possible
@@ -105,6 +106,20 @@ class Backend(QObject):
         if now != self._look_seen:
             self._look_seen = now
             self.uiLookChanged.emit()
+            # v2 chosen while running: the window isn't see-through – hidden in the tray it starts again quietly
+            # (the recording is the service's, it goes on); an open window shows "Starta om för glaset" instead
+            if self.glassRestart and self.win is not None and not self.win.isVisible():
+                restart_self([a for a in sys.argv[1:] if a != "--tray"] + ["--tray"])
+
+    @Property(bool, notify=uiLookChanged)
+    def glassRestart(self):
+        """v2 but the window was made before it (not see-through): the glass needs a new start (G.V2Restart)."""
+        return self.uiLook == "v2" and not ALPHA_WINDOW
+
+    @Slot()
+    def restartForGlass(self):
+        """G.V2Restart's button: start again with the window shown."""
+        restart_self([a for a in sys.argv[1:] if a != "--tray"])
 
     @Property(str, notify=glassChanged)
     def glass(self):

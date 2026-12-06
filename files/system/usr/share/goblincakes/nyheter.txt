@@ -1,3 +1,4 @@
+2026-12-06  v2-programmen: byter du till v2 i Config medan GoblinRecorder eller GoblinAmp ligger gömd i systemfältet startar den om sig själv och får det äkta glaset direkt. Är fönstret öppet kommer en rad längst ner – "Starta om för glaset" – så att inget avbryts mitt i.
 2026-12-06  GoblinRecorder v2: GoblinRecorder kan byta utseende – en meny till vänster med Inspelningar, WoW Stats, CS2 Stats och Inställningar, allt utan ramar och skrivbordets bild som glas bakom. Slå på i Config → Inställningar → Utseende → GoblinRecorder v2. Det vanliga utseendet är kvar som förval.
 2026-12-06  GoblinRecorder kan starta tyst vid inloggning: bara ikonen i systemfältet, fönstret kommer när du klickar på den. Slå på i GoblinRecorder → Inställningar → Vid inloggning.
 2026-12-06  GoblinAmp v2: glaset är äkta nu, som i Goblin AI och GoblinShare – med Stil: Levande syns det som verkligen ligger bakom spelaren suddigt, också bakom den lossade spellistan.

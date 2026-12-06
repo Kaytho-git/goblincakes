@@ -81,6 +81,20 @@ def ui_look(file_name, env_name):
         return "klassisk"
 
 
+def restart_self(args=None):
+    """v2's glass after a switch (6 Dec, the user switched GoblinRecorder to v2 in Config while it lay in the tray and
+    got only the picture glass): a window is see-through only if it was made so at the start, so the program starts
+    again. A small shell waits until this process has ended (the one-window lock, the tray icon and D-Bus names are
+    free then – at most 10 s) and starts the same program with the same arguments (or args); this one quits now."""
+    import subprocess  # noqa: PLC0415
+    from PySide6.QtCore import QCoreApplication  # noqa: PLC0415
+    argv = [sys.executable, os.path.abspath(sys.argv[0])] + list(sys.argv[1:] if args is None else args)
+    wait = 'i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; shift; exec "$@"'
+    subprocess.Popen(["sh", "-c", wait, "sh", str(os.getpid()), *argv], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    QCoreApplication.quit()
+
+
 _KWIN_FX = None
 
 
