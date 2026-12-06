@@ -7,7 +7,7 @@ import QtQuick.Window
 import QtMultimedia
 
 Window {
-    G.Backdrop {}   // Stil: Levande – the soft background (qml/Goblin)
+    G.Backdrop { visible: !win.glassOn }   // Stil: Levande – the soft background (qml/Goblin); the glass instead when it is on
     id: win
 
     // The layout is in units, drawn at G.Zoom's zoom (docs/ux/norm.md 2, 22 Nov – before: 0.9, and the settings and
@@ -15,11 +15,36 @@ Window {
     G.Zoom { id: zoomer; win: win; startW: 1320; startH: 860 }
     width: zoomer.startWidth
     height: zoomer.startHeight
-    minimumWidth: zoomer.px(980)
+    minimumWidth: zoomer.px(win.v2 ? 1120 : 980)   // v2: the menu takes 240 – the recordings page keeps its room
     minimumHeight: zoomer.px(620)
     visible: true
     title: "GoblinRecorder" // the desktop adds nothing when the title is the program name
-    color: "#07090D"
+    // real glass (v2 in Levande): see-through, KWin blurs what lies behind (backend.realGlass); else dark as before
+    color: backend.realGlass ? "transparent" : "#07090D"
+    onScreenChanged: backend.screenMoved()
+
+    // GoblinRecorder v2 (6 Dec, docs/ux/v2-recept.md – the user: Klassisk stays the default): a menu at the left as
+    // Goblin AI's (G.V2Menu: the icon, the name and the state on top, then Inspelningar, WoW Stats, CS2 Stats,
+    // Inställningar – the stats as rows of their own, the user 6 Dec), a top bar (the page's name, the OBS buttons)
+    // and in Stil: Levande the glass. The pages themselves as Klassisk until their turn. Config → Utseende.
+    readonly property bool v2: backend.uiLook === "v2"
+    readonly property int v2SideW: 240
+    readonly property int v2TopH: 64
+    readonly property bool glassWanted: v2 && typeof look !== "undefined" && !!look && look.living === true
+    onGlassWantedChanged: backend.wantGlass(glassWanted)
+    readonly property bool glassOn: glassWanted && (backend.realGlass || backend.glass !== "")
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
+    // On the glass the dark fills see-through (as Goblin AI v2): a page's ground clear, a card a faint lift, a field a
+    // little of the menu's tone; frames' lines faint; a box over the rest tight. Else as given.
+    function fill(c) {
+        if (!glassOn)
+            return c;
+        return c === "#0B1018" ? "transparent" : c === "#0E1420" ? Qt.rgba(0.9, 0.93, 0.96, 0.04)
+             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : c;
+    }
+    function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    function solid(c) { return glassOn ? "#131B28" : c; }
+    G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; real: backend.realGlass; source: backend.glass }   // over G.Backdrop
 
     readonly property var st: JSON.parse(backend.status)
     readonly property var cfg: JSON.parse(backend.config)
@@ -406,14 +431,18 @@ Window {
             }
         }
     }
-    Component.onCompleted: if (videos.length) selected = videos[0]
+    Component.onCompleted: {
+        if (videos.length)
+            selected = videos[0];
+        backend.wantGlass(glassWanted);
+    }
     Timer { id: noteTimer; interval: 6000; onTriggered: win.note = "" }
 
     // ── Pieces (same as GOBLINCAKES Config) ──────────────────
 
     component FastWheel: G.FastWheel {}   // shared (qml/Goblin, P16)
 
-    component FlatField: G.FlatField { height: 40; fontFamily: "IBM Plex Mono"; fontSize: 13; hintFamily: "IBM Plex Sans" }
+    component FlatField: G.FlatField { height: 40; fontFamily: "IBM Plex Mono"; fontSize: 13; hintFamily: "IBM Plex Sans"; v2: win.v2 }
 
     // A setting with a switch on the right (name, explanation, key in recorder.json)
     component SettingRow: Item {
@@ -444,7 +473,7 @@ Window {
         }
     }
 
-    component FlatButton: G.FlatButton { minWidth: 96; padding: 32; normalHeight: 32; fontSize: 13 }   // shared (qml/Goblin) – 32 = the norm's compact button (granskning #19)
+    component FlatButton: G.FlatButton { minWidth: 96; padding: 32; normalHeight: 32; fontSize: 13; v2: win.v2 }   // shared (qml/Goblin) – 32 = the norm's compact button (granskning #19)
 
     component ToggleSwitch: G.ToggleSwitch {}
 
@@ -839,6 +868,9 @@ Window {
     G.PageHeader {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
+        // v2: the menu and the top bar instead – the header keeps the top bar's height, so the pages start under it
+        visible: !win.v2
+        height: win.v2 ? win.v2TopH : implicitHeight
         logo: logoUrl
         logoSize: 60
         topMargin: 28
@@ -982,6 +1014,198 @@ Window {
                         onPicked: win.tab = win.tab === modelData.id ? "videos" : modelData.id
                     }
                 }
+            }
+        }
+    }
+
+    // ── GoblinRecorder v2 (6 Dec): the menu at the left (G.V2Menu) and the top bar ──
+    // A lamp in the menu: the dot, what, how it is (Klassisk's StatusChip, one per row so a long value shortens)
+    component MenuLamp: Item {
+        id: lamp
+        property string label
+        property string value
+        property color tone: "#8B98AD"
+        width: parent ? parent.width : 0
+        height: 22
+        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; color: lamp.tone }
+        Text {
+            id: lampLabel
+            x: 18
+            width: 76
+            anchors.verticalCenter: parent.verticalCenter
+            text: lamp.label
+            color: "#8B98AD"
+            font.family: "IBM Plex Sans"
+            font.pixelSize: G.Type.small
+        }
+        Text {
+            anchors { left: lampLabel.right; right: parent.right; verticalCenter: parent.verticalCenter }
+            elide: Text.ElideRight
+            text: lamp.value
+            color: "#E6ECF5"
+            font.family: "IBM Plex Sans"
+            font.weight: Font.Medium
+            font.pixelSize: G.Type.small
+        }
+    }
+    G.V2Menu {
+        id: v2Side
+        visible: win.v2
+        width: win.v2SideW
+        height: parent.height
+        color: win.softColor
+        Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
+        rows: [{ "name": "Inspelningar", "to": "videos", "icon": "M3 6h13v12H3zM16 10l5-3v10l-5-3" },
+               { "name": "WoW Stats", "to": "wowstats", "icon": "M5 20V11M12 20V4M19 20v-7M3 20h18" },
+               { "name": "CS2 Stats", "to": "cs2stats", "icon": "M12 3v6M12 15v6M3 12h6M15 12h6M12 6a6 6 0 1 1 -0.01 0" },
+               { "name": "Inställningar", "to": "settings", "icon": "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" }]
+        current: win.tab
+        onPicked: to => win.tab = to
+        // The top: GoblinRecorder's icon, its name, the state (red and breathing while recording), the four lamps
+        profile: Column {
+            x: 20
+            y: 22
+            width: v2Side.width - 40
+            bottomPadding: 18
+            spacing: 6
+            Image {
+                anchors.horizontalCenter: parent.horizontalCenter
+                source: appIconUrl
+                sourceSize: Qt.size(72, 72)
+                smooth: true
+            }
+            Item { width: 1; height: 4 }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: "GoblinRecorder"
+                color: "#E6ECF5"
+                font.family: "Chakra Petch"
+                font.weight: Font.DemiBold
+                font.pixelSize: 20
+            }
+            G.FadeText {
+                id: v2State
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                value: !win.st.service ? "tjänsten är av" : win.st.current ? "● spelar in" : win.st.waiting ? "sparar filmen …" : "redo"
+                color: win.st.current ? "#E5534B" : !win.st.service ? "#D29922" : "#5C6880"
+                font.family: "IBM Plex Sans"
+                font.weight: win.st.current ? Font.DemiBold : Font.Normal
+                font.pixelSize: G.Type.small
+                SequentialAnimation on opacity {
+                    running: !!win.st.current
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 0.45; duration: 700 }
+                    NumberAnimation { to: 1; duration: 700 }
+                    onRunningChanged: if (!running) v2State.opacity = 1
+                }
+            }
+            Item { width: 1; height: 8 }
+            MenuLamp {
+                label: "WoW"
+                value: win.st.wow ? "kör" : "av"
+                tone: win.st.wow ? "#3FB950" : "#2A3852"
+            }
+            MenuLamp {
+                label: "Stridslogg"
+                value: !win.st.wow ? "–" : win.st.logging ? (win.st.logDelay !== null && win.st.logDelay !== undefined
+                       ? "skrivs (" + Math.round(win.st.logDelay) + " s sen)" : "skrivs") : "av"
+                tone: !win.st.wow ? "#2A3852" : win.st.logging ? "#3FB950" : "#D29922"
+            }
+            MenuLamp {
+                visible: !!win.cfg.cs2
+                label: "CS2"
+                value: !win.st.cs2 ? "av" : Date.now() / 1000 - (win.st.cs2Last || 0) < 30 ? "kör" : "skickar inget"
+                tone: !win.st.cs2 ? "#2A3852" : Date.now() / 1000 - (win.st.cs2Last || 0) < 30 ? "#3FB950" : "#D29922"
+            }
+            MenuLamp {
+                label: "OBS"
+                value: ({ connected: "redo", stopped: "av", "no-ws": "behöver startas om", missing: "saknas", error: "svarar inte" })[win.st.obs] || "–"
+                tone: win.st.obs === "connected" ? "#3FB950" : win.st.obs === "stopped" ? "#2A3852" : "#D29922"
+            }
+        }
+    }
+    // The top bar: the page's name with Klassisk's state line under it, the OBS buttons at the right
+    Rectangle {
+        id: v2Top
+        visible: win.v2
+        readonly property var titles: ({ "videos": "Inspelningar", "wowstats": "WoW Stats", "cs2stats": "CS2 Stats",
+                                         "settings": "Inställningar" })
+        x: win.v2SideW
+        width: parent.width - x
+        height: win.v2TopH
+        color: win.softColor
+        Rectangle { visible: !win.glassOn; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
+        Column {
+            anchors { left: parent.left; leftMargin: 24; right: v2Actions.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
+            spacing: 2
+            Text {
+                text: v2Top.titles[win.tab] || ""
+                color: "#E6ECF5"
+                font.family: "Chakra Petch"
+                font.weight: Font.DemiBold
+                font.pixelSize: 20
+            }
+            G.FadeText {
+                width: parent.width
+                elide: Text.ElideRight
+                value: win.stateLine()
+                color: "#8B98AD"
+                font.family: "IBM Plex Sans"
+                font.pixelSize: G.Type.small
+            }
+        }
+        // Klassisk's buttons at the top right, the same ones
+        Row {
+            id: v2Actions
+            anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+            spacing: 10
+            FlatButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !win.st.service
+                text: "Starta inspelningstjänsten"
+                onClicked: backend.startService()
+            }
+            FlatButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: win.st.obs === "connected" && win.st.screen === false
+                primary: true
+                text: "Välj skärm"
+                onClicked: backend.pickScreen()
+            }
+            FlatButton {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: win.st.audioPlugin === false && win.st.obs !== "missing"
+                text: "Hämta ljudtillägget"
+                onClicked: backend.installAudioPlugin()
+            }
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10
+                rightPadding: 6
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Starta OBS när spelet startar"
+                    color: "#8B98AD"
+                    font.family: "IBM Plex Sans"
+                    font.pixelSize: G.Type.small
+                }
+                ToggleSwitch {
+                    anchors.verticalCenter: parent.verticalCenter
+                    on: !!win.cfg.autoStartObs
+                    onToggled: win.set("autoStartObs", !win.cfg.autoStartObs)
+                }
+                HoverTip { tip: "OBS startas dolt i systemfältet så fort WoW eller CS2 startar – redo till första pullen eller matchen." }
+            }
+            FlatButton {
+                anchors.verticalCenter: parent.verticalCenter
+                primary: win.st.obs !== "connected"
+                enabledState: win.st.obs !== "missing" && win.st.obs !== "connected" && !win.st.recording
+                text: win.st.obs === "no-ws" || win.st.obs === "error" ? "Starta om OBS"
+                    : win.st.obs === "connected" ? "OBS är igång" : "Starta OBS"
+                onClicked: win.st.obs === "no-ws" || win.st.obs === "error" ? backend.restartObs() : backend.startObs()
             }
         }
     }
@@ -1142,7 +1366,7 @@ Window {
     Item {
         id: videosPage
         visible: win.tab === "videos"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: parent.bottom }
 
         Column {
             visible: win.videos.length === 0
@@ -2368,7 +2592,7 @@ Window {
         id: wowPage
         FastWheel { flick: wowPage }
         visible: win.tab === "wowstats"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: parent.bottom }
         contentHeight: wowCol.height + 64
         // a big window (full screen) makes everything bigger instead of a narrow strip to the left
         clip: true
@@ -2854,7 +3078,7 @@ Window {
         id: cs2Page
         FastWheel { flick: cs2Page }
         visible: win.tab === "cs2stats"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: parent.bottom }
         contentHeight: cs2Col.height + 64
         // a big window (full screen) makes everything bigger instead of a narrow strip to the left
         clip: true
@@ -3229,7 +3453,7 @@ Window {
         id: settingsView
         FastWheel { flick: settingsView }
         visible: win.tab === "settings"
-        anchors { left: parent.left; right: recordPanel.left; top: header.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: recordPanel.left; top: header.bottom; bottom: parent.bottom }
         contentHeight: settingsCol.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
