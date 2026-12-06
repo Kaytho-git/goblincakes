@@ -41,6 +41,7 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 9. **v2 ska fungera som Klassisk.** Sortering, menyer och genvägar finns kvar. Bara utseendet byts.
 
 ## 4. Så provas det
+- **GoblinAmp:** `python3 tools/shoot-amp.py <mapp> play:<json> pl:<json> shot:…` – påhittad musik och spellista, inget riktigt läses. `AMPLOOK=v2|klassisk`. Ett litet fönster: `G.V2Glass { fillMode: Image.PreserveAspectCrop }`.
 - **GoblinShare:** `python3 tools/shoot-share.py <mapp> status:<json> shot:…` – fönstret med påhittad status (datorer, beställningar, historik) i stället för tjänstens, `chat:<fp>` + `cset:messages=<json>` + `cshot:` för chattfönstret. `SHARELOOK=v2|klassisk`, `LOOK=levande|platt`.
 - **Bilder:** `python3 tools/shoot-ai.py <mapp> view:… shot:…` (stegen står överst i skriptet). Det körs offscreen på kopior av inställningarna och chattarna. Ta v2 liggande och stående (`SCREEN=1080x1920`). För långa sidor: `SCREEN=1920x2200 W=1920 H=2100`.
 - **Klassisk pixel-lik:** samma bilder före och efter (`git stash` / `git stash pop`), jämförda med `ImageChops.difference(...).getbbox()`. Bara markörens blink och "Repo <hash>"-raderna får skilja. Jämför med stash, inte med äldre bilder, för chattarna och kartan ändras under tiden.

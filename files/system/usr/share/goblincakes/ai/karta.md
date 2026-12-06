@@ -612,6 +612,11 @@ Ord: goblinamp, amp, musikspelare, winamp, spotify, spellista, låtar, mediatang
   egna listor = .m3u8 i ~/.local/share/goblincakes/amp/spellistor (förr ~/Musik/Spellistor – kopieras dit en gång).
 - Egen musik hörs inte: kolla mixern (`pactl list sink-inputs`, strömmen GoblinAmp / nod goblin-amp, "Mute").
   GoblinAmp håller den avstängd bara vid 0 % – en avstängning från mixern slås på igen direkt (pactl subscribe).
+- GoblinAmp v2 (6 dec) – ett eget utseende ("skinn"), valbart i Config → Inställningar → Utseende → "GoblinAmp v2" (filen
+  ~/.config/goblincakes/amp-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova
+  utan att ändra valet: `GOBLIN_AMP_LOOK=v2 goblin-amp`). Samma knappar och tangenter, men utan ramar, och med Stil:
+  Levande skrivbordets bild som glas bakom (också upprullat och i den lossade spellistan; samma suddade kopia som
+  Dashboard v2). Glaset saknas → Stil är Platt eller ingen skrivbordsbild. Filen: amp/Main.qml (win.v2).
 
 ## GoblinShare
 Ord: goblinshare, share, dela, skicka fil, ta emot, localsend, airdrop, filer till telefonen, filer mellan datorerna
