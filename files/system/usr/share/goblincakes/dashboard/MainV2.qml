@@ -189,11 +189,12 @@ DashWindow {
             x: Math.round((parent.width - 1 - width) / 2)
             y: 10
         }
-        Rectangle { y: 56; width: parent.width - 1; height: 1; color: "#1A2438" }
+        // on the same row as the search line's (y 55) and to the seam – the user 6 Dec saw it 1 px lower with a gap
+        Rectangle { y: 55; width: parent.width; height: 1; color: "#1A2438" }
         Profile {
             id: profileBox
             win: dash
-            y: 57
+            y: 56
             width: parent.width - 1
             height: implicitHeight
             G.Rise { order: 0; trigger: win.opened }
