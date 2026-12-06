@@ -59,6 +59,22 @@ Window {
     // v2: a box (the display, the title) is a faint light lift without a frame, as V2Tile; a bar's track a little more
     function tile(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.045) : c; }
     function track(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    // v2: a field (a list's name, the filter) – a little of the menu's tone on the glass, a faint lift without it
+    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
+    // v2: a list row – chosen accent.dim, under the mouse a faint lift, the playing one fainter; the accent line at
+    // the left under the mouse and on the chosen (recipe rules 3–4)
+    function rowTone(hot, chosen, playing) {
+        return chosen ? accent.dim : hot ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : playing ? Qt.rgba(0.9, 0.93, 0.96, 0.045) : "transparent";
+    }
+    // v2: the accent line at the left where the frame was (a field being written in, a message, a row under the mouse)
+    component V2Edge: Rectangle {
+        property bool on: true
+        visible: win.v2 && on
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 2
+        color: accent.color
+        z: 3
+    }
     G.V2Glass { id: glassBg; on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }
 
     property bool shade: false          // rolled up to the title line (double-click on it)
@@ -662,8 +678,8 @@ Window {
             y: 0
             width: parent.width - 2
             height: plArea.height - 1
-            Rectangle { anchors.fill: parent; color: "#0B1018" }
-            Rectangle { width: parent.width; height: 1; color: "#1E2A40" }
+            Rectangle { anchors.fill: parent; color: win.v2 ? "transparent" : "#0B1018" }   // v2: the glass
+            Rectangle { visible: !win.v2; width: parent.width; height: 1; color: "#1E2A40" }
             Row {
                 x: 6; y: 5
                 spacing: 3
@@ -852,9 +868,10 @@ Window {
                     Rectangle {
                         width: 210
                         height: 20
-                        color: "#07090D"
-                        border.width: 1
+                        color: win.v2 ? win.fieldTone : "#07090D"
+                        border.width: win.v2 ? 0 : 1
                         border.color: nameInput.activeFocus ? accent.color : "#1E2A40"
+                        V2Edge { on: nameInput.activeFocus }   // v2: writing = the accent line at the left
                         TextInput {
                             id: nameInput
                             anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
@@ -910,7 +927,9 @@ Window {
                         readonly property bool playingList: !isTrack && r.id === "now" && !!win.st.local && win.playing
                         width: localView.width
                         height: 18
-                        color: picked ? accent.dim : lrowArea.containsMouse ? "#16203A" : current ? "#12203A" : "transparent"
+                        color: win.v2 ? win.rowTone(lrowArea.containsMouse, picked, current)
+                             : picked ? accent.dim : lrowArea.containsMouse ? "#16203A" : current ? "#12203A" : "transparent"
+                        V2Edge { on: lrow.picked || lrowArea.containsMouse }
                         Text {
                             x: 4
                             width: parent.width - 60 - (listTools.visible ? listTools.width : 0)
@@ -1038,8 +1057,9 @@ Window {
                         anchors.fill: parent
                         visible: parent.containsDrag
                         color: "#C0101828"
-                        border.width: 1
+                        border.width: win.v2 ? 0 : 1
                         border.color: accent.color
+                        V2Edge {}
                         Text {
                             anchors.centerIn: parent
                             text: localPane.entry && localPane.listId !== "library"
@@ -1058,8 +1078,9 @@ Window {
                     anchors { left: parent.left; right: parent.right; bottom: localFoot.top; margins: 6 }
                     height: localBusy.implicitHeight + 10
                     color: "#12203A"
-                    border.width: 1
+                    border.width: win.v2 ? 0 : 1
                     border.color: accent.dim
+                    V2Edge {}   // v2: the accent line at the left instead of the frame
                     Text {
                         id: localBusy
                         anchors { fill: parent; margins: 5 }
@@ -1087,9 +1108,10 @@ Window {
                         visible: !!localPane.entry
                         width: 112
                         height: 20
-                        color: "#07090D"
-                        border.width: 1
+                        color: win.v2 ? win.fieldTone : "#07090D"
+                        border.width: win.v2 ? 0 : 1
                         border.color: localFilter.activeFocus ? accent.color : "#1E2A40"
+                        V2Edge { on: localFilter.activeFocus }   // v2: writing = the accent line at the left
                         TextInput {
                             id: localFilter
                             anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
@@ -1302,8 +1324,8 @@ Window {
                     { text: "Logga ut", act: () => amp.signOut() }]), x, y);
             }
 
-            Rectangle { anchors.fill: parent; color: "#0B1018" }
-            Rectangle { width: parent.width; height: 1; color: "#1E2A40" }
+            Rectangle { anchors.fill: parent; color: win.v2 ? "transparent" : "#0B1018" }   // v2: the glass
+            Rectangle { visible: !win.v2; width: parent.width; height: 1; color: "#1E2A40" }
 
             // The header: SPELLISTA / ◀ the list's name
             Item {
@@ -1391,9 +1413,10 @@ Window {
                 Rectangle {
                     width: 210
                     height: 20
-                    color: "#07090D"
-                    border.width: 1
+                    color: win.v2 ? win.fieldTone : "#07090D"
+                    border.width: win.v2 ? 0 : 1
                     border.color: spNameInput.activeFocus ? accent.color : "#1E2A40"
+                    V2Edge { on: spNameInput.activeFocus }   // v2: writing = the accent line at the left
                     TextInput {
                         id: spNameInput
                         anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
@@ -1467,9 +1490,10 @@ Window {
                     Rectangle {
                         width: 230
                         height: 22
-                        color: "#07090D"
-                        border.width: 1
+                        color: win.v2 ? win.fieldTone : "#07090D"
+                        border.width: win.v2 ? 0 : 1
                         border.color: clientInput.activeFocus ? accent.color : "#1E2A40"
+                        V2Edge { on: clientInput.activeFocus }   // v2: writing = the accent line at the left
                         TextInput {
                             id: clientInput
                             anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
@@ -1521,7 +1545,9 @@ Window {
                     width: plView.width
                     height: 18
                     readonly property bool plain: kind === "head"   // a heading in a genre view: not clickable
-                    color: dragged ? accent.dim : rowArea.containsMouse && kind !== "more" && !plain ? "#16203A" : current ? "#12203A" : "transparent"
+                    color: win.v2 ? win.rowTone(rowArea.containsMouse && kind !== "more" && !plain, dragged, current)
+                         : dragged ? accent.dim : rowArea.containsMouse && kind !== "more" && !plain ? "#16203A" : current ? "#12203A" : "transparent"
+                    V2Edge { on: rowItem.dragged || (rowArea.containsMouse && rowItem.kind !== "more" && !rowItem.plain) }
                     // The cover fetched while the row is shown (same size as coverTip's, so its cache has it): on
                     // hover it was fetched only after the wait and was seldom there the first time (30 Oct)
                     Image {
@@ -1674,8 +1700,9 @@ Window {
                 anchors { left: parent.left; right: parent.right; bottom: plFoot.top; margins: 6 }
                 height: busyText.implicitHeight + 10
                 color: win.pl.message && !win.pl.busy ? "#2A1418" : "#12203A"
-                border.width: 1
+                border.width: win.v2 ? 0 : 1
                 border.color: win.pl.message && !win.pl.busy ? accent.error : accent.dim
+                V2Edge { color: win.pl.message && !win.pl.busy ? accent.error : accent.color }
                 Text {
                     id: busyText
                     anchors { fill: parent; margins: 5 }
@@ -1703,9 +1730,10 @@ Window {
                     id: filterBox
                     width: plPanel.searching || plPanel.home ? parent.width - 30 : 150
                     height: 20
-                    color: "#07090D"
-                    border.width: 1
+                    color: win.v2 ? win.fieldTone : "#07090D"
+                    border.width: win.v2 ? 0 : 1
                     border.color: plFilter.activeFocus ? accent.color : "#1E2A40"
+                    V2Edge { on: plFilter.activeFocus }   // v2: writing = the accent line at the left
                     TextInput {
                         id: plFilter
                         anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
@@ -2107,6 +2135,7 @@ Window {
         minimumWidth: 300
         minimumHeight: 200
         color: "#0B1018"
+        G.V2Glass { on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }   // v2: the glass, as GoblinAmp's
         onWidthChanged: plSizeSave.restart()
         onHeightChanged: plSizeSave.restart()
         Timer { id: plSizeSave; interval: 600; onTriggered: if (plWin.visible) amp.setPlSize(plWin.width, plWin.height) }
@@ -2119,6 +2148,7 @@ Window {
         Shortcut { sequence: "B"; onActivated: amp.control("next") }
 
         Rectangle {
+            visible: !win.v2   // v2: no frame
             anchors.fill: parent
             color: "transparent"
             border.width: 1
@@ -2129,7 +2159,7 @@ Window {
             x: 1; y: 1
             width: parent.width - 2
             height: 20
-            color: "#05070A"
+            color: win.v2 ? "transparent" : "#05070A"
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -2169,7 +2199,7 @@ Window {
                         required property var modelData
                         width: modelData[1] === "attach" ? ptbText.implicitWidth + 12 : 18
                         height: 14
-                        color: ptbArea.containsMouse ? (modelData[1] === "close" ? "#A4262C" : "#16203A") : "transparent"
+                        color: ptbArea.containsMouse ? (modelData[1] === "close" ? "#A4262C" : win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.14) : "#16203A") : "transparent"
                         Text {
                             id: ptbText
                             anchors.centerIn: parent
