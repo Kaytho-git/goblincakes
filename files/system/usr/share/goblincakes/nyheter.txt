@@ -1,3 +1,4 @@
+2026-12-06  Goblin AI: i terminalen syns det du själv skriver till Claude Code nu i din accentfärg i stället för en grå rand.
 2026-12-06  Goblin AI: modellistan i snabbfrågan (Meta+§) var genomskinlig, så att spelet eller sidan bakom syntes rakt igenom. Nu är den tät igen.
 2026-12-06  Glasets toning: i Config → Inställningar → Utseende (med Stil: Levande) finns ett reglage för hur mycket som syns genom glaset i v2-programmen – från mer glas till mer täckt. De öppna fönstren ändras medan du drar.
 2026-12-06  v2-programmen: byter du till v2 i Config medan GoblinRecorder eller GoblinAmp ligger gömd i systemfältet startar den om sig själv och får det äkta glaset direkt. Är fönstret öppet kommer en rad längst ner – "Starta om för glaset" – så att inget avbryts mitt i.

@@ -65,6 +65,23 @@ const theme = {
   brightBlue: "#82A9F5", brightMagenta: "#CBACF7", brightCyan: "#7CDDF0", brightWhite: "#FFFFFF"
 };
 
+// Your own lines in accent (6 Dec, the user: the grey bar behind what you write "ser inte så bra ut" – accent, following
+// GOBLINCAKES, Klassisk too): Claude Code paints its user messages rgb(55,55,55) (hover rgb(70,70,70), its dark
+// theme) – those two colours become the accent over the window's dark tone, opaque (no glass behind the bar).
+function mixAccent(part) {
+  const h = accent.replace("#", ""), base = [11, 16, 24];
+  return base.map((b, i) => Math.round(b + (parseInt(h.substr(i * 2, 2), 16) - b) * part)).join(";");
+}
+const ownBg = { "55;55;55": mixAccent(0.24), "70;70;70": mixAccent(0.34) };
+const carry = {};           // id → the end of a colour code cut between two pieces of output
+function tint(id, text) {
+  text = (carry[id] || "") + text;
+  const cut = text.match(/\x1b(\[[0-9;]*)?$/);
+  carry[id] = cut ? cut[0] : "";
+  if (cut) text = text.slice(0, -cut[0].length);
+  return text.replace(/([\[;])48;2;(55;55;55|70;70;70)(?=[;m])/g, (m, pre, c) => pre + "48;2;" + ownBg[c]);
+}
+
 let terms = null;           // ptyterm.Terminals
 const tabs = {};            // id → {term, fit, el}
 const early = {};           // output that came before open() answered
@@ -295,6 +312,7 @@ window.addEventListener("resize", () => { if (tabs[current]) tabs[current].fit.f
 new QWebChannel(qt.webChannelTransport, ch => {
   terms = ch.objects.terms;
   terms.output.connect((id, text) => {
+    text = tint(id, text);
     if (tabs[id]) { tabs[id].term.write(text); watch(id); }
     else early[id] = (early[id] || "") + text;
   });
