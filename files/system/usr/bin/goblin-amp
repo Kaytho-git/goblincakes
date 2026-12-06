@@ -613,7 +613,7 @@ class Amp(QObject):
         if self._pl["open"] and self._pl["signedIn"]:
             QTimer.singleShot(0, self.refreshLists)
         # GoblinAmp v2 (6 Dec): Config → Utseende writes amp-utseende – the open window follows within a few seconds
-        self._look_seen = self.uiLook
+        self._look_seen = self._look_key()
         self._glass = None
         self.look_timer = QTimer(self, interval=3000, timeout=self._check_look)
         self.look_timer.start()
@@ -629,8 +629,17 @@ class Amp(QObject):
         from goblinapp import ui_look  # noqa: PLC0415
         return ui_look("amp-utseende", "GOBLIN_AMP_LOOK")
 
+    def _look_key(self):
+        """Klassisk/v2 and Platt/Levande – a change of either may need a new start for the glass (glassRestart)."""
+        try:
+            import accent  # noqa: PLC0415
+            living = accent.look_id() == "levande"
+        except Exception:  # noqa: BLE001
+            living = False
+        return (self.uiLook, living)
+
     def _check_look(self):
-        now = self.uiLook
+        now = self._look_key()
         if now != self._look_seen:
             self._look_seen = now
             self.uiLookChanged.emit()
@@ -643,7 +652,9 @@ class Amp(QObject):
     @Property(bool, notify=uiLookChanged)
     def glassRestart(self):
         """v2 but the windows were made before it (not see-through): the glass needs a new start (G.V2Restart)."""
-        return self.uiLook == "v2" and not ALPHA_WINDOW
+        # Also v2 started in Stil: Platt and Levande chosen later (6 Dec, the user: only GoblinAmp "spökade"): drawn by
+        # the CPU, which KWin's blur doesn't reach – the glass went on and off until GoblinAmp was started again
+        return self.uiLook == "v2" and (not ALPHA_WINDOW or (self._look_seen[1] and not GPU_DRAWN))
 
     @Slot()
     def restartForGlass(self):
@@ -706,7 +717,7 @@ class Amp(QObject):
         if win is None or not win.isVisible():
             return
         from goblinapp import blur_behind  # noqa: PLC0415
-        if not (self._want_glass and ALPHA_WINDOW):
+        if not (self._want_glass and ALPHA_WINDOW and GPU_DRAWN):   # CPU-drawn: the picture glass until a new start
             if self._real_glass:
                 blur_behind(win, False)
                 self._real_glass = False
@@ -2065,6 +2076,7 @@ sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "sha
 from goblinapp import cached_qml  # noqa: E402
 
 ALPHA_WINDOW = False   # the windows were made see-through (v2 at the start) – real glass possible
+GPU_DRAWN = False      # drawn by the GPU (v2 + Levande at the start) – KWin's blur reaches only such a window
 
 
 def _real_glass_wanted():
@@ -2090,8 +2102,11 @@ def main():
     QSurfaceFormat.setDefaultFormat(fmt)
     # v2 in Stil: Levande at the start: drawn by the GPU instead – KWin's blur doesn't reach a window the CPU draws
     # (proved 6 Dec: the desktop almost sharp behind it); ~45 MB more on the GPU, only with that choice (the user: A)
+    global GPU_DRAWN
     if "QT_QUICK_BACKEND" not in os.environ and not _real_glass_wanted():
         QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
+    else:
+        GPU_DRAWN = os.environ.get("QT_QUICK_BACKEND", "") != 'software'
     app = QApplication(sys.argv[:1])   # Widgets for the system tray's menu
     app.setApplicationName("goblin-amp")
     app.setApplicationDisplayName("GoblinAmp")

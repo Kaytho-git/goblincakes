@@ -1111,7 +1111,15 @@ def glass_picture(path):
     px = _box_blur(px, w, h, 3)
     blurred = QImage(bytes(px), w, h, w * 3, QImage.Format_RGB888).copy()
     out.parent.mkdir(parents=True, exist_ok=True)
-    for old in out.parent.glob("glass-*.png"):   # only the newest picture's copy is kept
+    # the four newest copies are kept (6 Dec): one per screen – keeping only the newest, a window on the other screen
+    # lost its picture (GoblinAmp went dark) when another program made the copy for its own screen
+    def made(f):
+        try:
+            return f.stat().st_mtime
+        except OSError:   # another program removed it just now
+            return 0
+    olds = sorted(out.parent.glob("glass-*.png"), key=made, reverse=True)
+    for old in olds[3:]:
         old.unlink(missing_ok=True)
     tmp = out.with_suffix(".tmp.png")
     if not blurred.save(str(tmp)):
