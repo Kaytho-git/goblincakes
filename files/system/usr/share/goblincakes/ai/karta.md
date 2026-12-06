@@ -349,7 +349,10 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   ~/.config/goblincakes/ai-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova utan att
   ändra valet: `GOBLIN_AI_LOOK=v2 goblin-ai`). En meny till vänster (din bild, Svar, Historia, Projekt, Lär dig koda, Terminal,
   Kommandon, Modeller, Inställningar), ett toppfält (sidans namn, kvotringen, Stäng chatten, + Ny chatt) och med Stil: Levande
-  skrivbordets bild som glas bakom (samma suddade kopia som Dashboard v2, ~/.cache/goblincakes/dashboard). Historia = alla chattar
+  äkta glas (6 dec): fönstret genomskinligt och KWins oskärpa suddar det som ligger bakom (goblinapp.blur_behind; bara om
+  v2 var valt när Goblin AI startade – byte till v2 medan det är öppet ger bildglaset tills nästa start). Popuperna är då
+  täta (#131B28). Utan KWins oskärpa: bildglaset, skrivbordsbilden för skärmen fönstret står på (följer med till den andra
+  skärmen; samma suddade kopior som Dashboard v2, ~/.cache/goblincakes/dashboard). Historia = alla chattar
   per projekt (i Klassisk: CHATTAR). Filerna: ai/Main.qml (win.v2) + ai/V2*.qml. Glaset saknas → Stil är Platt eller ingen
   skrivbordsbild; terminalen svart på glaset → terminal/index.html (xterm-viewport ska vara genomskinlig).
 - Ett /planering-steg som visar "Kontrollerar svaret – fel (saknar sammanfattning …)" fast verktyget sa "Sparade …": det var kontrollen, inte steget – kolla att filen finns (ls) och säg att steget gick. Planeringsturer (`plan`) hoppar över felsöknings­kontrollerna (7 nov).

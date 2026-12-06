@@ -21,9 +21,12 @@ Window {
     onActiveChanged: backend.setWindowActive(active)
     onVisibleChanged: backend.setWindowVisible(visible)
     title: "Goblin AI"
-    color: "#07090D"
-    // v2 in Levande: the desktop's picture small and blurred (backend.glass – Dashboard v2's copy), darkened, behind all
-    G.V2Glass { id: glassBg; on: win.glassOn; source: backend.glass }   // qml/Goblin since GoblinShare v2
+    // real glass (6 Dec): see-through, KWin blurs what lies behind (backend.realGlass); else dark as before
+    color: backend.realGlass ? "transparent" : "#07090D"
+    onScreenChanged: backend.screenMoved()
+    // v2 in Levande: the picture glass (backend.glass – the window's screen's), darkened, behind all; with real glass
+    // only the tone (real: the picture hidden)
+    G.V2Glass { id: glassBg; on: win.glassOn; real: backend.realGlass; source: backend.glass }   // qml/Goblin since GoblinShare v2
     // Running terminals (the TERMINAL tab) end with the window: the first close only warns
     property bool closeAnyway: false
     onClosing: close => {
@@ -48,7 +51,9 @@ Window {
     readonly property bool v2: backend.uiLook === "v2"
     // Config can switch while the window is open: the pages only v2 has (Projekt, Kommandon, Modeller) → Svar
     onV2Changed: if (!v2 && ["projects", "commands", "models"].indexOf(view) >= 0) view = "chat"
-    readonly property bool glassOn: v2 && typeof look !== "undefined" && !!look && look.living === true && backend.glass !== ""
+    readonly property bool glassWanted: v2 && typeof look !== "undefined" && !!look && look.living === true
+    onGlassWantedChanged: backend.wantGlass(glassWanted)
+    readonly property bool glassOn: glassWanted && (backend.realGlass || backend.glass !== "")
     readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
     readonly property int v2SideW: portrait ? 64 : 260   // a standing window: the menu's icons only
     readonly property int v2TopH: 56
@@ -646,6 +651,7 @@ Window {
     ListModel { id: chatModel }
 
     Component.onCompleted: {
+        backend.wantGlass(glassWanted);
         backend.setWindowVisible(visible);
         reload();
         history = JSON.parse(backend.inputHistory());
@@ -1658,7 +1664,8 @@ Window {
         // v2: a popup (the folder menu, /-list, model menu …) has no frame – a thin accent line on top instead (5 Dec)
         // v2 on the glass: a popup shows the glass under it, as the menu at the left, a little darker (the user 5 Dec:
         // "har inte glass look. Den kan följa samma mörka som ytterramen har med accenten kvar i top") – first in it
-        component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn; tone: win.softColor; zoom: zoomRoot.zoom }
+        // real glass: no picture to show under a popup – its own tight tone (win.solid) as it is (the user 6 Dec, a)
+        component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn && !backend.realGlass; tone: win.softColor; zoom: zoomRoot.zoom }
         component V2PopTop: G.V2PopTop { visible: win.v2 }
         component PanelRow: Rectangle {
             id: prow

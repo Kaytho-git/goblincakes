@@ -6,15 +6,17 @@ import QtQuick
 Item {
     property bool on: false
     property string source
-    property int fillMode: Image.Stretch   // GoblinAmp: PreserveAspectCrop (a small window, rolled up a thin strip)
+    property int fillMode: Image.Stretch
+    property bool real: false   // real glass (KWin's blur behind the window, 6 Dec): only the tone, no picture   // GoblinAmp: PreserveAspectCrop (a small window, rolled up a thin strip)
     anchors.fill: parent
     z: -1
     visible: on
     Image {
+        visible: !parent.real
         anchors.fill: parent
         fillMode: parent.fillMode
         smooth: true
-        source: parent.on && parent.source !== "" ? "file://" + parent.source : ""
+        source: parent.on && !parent.real && parent.source !== "" ? "file://" + parent.source : ""
     }
     Rectangle { anchors.fill: parent; color: "#07090D"; opacity: 0.62 }
 }
