@@ -499,7 +499,7 @@ Window {
 
     component ToggleSwitch: G.ToggleSwitch {}
 
-    component FlatScrollBar: G.FlatScrollBar { margin: 4 }
+    component FlatScrollBar: G.FlatScrollBar { margin: 4; trackColor: win.v2 ? win.track("") : "#0E1420" }   // v2: a faint lift, not darker than the menu
 
     component SectionTitle: G.SectionTitle {}
 
@@ -1241,8 +1241,9 @@ Window {
         visible: win.tab === "settings"
         anchors { right: parent.right; top: header.bottom; bottom: parent.bottom }
         width: 268
-        color: "#0B1018"
-        Rectangle { anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: 1; color: "#1E2A40" }
+        // v2: the left menu's tone, its line only without the glass (recipe rules 1–2)
+        color: win.v2 ? win.softColor : "#0B1018"
+        Rectangle { visible: !win.v2 || !win.glassOn; anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: 1; color: win.v2 ? "#1A2438" : "#1E2A40" }
 
         Flickable {
             id: recordFlick
@@ -3843,8 +3844,8 @@ Window {
                     G.Light {}
                     width: Math.min(620, settingsCol.width - 360)
                     height: 40
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.v2 ? win.fieldTone : "#0E1420"   // v2: a field without a frame
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#2A3852"
                     Text {
@@ -3927,8 +3928,8 @@ Window {
                 Rectangle {
                     G.Light {}
                     anchors.fill: parent
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.v2 ? win.fieldTone : "#0E1420"   // v2: no frame
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                 }
