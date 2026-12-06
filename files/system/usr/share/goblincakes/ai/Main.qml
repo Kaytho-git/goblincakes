@@ -1670,6 +1670,13 @@ Window {
         // v2: a settings card has no frame – an accent border (a key in, installed) becomes a line on the left, as the tiles
         component V2Edge: Rectangle {
             visible: win.v2 && !!parent && Qt.colorEqual(parent.border.color, accent.color)
+            // reading a border the box never had makes a "transparent" box a hole (Qt 6.11, as qml/Goblin/Light.qml)
+            function noHole() {
+                if (parent && parent.border !== undefined && parent.border.width === 1 && Qt.colorEqual(parent.border.color, "#000000"))
+                    parent.border.width = 0;
+            }
+            Component.onCompleted: noHole()
+            onParentChanged: noHole()
             width: 3
             height: parent ? parent.height : 0
             color: accent.color

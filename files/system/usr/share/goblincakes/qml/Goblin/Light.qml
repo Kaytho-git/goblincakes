@@ -15,6 +15,16 @@ Item {
     property bool hovered: false
     readonly property bool lit: living && !!box && box.border !== undefined && box.border.width > 0
                                 && Qt.colorEqual(box.border.color, accent.color)
+    // Qt 6.11 (6 Dec): reading .border on a Rectangle that never had one gives it Qt's own pen (1 px black), and a
+    // "transparent" box with that pen is drawn as a hole through the window (the model list in Goblin AI's quick
+    // question). Such a pen is set to 0 at once – a box with a border of its own is left alone.
+    function noHole() {
+        if (box && box.border !== undefined && box.border.width === 1 && Qt.colorEqual(box.border.color, "#000000"))
+            box.border.width = 0;
+    }
+    Component.onCompleted: noHole()
+    onLivingChanged: noHole()
+    onBoxChanged: noHole()
     width: box ? box.width : 0
     height: box ? box.height : 0
     visible: living
