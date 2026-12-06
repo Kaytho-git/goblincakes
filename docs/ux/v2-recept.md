@@ -25,6 +25,9 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 ### Äkta glas (6 dec – Dashboard v2 först)
 `goblinapp.blur_behind(window, True, done)` ber KWin sudda det som ligger bakom fönstret. Fönstret måste vara genomskinligt (`QQuickWindow.setDefaultAlphaBuffer(True)` före laddningen, genomskinlig färg). Anropa igen vid varje show. Utan KWins blur: bildglaset från fönstrets skärm (`dash.wallpaper(goblinapp.screen_index(win))`). Mönstret: goblin-dashboard `apply_glass`. Detaljerna: anteckningarna "Äkta glas".
 
+### Glasets toning (6 dec)
+Varje mörk ton över glaset går genom `win.glassA(bas)` (fönstrets funktion) eller `Glass.a(bas, look)` (`import "../qml/Goblin/glass.js" as Glass`) – aldrig en fast alfa. Basen är värdet vid 62 % (som förut); Config → Utseende → Glasets toning (15–85 %, `~/.config/goblincakes/glas`, `look.glass`) skalar alla i samma proportion, högst 0,95. Popupernas täta `solid()` (#131B28) skalas inte. Prov: `shoot-ai.py … wfile:glas=15 wait:800 shot:…`.
+
 ### Delat i qml/Goblin sedan GoblinShare v2 (6 dec) – använd dem, kopiera inte
 - `G.V2Menu` (GoblinRecorder v2, 6 dec): menyn till vänster utan Goblin AI:s egna delar – `rows [{name,to,icon}]`, `current`, `onPicked`, `profile: Column { … }` (programmets bild, namn och läge), `foot`, `compact`. Använd den i nästa program med meny.
 - `G.V2Button`, `G.V2Tile`, `G.V2Glass { id: glassBg; on: win.glassOn; source: backend.glass }` (lägg `z: -0.5` om fönstret har `G.Backdrop {}` – annars ritas Backdrop över glaset), `G.V2PopGlass { glass; on; tone; zoom }`, `G.V2PopTop`. Goblin AI:s egna V2Button/V2Tile är tunna omslag.

@@ -2,6 +2,7 @@
 // blurred (Dashboard v2's dash.glass_picture), darkened, behind the whole window – first in it with z: -1.
 //   G.V2Glass { id: glassBg; on: win.glassOn; source: backend.glass }
 import QtQuick
+import "glass.js" as Glass
 
 Item {
     property bool on: false
@@ -18,5 +19,5 @@ Item {
         smooth: true
         source: parent.on && !parent.real && parent.source !== "" ? "file://" + parent.source : ""
     }
-    Rectangle { anchors.fill: parent; color: "#07090D"; opacity: 0.62 }
+    Rectangle { anchors.fill: parent; color: "#07090D"; opacity: Glass.a(0.62, typeof look !== "undefined" ? look : null) }   // Glasets toning (6 Dec)
 }

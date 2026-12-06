@@ -1,4 +1,5 @@
 // A flat slider 0–100 (no Qt Quick Controls) – SNABBREGLAGE's volume and microphone (Dashboard v2 step 2, 5 Dec).
+// In qml/Goblin since 6 Dec (Config → Utseende → Glasets toning uses it too).
 // Dragging moves it at once; `moved(percent)` is sent while dragging (at most every 120 ms) and on release.
 import QtQuick
 

@@ -2,12 +2,13 @@
 // 5 Dec: "Den kan följa samma mörka som ytterramen har med accenten kvar i top") – first in the popup.
 //   G.V2PopGlass { glass: glassBg; on: win.glassOn; tone: win.softColor; zoom: zoomer.zoom }
 import QtQuick
+import "glass.js" as Glass
 
 Item {
     id: popGlass
     property Item glass       // the window's G.V2Glass
     property bool on: false
-    property color tone: Qt.rgba(0.043, 0.063, 0.094, 0.42)
+    property color tone: Qt.rgba(0.043, 0.063, 0.094, Glass.a(0.42, typeof look !== "undefined" ? look : null))
     property real zoom: 1     // read again when the window's zoom changes
     readonly property Item box: parent
     visible: on && !!box && box.visible && !!glass

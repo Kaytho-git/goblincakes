@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Dialogs
 import "../graph" as GG
 import "../qml/Goblin" as G
+import "../qml/Goblin/glass.js" as Glass
 
 Window {
     id: win
@@ -66,7 +67,7 @@ Window {
     function tile(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.045) : c; }
     function track(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     // v2: a field (a list's name, the filter) – a little of the menu's tone on the glass, a faint lift without it
-    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
+    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.3)) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
     // v2: a list row – chosen accent.dim, under the mouse a faint lift, the playing one fainter; the accent line at
     // the left under the mouse and on the chosen (recipe rules 3–4)
     function rowTone(hot, chosen, playing) {
@@ -88,7 +89,9 @@ Window {
     // v2: a box over the rest (a tip, the menu, the ✕'s question) – the glass under it, a little darker, the accent
     // line on top, no frame (recipe rule 5); without the glass the tight tone (win.solid). In the playlist's own window
     // its own glass (plGlass).
-    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"
+    // Glasets toning (Config → Utseende, 6 Dec): every dark tone over the glass follows the chosen coverage
+    function glassA(b) { return Glass.a(b, typeof look !== "undefined" ? look : null); }
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.42)) : "#0B1018"
     function solid(c) { return glassOn ? "#131B28" : c; }
     component V2PopGlass: G.V2PopGlass { on: win.glassOn && !amp.realGlass; tone: win.softColor }   // real glass: the tight tone (win.solid)
     component V2PopTop: G.V2PopTop { visible: win.v2 }

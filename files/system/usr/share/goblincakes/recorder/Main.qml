@@ -3,6 +3,7 @@
 // are copies of the ones in config/Main.qml – change both.
 import QtQuick
 import "../qml/Goblin" as G
+import "../qml/Goblin/glass.js" as Glass
 import QtQuick.Window
 import QtMultimedia
 
@@ -33,14 +34,16 @@ Window {
     readonly property bool glassWanted: v2 && typeof look !== "undefined" && !!look && look.living === true
     onGlassWantedChanged: backend.wantGlass(glassWanted)
     readonly property bool glassOn: glassWanted && (backend.realGlass || backend.glass !== "")
-    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
+    // Glasets toning (Config → Utseende, 6 Dec): every dark tone over the glass follows the chosen coverage
+    function glassA(b) { return Glass.a(b, typeof look !== "undefined" ? look : null); }
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.42)) : "#0B1018"   // as Dashboard v2
     // On the glass the dark fills see-through (as Goblin AI v2): a page's ground clear, a card a faint lift, a field a
     // little of the menu's tone; frames' lines faint; a box over the rest tight. Else as given.
     function fill(c) {
         if (!glassOn)
             return c;
         return c === "#0B1018" ? "transparent" : c === "#0E1420" ? Qt.rgba(0.9, 0.93, 0.96, 0.04)
-             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : c;
+             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.3)) : c;
     }
     function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     function solid(c) { return glassOn ? "#131B28" : c; }
@@ -48,7 +51,7 @@ Window {
     function tile(c, hot) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, hot ? 0.09 : 0.045) : c; }
     function track(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     // v2: a field (the description) – a little of the menu's tone on the glass, a faint lift without it
-    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
+    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.3)) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
     // v2: the accent line at the left where the frame was (the chosen card, under the mouse, a field being written in)
     component V2Edge: Rectangle {
         property bool on: true
@@ -1520,7 +1523,7 @@ Window {
                     y: card.headHeight
                     width: parent.width
                     height: parent.height - y
-                    color: win.glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.35) : Qt.rgba(0.9, 0.93, 0.96, 0.025)
+                    color: win.glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.35)) : Qt.rgba(0.9, 0.93, 0.96, 0.025)
                 }
                 Item {
                     id: head
@@ -1532,7 +1535,7 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 120
                     height: 68
-                    color: win.v2 ? Qt.rgba(0.043, 0.063, 0.094, 0.5) : "#0E1420"
+                    color: win.v2 ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.5)) : "#0E1420"
                     Image {
                         anchors.fill: parent
                         source: card.modelData.thumb ? backend.fileUrl(card.modelData.thumb) : ""
@@ -1793,7 +1796,7 @@ Window {
                             required property var modelData
                             width: statsCol.width
                             height: groupCol.height + 12
-                            color: win.v2 ? Qt.rgba(0.043, 0.063, 0.094, 0.35) : "#0B1018"
+                            color: win.v2 ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.35)) : "#0B1018"
                             border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#1E2A40"

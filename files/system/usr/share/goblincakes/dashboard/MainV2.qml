@@ -11,6 +11,7 @@ import QtQuick
 import QtQuick.Window
 import "parts"   // the pieces, the views and DashWindow (the data) – shared with Main.qml
 import "../qml/Goblin" as G
+import "../qml/Goblin/glass.js" as Glass
 
 DashWindow {
     G.Backdrop { visible: living && !win.glassOn }   // Stil: Levande – the soft background (qml/Goblin); the glass instead when there is a picture
@@ -31,7 +32,9 @@ DashWindow {
     readonly property bool glassOn: living && (backend.realGlass || glassPicture !== "")
     // the top bar, the menu, the programs at the bottom and SNABBREGLAGE: lighter on the glass, without frames (the
     // user 5 Dec: "tona ner den, samma med vänstra ramen, ta bort ramarna"; the top bar too – it was 74 %)
-    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"
+    // Glasets toning (Config → Utseende, 6 Dec): every dark tone over the glass follows the chosen coverage
+    function glassA(b) { return Glass.a(b, typeof look !== "undefined" ? look : null); }
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.42)) : "#0B1018"
     property int pageTurns: 0          // + 1 at each new page: the middle rises (G.Rise)
     onPageChanged: {
         pageTurns++;
@@ -50,7 +53,7 @@ DashWindow {
             smooth: true
             source: win.glassOn && !backend.realGlass && win.glassPicture ? "file://" + win.glassPicture : ""
         }
-        Rectangle { anchors.fill: parent; color: "#07090D"; opacity: 0.62 }
+        Rectangle { anchors.fill: parent; color: "#07090D"; opacity: win.glassA(0.62) }
     }
 
     readonly property int sideW: 250

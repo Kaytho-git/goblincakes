@@ -78,7 +78,7 @@ Frame {
                     font.family: "IBM Plex Sans"
                     font.pixelSize: G.Type.body
                 }
-                FlatSlider {
+                G.FlatSlider {
                     anchors { left: slName.right; right: slPct.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
                     value: modelData.v ? modelData.v.percent : 0
                     muted: !!modelData.v && modelData.v.muted

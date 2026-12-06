@@ -294,6 +294,7 @@ class Config(QObject):
     desktopLayoutChanged = Signal()  # Utseende: Skrivbordets upplägg (goblincakes-desktop-layout)
     firefoxTerminalChanged = Signal()  # Utseende: Firefox → Terminalstil (goblincakes-firefox-terminal)
     lookChanged = Signal()  # Utseende: Stil – Platt / Levande (accent.py, ~/.config/goblincakes/utseende)
+    glassChanged = Signal()  # Utseende: Glasets toning 15–85 % (accent.py, ~/.config/goblincakes/glas, 6 Dec)
     tilesLoaded = Signal(str)   # Fönster: goblincakes-tile json ("" = failed)
     dashboardLoaded = Signal(str)  # Dashboard: dash.py config ("" = failed)
     dashboardSaved = Signal(bool)
@@ -547,6 +548,26 @@ class Config(QObject):
         except Exception:  # noqa: BLE001 – an old accent.py: nothing to choose
             return
         self.lookChanged.emit()
+
+    # ── Utseende: Glasets toning (6 Dec, the user: "steglöst", 15–85 %, one for all the v2 programs) ──────
+    # The open v2 windows follow while the slider is dragged (accent.install watches the file).
+
+    @Property(int, notify=glassChanged)
+    def glass(self):
+        try:
+            import accent  # noqa: PLC0415
+            return accent.glass_percent()
+        except Exception:  # noqa: BLE001
+            return 62
+
+    @Slot(int)
+    def setGlass(self, percent):
+        try:
+            import accent  # noqa: PLC0415
+            accent.set_glass(percent)
+        except Exception:  # noqa: BLE001 – an old accent.py: nothing to choose
+            return
+        self.glassChanged.emit()
 
     # ── Utseende: Skrivbordets upplägg (goblincakes-desktop-layout) ──────
 

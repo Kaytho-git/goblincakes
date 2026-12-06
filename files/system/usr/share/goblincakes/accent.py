@@ -14,6 +14,8 @@ and the look (Config → Utseende → Stil, 11 Nov) through the context property
     look.motion    things may move: Levande, Plasma's animations are not turned off, and no game runs
                    (the game guard's $XDG_RUNTIME_DIR/goblincakes-gaming – nothing that costs power during a game)
     look.gaming    a game runs
+    look.glass     how covered v2's glass is, 0.15–0.85 (Config → Utseende → Glasets toning, 6 Dec; 0.62 = as
+                   before) – the windows scale their tones with qml/Goblin/glass.js
 The shared pieces (FlatButton, CheckSquare, ToggleSwitch, FlatField, FlatScrollBar, Frame) are the QML
 module in qml/Goblin next to this file: `import "../qml/Goblin" as G`.
 Only the standard library (the apps import it before Qt is involved).
@@ -29,6 +31,8 @@ CHOICE = CONFIG / "accent"          # the chosen id, one line
 PALETTE = CONFIG / "accent.json"    # the worked-out colours, read by the windows
 LOOK = CONFIG / "utseende"          # platt (standard) or levande, one line
 LOOKS = ("platt", "levande")
+GLASS = CONFIG / "glas"             # v2's glass tone in per cent, 15–85, one line (none = 62, as before 6 Dec)
+GLASS_DEFAULT, GLASS_MIN, GLASS_MAX = 62, 15, 85
 
 STANDARD = "#2F6FED"
 BACKGROUND = "#0E1420"   # cards and lists – where small accent text sits
@@ -74,6 +78,24 @@ def look_id():
     except OSError:
         return "platt"
     return value if value in LOOKS else "platt"
+
+
+def glass_percent():
+    try:
+        value = int(GLASS.read_text().strip())
+    except (OSError, ValueError):
+        return GLASS_DEFAULT
+    return max(GLASS_MIN, min(GLASS_MAX, value))
+
+
+def set_glass(percent):
+    """Config's slider: written beside and moved in place (as set_look) – the open windows follow at once."""
+    value = max(GLASS_MIN, min(GLASS_MAX, int(percent)))
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    tmp = GLASS.with_name(".glas.tmp")
+    tmp.write_text(f"{value}\n")
+    tmp.replace(GLASS)
+    return value
 
 
 PLASMA_THEMES = {"platt": "goblincakes", "levande": "goblincakes-levande"}   # Levande utseende step 7: the top bar
@@ -140,7 +162,7 @@ def look():
     living = look_id() == "levande"
     game = gaming()
     return {"id": look_id(), "living": living, "gaming": game,
-            "motion": living and not game and _plasma_animations()}
+            "motion": living and not game and _plasma_animations(), "glass": glass_percent() / 100}
 
 
 # ── Colour arithmetic ────────────────────────────────────────────
@@ -271,7 +293,7 @@ def install(engine):
     again = QTimer(engine, interval=30000)
 
     def changed(*_):
-        for f in (PALETTE, LOOK, kdeglobals):
+        for f in (PALETTE, LOOK, GLASS, kdeglobals):
             if f.exists() and str(f) not in watcher.files():
                 watcher.addPath(str(f))
         for name, now in (("accent", current()), ("look", look())):
@@ -283,7 +305,7 @@ def install(engine):
         else:
             again.stop()
 
-    for f in (PALETTE, LOOK, kdeglobals):
+    for f in (PALETTE, LOOK, GLASS, kdeglobals):
         if f.exists():
             watcher.addPath(str(f))
     watcher.directoryChanged.connect(changed)

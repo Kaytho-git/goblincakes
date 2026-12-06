@@ -1610,6 +1610,67 @@ Window {
                         font.pixelSize: G.Type.small
                         wrapMode: Text.WordWrap
                     }
+                    // Glasets toning (6 Dec, the user: steglöst, 15–85 %, one for all the v2 programs): how covered the
+                    // dark tone over v2's glass is – the open windows follow while it is dragged (accent.py look.glass)
+                    Column {
+                        visible: backend.look === "levande"
+                        width: parent.width
+                        spacing: 8
+                        Text {
+                            text: "Glasets toning"
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Sans"
+                            font.weight: Font.DemiBold
+                            font.pixelSize: G.Type.body
+                        }
+                        Text {
+                            width: parent.width
+                            text: "Hur mycket av det som ligger bakom som syns genom glaset i v2-programmen (Dashboard, Goblin AI, GoblinShare, GoblinAmp och GoblinRecorder). Öppna fönster ändras medan du drar. 62 % är som förut."
+                            color: "#8B98AD"
+                            font.family: "IBM Plex Sans"
+                            font.pixelSize: G.Type.small
+                            wrapMode: Text.WordWrap
+                            lineHeight: 1.15
+                        }
+                        Item {
+                            width: parent.width
+                            height: 28
+                            Text {
+                                id: glassLess
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Mer glas"
+                                color: "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+                            G.FlatSlider {
+                                id: glassSlider
+                                // 15–85 % on the whole track; shown at once while dragged, the file's value else
+                                property int chosen: backend.glass
+                                anchors { left: glassLess.right; leftMargin: 16; right: glassMore.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                                value: (chosen - 15) / 70 * 100
+                                onMoved: percent => { chosen = Math.round(15 + percent * 70 / 100); backend.setGlass(chosen); }
+                            }
+                            Text {
+                                id: glassMore
+                                anchors { right: glassPct.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                                text: "Mer täckt"
+                                color: "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+                            Text {
+                                id: glassPct
+                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                width: 44
+                                horizontalAlignment: Text.AlignRight
+                                text: glassSlider.chosen + " %"
+                                color: "#8B98AD"
+                                font.family: "IBM Plex Mono"
+                                font.pixelSize: G.Type.small
+                            }
+                        }
+                    }
                 }
             }
 

@@ -2,6 +2,7 @@
 // (Dashboard v2 step 1: out of Main.qml – shared by Main.qml and MainV2.qml)
 import QtQuick
 import "../../qml/Goblin" as G
+import "../../qml/Goblin/glass.js" as Glass
 
 Item {
     id: view
@@ -37,7 +38,7 @@ Item {
             G.FlatField {
                 id: askInput
                 width: parent.width - askSend.width - 8
-                color: Window.window && Window.window.glassOn === true ? Qt.rgba(0.027, 0.035, 0.051, 0.6) : "#07090D"
+                color: Window.window && Window.window.glassOn === true ? Qt.rgba(0.027, 0.035, 0.051, Glass.a(0.6, typeof look !== "undefined" ? look : null)) : "#07090D"
                 hint: "Skriv till " + win.ai + " – Enter öppnar Goblin AI med frågan"
                 onAccepted: askRow.send()
             }

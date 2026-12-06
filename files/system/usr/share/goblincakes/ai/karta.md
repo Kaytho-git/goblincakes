@@ -949,6 +949,11 @@ Ord: utseende, tema, färg, accent, accentfärg, låsskärm, inloggning, sddm, i
   files/scripts/desktoptheme-levande.sh från goblincakes-temat), Platt tillbaka till goblincakes – bara om ett av de två
   används. Vid inloggning rättar goblincakes-refresh.sh temat efter valet. Kolla: `kreadconfig6 --file plasmarc --group
   Theme --key name`. Dockan och toppfältets widgetar (Spelas nu, kvot, uppdateringar, klockraden) läser valet när filen byts (FolderListModel), annars var 60:e s.
+- Glasets toning (6 dec): Config → Inställningar → Utseende → Glasets toning (syns med Levande), steglöst 15–85 %,
+  gemensamt för v2-programmen (Dashboard, Goblin AI, GoblinShare, GoblinAmp, GoblinRecorder). Valet i
+  ~/.config/goblincakes/glas (en siffra, ingen fil = 62 = som förut), `look.glass` i accent.py; fönstren räknar om sina
+  mörka toner med qml/Goblin/glass.js och följer direkt. Popuperna är alltid täta. Glaset för genomskinligt/mörkt →
+  kolla filen: `cat ~/.config/goblincakes/glas`.
 - GOBLINCAKES egna fönster delar knappar, kryssrutor, reglage, textfält, rullister och ramar:
   /usr/share/goblincakes/qml/Goblin/ (FlatButton.qml m.fl.). Ser alla fönstrens knappar fel ut → där.
 - Fönsterramarna: Aurorae-temat /usr/share/aurorae/themes/goblincakes, ritat av Aurorae v2 (kwinrc

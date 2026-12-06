@@ -2,6 +2,7 @@
 // Backend: /usr/bin/goblin-ai ("backend").
 import QtQuick
 import "../qml/Goblin" as G
+import "../qml/Goblin/glass.js" as Glass
 import QtQuick.Window
 import QtQuick.Dialogs
 
@@ -54,7 +55,9 @@ Window {
     readonly property bool glassWanted: v2 && typeof look !== "undefined" && !!look && look.living === true
     onGlassWantedChanged: backend.wantGlass(glassWanted)
     readonly property bool glassOn: glassWanted && (backend.realGlass || backend.glass !== "")
-    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
+    // Glasets toning (Config → Utseende, 6 Dec): every dark tone over the glass follows the chosen coverage
+    function glassA(b) { return Glass.a(b, typeof look !== "undefined" ? look : null); }
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.42)) : "#0B1018"   // as Dashboard v2
     readonly property int v2SideW: portrait ? 64 : 260   // a standing window: the menu's icons only
     readonly property int v2TopH: 56
     function openFolderMenu(row, f) { folderMenu.openAt(row, f); }
@@ -77,7 +80,7 @@ Window {
         if (!glassOn)
             return c;
         return c === "#0B1018" ? "transparent" : c === "#0E1420" ? Qt.rgba(0.9, 0.93, 0.96, 0.04)
-             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, 0.3) : c;
+             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.3)) : c;
     }
     function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
     // a box over the rest (a folder's menu, the screenshot menu, KVOT …): tight on the glass, else what lies under
