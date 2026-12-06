@@ -76,6 +76,13 @@ Window {
         z: 3
     }
     G.V2Glass { id: glassBg; on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }
+    // v2: a box over the rest (a tip, the menu, the ✕'s question) – the glass under it, a little darker, the accent
+    // line on top, no frame (recipe rule 5); without the glass the tight tone (win.solid). In the playlist's own window
+    // its own glass (plGlass).
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"
+    function solid(c) { return glassOn ? "#131B28" : c; }
+    component V2PopGlass: G.V2PopGlass { on: win.glassOn; tone: win.softColor }
+    component V2PopTop: G.V2PopTop { visible: win.v2 }
 
     property bool shade: false          // rolled up to the title line (double-click on it)
     property bool remaining: false      // the time counts down (click on the time)
@@ -1794,6 +1801,8 @@ Window {
         // ♪ ALBUMET's hover: which album plays, when another view is open (over the playlist)
         Rectangle {
             id: albumTip
+            V2PopGlass { glass: win.plDetached ? plGlass : glassBg }
+            V2PopTop {}
             readonly property var entry: win.pl.list || null
             readonly property bool open: !!entry && !!entry.album && !!win.st.album
                                          && (entry.name === win.st.album || entry.name.endsWith(" – " + win.st.album))
@@ -1803,8 +1812,8 @@ Window {
             y: plFrame.y + 29
             width: Math.min(Math.max(tipAlbum.implicitWidth, tipArtist.implicitWidth) + 16, plArea.width - 12)
             height: (tipArtist.visible ? 36 : 22)
-            color: "#0B1018"
-            border.width: 1
+            color: win.solid("#0B1018")
+            border.width: win.v2 ? 0 : 1
             border.color: accent.color
             Text {
                 id: tipAlbum
@@ -1833,6 +1842,8 @@ Window {
         // The playlist title's hover: the whole name, when it is cut short with …
         Rectangle {
             id: backTip
+            V2PopGlass { glass: win.plDetached ? plGlass : glassBg }
+            V2PopTop {}
             readonly property point at: plBack.visible && plBack.hovered ? plBack.mapToItem(plArea, 0, plBack.height) : Qt.point(0, 0)
             visible: plBack.visible && plBack.hovered && plBack.truncated
             z: 20
@@ -1840,8 +1851,8 @@ Window {
             y: at.y + 4
             width: Math.min(backTipText.implicitWidth + 16, plArea.width - 12)
             height: backTipText.height + 8
-            color: "#0B1018"
-            border.width: 1
+            color: win.solid("#0B1018")
+            border.width: win.v2 ? 0 : 1
             border.color: accent.color
             Text {
                 id: backTipText
@@ -1874,11 +1885,12 @@ Window {
             // below the row if it fits, else above it
             y: rowY + rowH + 4 + height <= plArea.height - 6 ? rowY + rowH + 4 : Math.max(30, rowY - height - 4)
             color: "#05070A"
-            border.width: 1
+            border.width: win.v2 ? 0 : 1
             border.color: accent.color
+            V2PopTop {}   // v2: the accent line on top instead of the frame (over the picture)
             Image {
                 id: coverImg
-                anchors { fill: parent; margins: 1 }
+                anchors { fill: parent; margins: win.v2 ? 0 : 1 }
                 source: coverTip.wanted  // loading starts with the hover, shown after the wait
                 sourceSize: Qt.size(320, 320)
                 fillMode: Image.PreserveAspectCrop
@@ -1970,9 +1982,11 @@ Window {
             height: menuCol.height + 6
             x: Math.max(2, Math.min(win.menuAt.x, menuLayer.width - width - 2))
             y: Math.max(2, Math.min(win.menuAt.y, menuLayer.height - height - 2))
-            color: "#0E1420"
-            border.width: 1
+            color: win.solid("#0E1420")
+            border.width: win.v2 ? 0 : 1
             border.color: "#2A3852"
+            V2PopGlass { glass: win.menuHost === win.contentItem ? glassBg : plGlass }
+            V2PopTop {}
             Column {
                 id: menuCol
                 x: 1; y: 3
@@ -1985,6 +1999,7 @@ Window {
                         width: menuCol.width
                         height: modelData.sep ? 7 : 22
                         color: !modelData.sep && miArea.containsMouse ? accent.dim : "transparent"
+                        V2Edge { on: !mi.modelData.sep && miArea.containsMouse }   // v2: the accent line at the left
                         Rectangle {
                             visible: !!mi.modelData.sep
                             anchors.centerIn: parent
@@ -2070,9 +2085,11 @@ Window {
         width: parent.width - 2
         height: 129
         z: 60
-        color: "#0B1018"
-        border.width: 1
+        color: win.solid("#0B1018")
+        border.width: win.v2 ? 0 : 1
         border.color: accent.color
+        V2PopGlass { glass: glassBg }
+        V2PopTop {}
         MouseArea { anchors.fill: parent }   // nothing under it takes the clicks
         Column {
             x: 12; y: 12
@@ -2135,7 +2152,7 @@ Window {
         minimumWidth: 300
         minimumHeight: 200
         color: "#0B1018"
-        G.V2Glass { on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }   // v2: the glass, as GoblinAmp's
+        G.V2Glass { id: plGlass; on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }   // v2: the glass, as GoblinAmp's
         onWidthChanged: plSizeSave.restart()
         onHeightChanged: plSizeSave.restart()
         Timer { id: plSizeSave; interval: 600; onTriggered: if (plWin.visible) amp.setPlSize(plWin.width, plWin.height) }
