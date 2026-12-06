@@ -1016,8 +1016,10 @@ def profile():
 
 
 # ── v2 Levande (step 3, 5 Dec): the glass – the desktop's picture (the main screen's), drawn blurred behind ──
-def wallpaper():
-    """The desktop's picture as a file path, or "" (a slideshow, a colour, another plugin → no glass)."""
+def wallpaper(screen=0):
+    """The desktop's picture as a file path, or "" (a slideshow, a colour, another plugin → no glass). screen = Plasma's
+    number (0 = the main screen; goblinapp.screen_index(window)) – the picture glass on the window's own screen (the
+    user 6 Dec); that screen without a picture → the main screen's."""
     rc = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "plasma-org.kde.plasma.desktop-appletsrc"
     try:
         text = rc.read_text(errors="replace")
@@ -1038,8 +1040,9 @@ def wallpaper():
             continue
         image = groups.get(f"{g}[Wallpaper][org.kde.image][General]", {}).get("Image", "")
         if image:
-            found.append((keys.get("lastScreen", "9") != "0", image))   # the main screen (0) first
-    for _, image in sorted(found):
+            last = keys.get("lastScreen", "9")
+            found.append((last != str(screen), last != "0", image))   # the asked screen first, then the main screen
+    for *_, image in sorted(found):
         path = Path(image[7:] if image.startswith("file://") else image)
         if path.is_dir():   # a wallpaper package: its biggest picture
             pics = sorted((path / "contents/images").glob("*.*"), key=lambda p: p.stat().st_size if p.exists() else 0)

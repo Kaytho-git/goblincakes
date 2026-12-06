@@ -12,6 +12,7 @@ The scale is not here: it is G.Zoom in the QML (qml/Goblin/Zoom.qml, docs/ux/nor
 "One window at a time" (QLocalServer) stays in each window, as the user decided (it differs per window).
 """
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -78,6 +79,74 @@ def ui_look(file_name, env_name):
         return "v2" if (cfg / "goblincakes" / file_name).read_text().strip() == "v2" else "klassisk"
     except OSError:
         return "klassisk"
+
+
+_KWIN_FX = None
+
+
+def _kwin_effects():
+    """KDE's KWindowEffects (libKF6WindowSystem, in the image): (isEffectAvailable, enableBlurBehind) – no Python
+    binding exists, so its two C++ functions by name; None without the library."""
+    global _KWIN_FX
+    if _KWIN_FX is None:
+        try:
+            import ctypes  # noqa: PLC0415
+            lib = ctypes.CDLL("libKF6WindowSystem.so.6")
+            avail = lib._ZN14KWindowEffects17isEffectAvailableENS_6EffectE
+            avail.argtypes, avail.restype = [ctypes.c_int], ctypes.c_bool
+            blur = lib._ZN14KWindowEffects16enableBlurBehindEP7QWindowbRK7QRegion
+            blur.argtypes, blur.restype = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_void_p], None
+            _KWIN_FX = (avail, blur)
+        except (OSError, AttributeError):
+            _KWIN_FX = False
+    return _KWIN_FX or None
+
+
+def blur_behind(window, on=True, done=None, tries=20):
+    """v2's real glass (6 Dec, the user: "lite av själva poängen med v2"): KWin blurs what really lies behind the
+    window – on the screen it is on. The window must be see-through (QQuickWindow.setDefaultAlphaBuffer(True) before
+    it is made, a transparent colour). done(True) when asked for; done(False) without KWin's blur (the effect off, a
+    VM, offscreen, GOBLINCAKES_NO_BLUR=1) – then the picture glass as before. Ask again after each show (a hidden
+    Wayland window loses it). KWin's blur is bound a moment after the start: tried again for up to 3 s.
+    Proved 6 Dec with a test window: the blur comes with the window's next frame (window.update())."""
+    from PySide6.QtCore import QTimer  # noqa: PLC0415
+    from PySide6.QtGui import QGuiApplication, QRegion  # noqa: PLC0415
+
+    def answer(ok):
+        if done:
+            done(ok)
+    fx = _kwin_effects()
+    if not fx or os.environ.get("GOBLINCAKES_NO_BLUR") or QGuiApplication.platformName() not in ("wayland", "xcb"):
+        answer(False)
+        return
+    avail, blur = fx
+    if on and not avail(7):   # KWindowEffects::BlurBehind
+        if tries > 0:
+            QTimer.singleShot(150, lambda: blur_behind(window, on, done, tries - 1))
+        else:
+            answer(False)
+        return
+    try:
+        import shiboken6  # noqa: PLC0415
+        region = QRegion()   # empty = the whole window
+        blur(shiboken6.getCppPointer(window)[0], bool(on), shiboken6.getCppPointer(region)[0])
+        window.update()
+    except Exception:  # noqa: BLE001 – no real glass: the picture as before
+        answer(False)
+        return
+    answer(bool(on))
+
+
+def screen_index(window):
+    """The window's screen as Plasma counts them (0 = the main screen, then Qt's order) – for dash.wallpaper(n)."""
+    from PySide6.QtGui import QGuiApplication  # noqa: PLC0415
+    app = QGuiApplication.instance()
+    primary = app.primaryScreen()
+    order = [primary] + [s for s in app.screens() if s is not primary]
+    try:
+        return order.index(window.screen())
+    except (ValueError, AttributeError):
+        return 0
 
 
 def glass_async(done):

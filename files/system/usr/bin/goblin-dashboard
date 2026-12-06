@@ -60,7 +60,7 @@ def test_data():
 sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "share/goblincakes",
                                       Path("/usr/share/goblincakes")) if (d / "goblinapp.py").exists()),
                          "/usr/share/goblincakes")))
-from goblinapp import cached_qml, use_accent  # noqa: E402
+from goblinapp import blur_behind, cached_qml, screen_index, use_accent  # noqa: E402
 
 
 class IconProvider(QQuickImageProvider):
@@ -149,6 +149,8 @@ class Backend(QObject):
     arrived = Signal(str, str)       # from a worker thread: key, JSON
     said = Signal(str)               # a line to show for a moment (why something could not be started)
     hideWanted = Signal()
+    glassChanged = Signal()
+    _glassPicture = Signal(str)      # from a thread: the picture glass for the window's screen
 
     KEYS = ("apps", "bottom", "windows", "system", "top", "player", "quota", "projects", "project", "trayBox", "tools",
             "wow", "cs2", "builds", "buildSteps", "reports", "own", "browse", "batteries", "notices", "recorder",
@@ -187,6 +189,55 @@ class Backend(QObject):
         self.music = False
         self.bars = MusicBars()
         self.barTimer = QTimer(self, interval=33, timeout=self._bars_tick)
+
+    # ── v2 Levande: the glass (real glass 6 Dec – the user: "lite av själva poängen med v2") ──
+    # KWin blurs what lies behind the window (goblinapp.blur_behind); without KWin's blur the desktop's picture of the
+    # screen the window is on (dash.wallpaper(n)), blurred, as before. The window asks with wantGlass(living).
+    win = None
+    _want_glass = False
+    _real_glass = False
+    _screen_glass = ""
+
+    @Property(bool, notify=glassChanged)
+    def realGlass(self):
+        return self._real_glass
+
+    @Property(str, notify=glassChanged)
+    def screenGlass(self):
+        return self._screen_glass
+
+    @Slot(bool)
+    def wantGlass(self, on):
+        self._want_glass = on
+        self.apply_glass()
+
+    def apply_glass(self):
+        """Asked again at each show: a hidden Wayland window loses its blur."""
+        win = self.win
+        if win is None or not win.isVisible():
+            return
+        if not self._want_glass:
+            if self._real_glass:
+                blur_behind(win, False)
+            self._set_glass(False, self._screen_glass)
+            return
+
+        def done(ok):
+            if ok:
+                self._set_glass(True, self._screen_glass)
+                return
+            n = screen_index(win)
+            if not hasattr(self, "_glass_hooked"):
+                self._glass_hooked = True
+                self._glassPicture.connect(lambda path: self._set_glass(False, path))
+            threading.Thread(target=lambda: self._glassPicture.emit(dash.glass_picture(dash.wallpaper(n))),
+                             daemon=True).start()
+        blur_behind(win, True, done)
+
+    def _set_glass(self, real, picture):
+        if (real, picture) != (self._real_glass, self._screen_glass):
+            self._real_glass, self._screen_glass = real, picture
+            self.glassChanged.emit()
 
     # ── Reading in the background ──
     def job(self, key, fn, into=""):
@@ -980,15 +1031,19 @@ def main():
     # Klassisk (Main.qml) or v2 "Panelen" (MainV2.qml) – Config → Dashboard (dashboard.json "look", Dashboard v2 5 Dec);
     # GOBLINCAKES_DASHBOARD_LOOK=v2 tries it without changing the choice. Config ends this process when it changes.
     qml = SHARE / ("MainV2.qml" if backend.look == "v2" and (SHARE / "MainV2.qml").exists() else "Main.qml")
+    if qml.name == "MainV2.qml":
+        QQuickWindow.setDefaultAlphaBuffer(True)   # v2's real glass: a see-through window KWin can blur behind
     engine.load(QUrl.fromLocalFile(cached_qml(qml)))
     if not engine.rootObjects():
         return 1
     win = engine.rootObjects()[0]
+    backend.win = win
 
     def show():
         win.showFullScreen()
         win.raise_()
         win.requestActivate()
+        QTimer.singleShot(0, backend.apply_glass)
 
     def act(word):
         if word == "quit":

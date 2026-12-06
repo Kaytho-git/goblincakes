@@ -16,13 +16,19 @@ DashWindow {
     G.Backdrop { visible: living && !win.glassOn }   // Stil: Levande – the soft background (qml/Goblin); the glass instead when there is a picture
     id: win
     title: "GOBLINCAKES Dashboard"
-    color: "#07090D"
+    // real glass (6 Dec): see-through, KWin blurs what lies behind (backend.realGlass); else dark as before
+    color: backend.realGlass ? "transparent" : "#07090D"
+    onLivingChanged: backend.wantGlass(living)
+    Component.onCompleted: backend.wantGlass(living)
     // Drawn at 94 % × the screen factor, full screen so never growing (docs/ux/norm.md 2) – as Main.qml
     G.Zoom { id: zoomer; win: win; growing: false }
 
     // ── Levande: the glass (the plan's choice a, 5 Dec) – the desktop's picture (dash.wallpaper, the main screen's)
     // blurred and darkened behind everything; without a picture the soft Backdrop as the other windows ──
-    readonly property bool glassOn: living && !!profile.wallpaper
+    // Real glass (6 Dec): KWin's blur of what lies behind; without it the picture of the window's own screen
+    // (backend.screenGlass), at first the main screen's (profile.wallpaper)
+    readonly property string glassPicture: backend.screenGlass || profile.wallpaper || ""
+    readonly property bool glassOn: living && (backend.realGlass || glassPicture !== "")
     // the top bar, the menu, the programs at the bottom and SNABBREGLAGE: lighter on the glass, without frames (the
     // user 5 Dec: "tona ner den, samma med vänstra ramen, ta bort ramarna"; the top bar too – it was 74 %)
     readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"
@@ -38,10 +44,11 @@ DashWindow {
         z: -1   // behind everything, as G.Backdrop
         visible: win.glassOn
         Image {
+            visible: !backend.realGlass
             anchors.fill: parent
             fillMode: Image.Stretch
             smooth: true
-            source: win.glassOn ? "file://" + win.profile.wallpaper : ""
+            source: win.glassOn && !backend.realGlass && win.glassPicture ? "file://" + win.glassPicture : ""
         }
         Rectangle { anchors.fill: parent; color: "#07090D"; opacity: 0.62 }
     }

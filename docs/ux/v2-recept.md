@@ -22,6 +22,9 @@ Hur Goblin AI v2 byggdes (5 dec), så att nästa program kan göras likadant sna
 | Rutor som frågar (Pusha-rutan) | samma popup-mönster + knapparna två gånger: `FlatButton { visible: !win.v2 }` och `V2Button { visible: win.v2 }` | En ny funktion ska fungera i båda utseendena: Klassisk med ram och vanliga knappar, v2 med glas och ramlösa knappar |
 | Utfällbara menyrader | Projekt i Goblin AI v2, WoW och Projekt i Dashboard v2 | Underraderna syns bara när man är där (eller fällt ut), med en egen första sida (WoW: karaktärskorten) |
 
+### Äkta glas (6 dec – Dashboard v2 först)
+`goblinapp.blur_behind(window, True, done)` ber KWin sudda det som ligger bakom fönstret. Fönstret måste vara genomskinligt (`QQuickWindow.setDefaultAlphaBuffer(True)` före laddningen, genomskinlig färg). Anropa igen vid varje show. Utan KWins blur: bildglaset från fönstrets skärm (`dash.wallpaper(goblinapp.screen_index(win))`). Mönstret: goblin-dashboard `apply_glass`. Detaljerna: anteckningarna "Äkta glas".
+
 ### Delat i qml/Goblin sedan GoblinShare v2 (6 dec) – använd dem, kopiera inte
 - `G.V2Button`, `G.V2Tile`, `G.V2Glass { id: glassBg; on: win.glassOn; source: backend.glass }` (lägg `z: -0.5` om fönstret har `G.Backdrop {}` – annars ritas Backdrop över glaset), `G.V2PopGlass { glass; on; tone; zoom }`, `G.V2PopTop`. Goblin AI:s egna V2Button/V2Tile är tunna omslag.
 - **`v2: win.v2` på fönstrets `component FlatButton` och `component FlatField`:** då får alla knappar och fält v2-utseendet på en gång (inga dubbla knappar). Av som standard – andra fönster rörs inte.

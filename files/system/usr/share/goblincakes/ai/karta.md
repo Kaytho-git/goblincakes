@@ -178,8 +178,12 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   bluetoothd), Stör ej = Plasmas eget i ~/.config/plasmanotifyrc [DoNotDisturb] Until (skrivs med kwriteconfig6 --notify),
   volym/mikrofon = wpctl. Läget: `python3 -c "import sys; sys.path.insert(0,'/usr/share/goblincakes/dashboard'); import dash; print(dash.quick())"`.
   v2:s profil: vald karaktär = dashboard.json "character".
-  v2:s glas (Stil: Levande): skrivbordsbilden suddad en gång till ~/.cache/goblincakes/dashboard/glass-*.png
-  (dash.wallpaper/glass_picture; ta bort filen så görs den om). Inget glas = bildspel eller färg som bakgrund.
+  v2:s glas (Stil: Levande, äkta sedan 6 dec): fönstret är genomskinligt och KWins oskärpeeffekt suddar det som ligger
+  bakom (goblinapp.blur_behind, KDE:s KWindowEffects). Ser glaset ut som skrivbordsbilden fast fönster ligger bakom =
+  reserven: KWins oskärpa är av (Systeminställningar → Skrivbordseffekter → Oskärpa; `busctl --user get-property
+  org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects` ska ha "blur") – då skrivbordsbilden för skärmen fönstret står
+  på, suddad till ~/.cache/goblincakes/dashboard/glass-*.png (dash.wallpaper(n)/glass_picture; ta bort filen så görs den
+  om). Inget glas alls = reserven utan bild (bildspel eller färg som bakgrund). Prova utan äkta glas: GOBLINCAKES_NO_BLUR=1.
 - v2 per karaktär (5 dec): menyn WoW → karaktären → Mythic+ (`mplus:<spelare>`, parts/MplusView.qml) och Raid
   (`raid:<spelare>`, senaste raidkvällen som vald spec). Vald spec per karaktär = dashboard.json "specs" {spelare: spec}
   (inget = alla specs); siffrorna per spec räknas i stats.wow() ("bySpec", "raids" – pullar utan spec får kvällens
