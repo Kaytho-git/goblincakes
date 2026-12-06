@@ -6,18 +6,20 @@ import "../qml/Goblin" as G
 import QtQuick.Window
 
 Window {
-    G.Backdrop {}   // Stil: Levande – the soft background (qml/Goblin)
+    G.Backdrop { visible: !win.glassOn }   // Stil: Levande – the soft background (qml/Goblin); the glass instead when it is on
     id: win
 
     // The layout is in units, drawn at G.Zoom's zoom (docs/ux/norm.md 2, 22 Nov – before: 0.9 and everything up
     // to 60 % bigger in a big window; now the page stays centred and the text grows a little, as in Config)
     G.Zoom { id: zoomer; win: win; startW: 1080; startH: 720 }
-    G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; source: backend.glass }   // v2 in Levande: the desktop's picture behind (over G.Backdrop)
+    G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; real: backend.realGlass; source: backend.glass }   // v2 in Levande: KWin's blur behind (real glass, 6 Dec), else the desktop's picture
 
     // GoblinShare v2 (5 Dec, docs/ux/v2-recept.md – the user: Klassisk stays the default, the tabs stay tabs): the
     // same pages without frames, V2's buttons, and in Stil: Levande the glass. Config → Utseende → GoblinShare v2.
     readonly property bool v2: backend.uiLook === "v2"
-    readonly property bool glassOn: v2 && typeof look !== "undefined" && !!look && look.living === true && backend.glass !== ""
+    readonly property bool glassWanted: v2 && typeof look !== "undefined" && !!look && look.living === true
+    onGlassWantedChanged: backend.wantGlass(glassWanted)
+    readonly property bool glassOn: glassWanted && (backend.realGlass || backend.glass !== "")
     readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.42) : "#0B1018"   // as Dashboard v2
     // On the glass the dark fills see-through (as Goblin AI v2): a page's ground clear, a card a faint lift, a field a
     // little of the menu's tone; frames' lines faint; a box over the rest tight. Else as given.
@@ -39,7 +41,11 @@ Window {
     minimumHeight: zoomer.px(540)
     visible: !chatOnly   // goblin-share --chat: only the chat window
     title: "GoblinShare"
-    color: "#07090D"
+    // real glass (6 Dec, as Goblin AI): see-through, KWin blurs what lies behind (backend.realGlass); else dark as before
+    color: backend.realGlass ? "transparent" : "#07090D"
+    onVisibleChanged: backend.setWindowVisible(visible)
+    onScreenChanged: backend.screenMoved()
+    Component.onCompleted: backend.wantGlass(glassWanted)
 
     readonly property var st: JSON.parse(backend.status)
     readonly property var staged: JSON.parse(backend.staged)
@@ -126,7 +132,7 @@ Window {
 
     // v2: a box over the rest (the code, a message, the note) – the glass under it, a little darker, the accent line on
     // top, no frame (recipe rule 5); without the glass the tight tone (win.solid)
-    component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn; tone: win.softColor; zoom: zoomer.zoom }
+    component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn && !backend.realGlass; tone: win.softColor; zoom: zoomer.zoom }
     component V2PopTop: G.V2PopTop { visible: win.v2 }
     // v2: a card whose frame was the accent (it wants an answer) – the accent line at the left instead, as the tiles
     component V2Edge: Rectangle {
@@ -198,13 +204,14 @@ Window {
         property string raw: ""
         property string note: ""
         G.Zoom { id: cwZoom; win: cw; startW: 460; startH: 640 }
-        G.V2Glass { id: cwGlass; on: win.glassOn; source: backend.glass }   // v2 in Levande: the glass, as the main window
+        G.V2Glass { id: cwGlass; on: win.glassOn; real: backend.realGlass; source: backend.glass }   // v2 in Levande: the glass, as the main window
         width: cwZoom.startWidth
         height: cwZoom.startHeight
         minimumWidth: cwZoom.px(360)
         minimumHeight: cwZoom.px(420)
         title: alias + " – GoblinShare"
-        color: "#07090D"
+        color: backend.realGlass ? "transparent" : "#07090D"   // real glass of its own, as the main window
+        onVisibleChanged: if (visible) Qt.callLater(() => backend.glassFor(cw))
 
         function refresh() {
             const text = backend.chat(fingerprint, cw.visible && cw.active);
@@ -475,7 +482,7 @@ Window {
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: accent.color
             z: 3
-            G.V2PopGlass { glass: cwGlass; on: win.glassOn; tone: win.softColor; zoom: cwZoom.zoom }
+            G.V2PopGlass { glass: cwGlass; on: win.glassOn && !backend.realGlass; tone: win.softColor; zoom: cwZoom.zoom }
             V2PopTop {}
             Text { id: cwNote; anchors.centerIn: parent; text: cw.note; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: 13 }
         }

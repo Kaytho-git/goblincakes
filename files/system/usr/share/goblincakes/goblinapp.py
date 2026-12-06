@@ -149,9 +149,10 @@ def screen_index(window):
         return 0
 
 
-def glass_async(done):
+def glass_async(done, screen=0):
     """v2's glass: the desktop's picture small and blurred (Dashboard v2's dash.glass_picture, the same copy in
-    ~/.cache/goblincakes/dashboard), made in a thread; done(path) – "" without a picture."""
+    ~/.cache/goblincakes/dashboard), made in a thread; done(path) – "" without a picture. screen = Plasma's number
+    (screen_index(window)): the picture of the window's own screen."""
     import threading  # noqa: PLC0415
 
     def work():
@@ -159,7 +160,7 @@ def glass_async(done):
             if str(HERE / "dashboard") not in sys.path:
                 sys.path.insert(0, str(HERE / "dashboard"))
             import dash  # noqa: PLC0415
-            path = dash.glass_picture(dash.wallpaper())
+            path = dash.glass_picture(dash.wallpaper(screen))
         except Exception:  # noqa: BLE001 – no glass: the soft background as Klassisk
             path = ""
         done(path or "")

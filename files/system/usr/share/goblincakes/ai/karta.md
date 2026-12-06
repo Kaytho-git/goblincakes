@@ -653,8 +653,11 @@ Ord: goblinshare, share, dela, skicka fil, ta emot, localsend, airdrop, filer ti
 - GoblinShare v2 (6 dec) – ett eget utseende, valbart i Config → Inställningar → Utseende → "GoblinShare v2" (filen
   ~/.config/goblincakes/share-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova utan
   att ändra valet: `GOBLIN_SHARE_LOOK=v2 goblin-share`). Samma flikar och knappar, men korten, rutorna, fälten och
-  popuperna utan ramar, och med Stil: Levande skrivbordets bild som glas bakom (också chattfönstret; samma suddade kopia som
-  Dashboard v2). Glaset saknas → Stil är Platt eller ingen skrivbordsbild. Filen: share/Main.qml (win.v2).
+  popuperna utan ramar, och med Stil: Levande äkta glas (6 dec): fönstret och chattfönstren genomskinliga och KWins oskärpa
+  suddar det som ligger bakom (goblinapp.blur_behind; bara om v2 var valt när GoblinShare startade – byte till v2 medan det
+  är öppet ger bildglaset tills nästa start). Popuperna är då täta. Utan KWins oskärpa: bildglaset, skrivbordsbilden för
+  skärmen huvudfönstret står på (samma suddade kopia som Dashboard v2). Glaset saknas → Stil är Platt eller ingen
+  skrivbordsbild. Prova utan äkta glas: GOBLINCAKES_NO_BLUR=1. Filen: share/Main.qml (win.v2).
   Förutsättning hos den som får hjälp: "Tillåt hjälp via terminal" (Inställningar; första Be om hjälp slår på den;
   root-delen `goblincakes-tweak set share-ssh on|off`: /etc/ssh/sshd_config.d/10-goblincakes-share.conf = bara nycklar,
   ingen root; sshd och brandväggens ssh-tjänst tillbaka som de var vid av, minnet i /etc/goblincakes/share-ssh).

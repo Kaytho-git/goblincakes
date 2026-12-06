@@ -20,6 +20,7 @@ from PySide6.QtCore import QObject, QTimer, QUrl, Property, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickWindow
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 SHARE = Path(os.environ.get("GOBLINCAKES_SHARE_DIR") or
@@ -36,7 +37,9 @@ TERMINAL = Path(__file__).resolve().parents[1] / "libexec/goblincakes-terminal"
 sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "share/goblincakes",
                                       Path("/usr/share/goblincakes")) if (d / "goblinapp.py").exists()),
                          "/usr/share/goblincakes")))
-from goblinapp import cached_qml, glass_async, ui_look, use_accent  # noqa: E402
+from goblinapp import blur_behind, cached_qml, glass_async, screen_index, ui_look, use_accent  # noqa: E402
+
+ALPHA_WINDOW = False   # the windows were made see-through (v2 at the start) – real glass possible
 
 
 class Backend(QObject):
@@ -86,15 +89,72 @@ class Backend(QObject):
 
     @Property(str, notify=glassChanged)
     def glass(self):
-        """The blurred desktop picture (made at the first ask, in a thread), "" until then or without a picture."""
+        """The picture glass (without KWin's blur): the blurred desktop picture of the main window's screen (made at
+        the first ask, in a thread), "" until then or without a picture. At first the main screen's; screenMoved()
+        makes the window's own screen's (as Goblin AI)."""
         if self._glass is None:
             self._glass = ""
+            self._make_glass(0)
+        return self._glass
 
-            def done(path):
+    def _make_glass(self, screen):
+        def done(path):
+            if path != self._glass:
                 self._glass = path
                 self.glassChanged.emit()
-            glass_async(done)
-        return self._glass
+        glass_async(done, screen)
+
+    # Real glass (6 Dec, as Goblin AI and Dashboard v2): KWin blurs what lies behind the window
+    # (goblinapp.blur_behind) – only when the windows were made see-through (v2 at the start: setDefaultAlphaBuffer).
+    # The main window and each chat window ask for it themselves; without it the picture glass above.
+    win = None
+    _want_glass = False
+    _real_glass = False
+
+    @Property(bool, notify=glassChanged)
+    def realGlass(self):
+        return self._real_glass
+
+    @Slot(bool)
+    def wantGlass(self, on):
+        self._want_glass = on
+        self.apply_glass()
+
+    @Slot(bool)
+    def setWindowVisible(self, visible):
+        if visible:
+            QTimer.singleShot(0, self.apply_glass)
+
+    @Slot()
+    def screenMoved(self):
+        """The main window moved to another screen: the picture glass (the fallback) from that screen."""
+        if self.win is not None and self._glass is not None and not self._real_glass:
+            self._make_glass(screen_index(self.win))
+
+    @Slot()
+    def apply_glass(self):
+        """The main window – asked again at each show: a hidden Wayland window loses its blur."""
+        self.glassFor(self.win)
+
+    @Slot(QObject)
+    def glassFor(self, win):
+        """Real glass behind one window (the main window or a chat window), when it is shown."""
+        if win is None or not win.isVisible():
+            return
+        if not (self._want_glass and ALPHA_WINDOW):
+            if self._real_glass:
+                blur_behind(win, False)
+                self._real_glass = False
+                self.glassChanged.emit()
+            return
+
+        def done(ok):
+            if ok != self._real_glass:
+                self._real_glass = ok
+                self.glassChanged.emit()
+            if not ok:
+                self.screenMoved()
+        blur_behind(win, True, done)
 
     # ---------------------------------------------------------- state
     def poll(self):
@@ -451,10 +511,16 @@ def main():
     engine.rootContext().setContextProperty("iconUrl", QUrl.fromLocalFile(
         str(icon) if icon.exists() else "/usr/share/icons/hicolor/scalable/apps/goblincakes-share.svg"))
     use_accent(engine)
+    global ALPHA_WINDOW
+    if backend.uiLook == "v2":   # real glass: see-through windows KWin can blur behind (a switch to v2 later: the picture)
+        QQuickWindow.setDefaultAlphaBuffer(True)
+        ALPHA_WINDOW = True
     engine.load(QUrl.fromLocalFile(cached_qml(SHARE / "Main.qml")))
     if not engine.rootObjects():
         return 1
     win = engine.rootObjects()[0]
+    backend.win = win
+    backend.apply_glass()
     if chat:
         QTimer.singleShot(0, lambda: backend.chatRequested.emit(chat))
 
