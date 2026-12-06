@@ -47,6 +47,25 @@ for i, (kind, name, diff, res, parse, dps) in enumerate([
         "dps": dps, "parse": parse, "ilvlParse": parse, "deaths": i % 2, "ilvl": 678}
 (DATA / "goblincakes").mkdir(parents=True, exist_ok=True)
 (DATA / "goblincakes/wow-history.json").write_text(json.dumps(_hist))
+# a made-up CS2 history (the CS2 Stats page): ten Premier matches
+_cs2 = {}
+for i in range(10):
+    started = _t0 - 86400 * (i + 1)
+    k, d = 14 + i % 7, 12 + (i * 3) % 6
+    _cs2[str(started)] = {
+        "file": "", "name": ["Dust II", "Mirage", "Inferno"][i % 3], "difficulty": "Premier", "mode": "premier",
+        "map": ["de_dust2", "de_mirage", "de_inferno"][i % 3], "score": f"13–{6 + i % 6}", "result": "win" if i % 3 else "loss",
+        "started": started, "server": "Valve Stockholm", "stats": {"kills": k, "deaths": d, "assists": 4, "kd": round(k / d, 2), "adr": 70 + i * 2,
+                                      "hs": 40 + i, "kast": 70, "kpr": 0.7, "dpr": 0.6, "aces": 0}}
+(DATA / "goblincakes/cs2-history.json").write_text(json.dumps(_cs2))
+# the recordings folder: an empty one (CS2 Stats reads the folder's films – not the real ones)
+FILMS = HERE / "films"
+shutil.rmtree(FILMS, ignore_errors=True)
+FILMS.mkdir()
+_rc = CFG / "goblincakes/recorder.json"
+_rcd = json.loads(_rc.read_text()) if _rc.exists() else {}
+_rcd["folder"] = str(FILMS)
+_rc.write_text(json.dumps(_rcd))
 
 loader = importlib.machinery.SourceFileLoader("goblin_recorder", str(REPO / "usr/bin/goblin-recorder"))
 spec = importlib.util.spec_from_loader("goblin_recorder", loader)

@@ -551,8 +551,8 @@ Window {
                     required property var modelData
                     width: 84
                     height: 46
-                    color: "#0B1018"
-                    border.width: 1
+                    color: win.tile("#0B1018", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     HoverTip { tip: parent.modelData[2] }
@@ -599,7 +599,7 @@ Window {
                     width: 22
                     height: 22
                     color: modelData.won ? "#16351F" : "#3A1418"
-                    border.width: modelData.clutch > 0 ? 2 : 1
+                    border.width: modelData.clutch > 0 ? 2 : win.v2 ? 0 : 1   // v2: only the clutch's gold edge (a mark, not a frame)
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: modelData.clutch > 0 ? "#E5CC80" : modelData.won ? "#2E6B3E" : "#6B2A2E"
                     HoverTip {
