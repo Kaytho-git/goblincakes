@@ -162,7 +162,8 @@ Window {
     // explanations as hover instead of text under them)
     property string tipText: ""
     property Item tipItem: null
-    function showTip(item, text) { tipItem = item; tipText = text || ""; }
+    // tipItem = null first: the same item again (after a scroll) must place the box anew, not where it was
+    function showTip(item, text) { tipItem = null; tipItem = item; tipText = text || ""; }
     function hideTip(item) { if (tipItem === item) tipText = ""; }
     onTabChanged: if (tab === "settings") backend.refreshPreview()
 
@@ -1494,12 +1495,30 @@ Window {
                 height: headHeight + (open ? (cs2match ? clipsCol.height : statsCol.height) + 12 : 0)
                 readonly property bool ticked: win.pickMode && !!win.picked[modelData.path]
                 opacity: win.pickMode && !win.pickable(modelData) ? 0.45 : 1
-                color: win.v2 ? (ticked || active && !win.pickMode ? accent.dim : win.tile("", cardArea.containsMouse))
+                readonly property bool lit: ticked || active && !win.pickMode
+                // v2 folded out: only the head chosen/lifted (headBg), the numbers and clips on a calm dark ground (openBg)
+                color: win.v2 ? (open ? "transparent" : lit ? accent.dim : win.tile("", cardArea.containsMouse))
                      : ticked || active && !win.pickMode ? "#12203A" : cardArea.containsMouse ? "#0E1420" : "transparent"
                 border.width: win.v2 ? 0 : ticked || active && !win.pickMode ? 2 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: ticked || active && !win.pickMode ? accent.color : "#1E2A40"
 
+                Rectangle {
+                    id: headBg
+                    visible: win.v2 && card.open
+                    z: -1
+                    width: parent.width
+                    height: card.headHeight
+                    color: card.lit ? accent.dim : win.tile("", cardArea.containsMouse)
+                }
+                Rectangle {
+                    visible: win.v2 && card.open
+                    z: -1
+                    y: card.headHeight
+                    width: parent.width
+                    height: parent.height - y
+                    color: win.glassOn ? Qt.rgba(0.043, 0.063, 0.094, 0.35) : Qt.rgba(0.9, 0.93, 0.96, 0.025)
+                }
                 Item {
                     id: head
                     width: parent.width
@@ -1694,7 +1713,8 @@ Window {
                             readonly property bool chosen: win.selected && win.selected.path === modelData.path
                             width: clipsCol.width
                             height: 34
-                            color: chosen ? "#1A2C4E" : clipArea.containsMouse ? "#0E1420" : "transparent"
+                            color: win.v2 ? (chosen ? accent.dim : clipArea.containsMouse ? win.tile("", true) : "transparent")
+                                   : chosen ? "#1A2C4E" : clipArea.containsMouse ? "#0E1420" : "transparent"
                             Rectangle { visible: clipRow.chosen; width: 3; height: parent.height; color: accent.color }
                             Text {
                                 anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }

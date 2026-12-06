@@ -4,7 +4,7 @@ not read or asked – the stats pages show empty unless a step gives them someth
 
     python3 tools/shoot-recorder.py <out-dir> <step> …
 
-Steps (in order, ~1 s apart): set:<prop>=<json>  click:x,y  move:x,y  wait:<ms>  shot:<name>
+Steps (in order, ~1 s apart): set:<prop>=<json>  click:x,y  move:x,y  wheel:x,y,dy (dy < 0 = down)  wait:<ms>  shot:<name>
   status:<json> (the service's status, default: running, OBS ready, WoW running)  videos:<json> (the recordings list,
   default: a raid kill, a Mythic+ key and a CS2 match)  tab:<videos|wowstats|cs2stats|settings>
 Env: LOOK=platt|levande (Stil), RECLOOK=v2|klassisk, SCREEN=<w>x<h> (default 1920x1080), W/H the window's size.
@@ -73,7 +73,8 @@ gr = importlib.util.module_from_spec(spec)
 loader.exec_module(gr)
 
 from PySide6.QtCore import QTimer, QUrl, QPointF, Qt, QEvent  # noqa: E402
-from PySide6.QtGui import QMouseEvent  # noqa: E402
+from PySide6.QtGui import QMouseEvent, QWheelEvent  # noqa: E402
+from PySide6.QtCore import QPoint  # noqa: E402
 from PySide6.QtQml import QQmlApplicationEngine  # noqa: E402
 from PySide6.QtQuick import QQuickWindow  # noqa: E402,F401 – the window comes as QQuickWindow (grabWindow)
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -89,8 +90,22 @@ VIDEOS = [
      "difficulty": "Mythic+", "started": NOW - 7200, "fight": 1790, "duration": 1810, "size": 2100 * 2**20, "thumb": "", "player": "Goblin",
      "file": "key.mp4", "fightStart": 10, "markers": []},
     {"path": "/nonexistent/cs2.mp4", "kind": "cs2", "name": "Dust II", "score": "13–9", "result": "win",
-     "difficulty": "Premier", "started": NOW - 86400, "fight": 2380, "duration": 2400, "size": 3000 * 2**20, "thumb": "", "clips": [],
-     "file": "cs2.mp4", "fightStart": 5, "markers": []},
+     "difficulty": "Premier", "started": NOW - 86400, "fight": 2380, "duration": 2400, "size": 3000 * 2**20, "thumb": "",
+     "file": "cs2.mp4", "fightStart": 5, "markers": [], "demo": "done",
+     # a read demo (the fold-out: the numbers, the rounds, the guns) and two clips
+     "demoStats": {"kills": 16, "deaths": 13, "assists": 3, "kd": 1.23, "adr": 78.3, "kast": 71, "hs": 44, "entryWon": 3,
+                   "entryLost": 2, "trades": 2, "clutchWon": 1, "clutches": 4, "ttd": 703, "cp": 9.6, "reaction": 422,
+                   "firstShot": 32, "spray": 44, "strafe": 72, "avgEquip": 4331,
+                   "buys": {"full": {"rounds": 13, "won": 8, "kills": 7}, "eco": {"rounds": 3, "won": 0, "kills": 1}},
+                   "thrown": {"flash": 6, "smoke": 17, "he": 9, "molotov": 6}, "flashed": 2, "heDmg": 8, "fireDmg": 79,
+                   "weapons": [{"name": "AK-47", "kills": 6, "hs": 3, "acc": 24, "shots": 74},
+                               {"name": "AWP", "kills": 3, "hs": 0, "acc": 50, "shots": 6}]},
+     "demoRounds": [{"r": i + 1, "won": i % 3 != 0, "k": [0, 1, 0, 2, 1, 3][i % 6], "dmg": 80, "died": i % 2 == 0,
+                     "equip": 4000, "clutch": 1 if i == 9 else 0} for i in range(24)],
+     "clips": [{"path": "/nonexistent/cs2-all.mp4", "clip": "Alla kills", "markers": [{"t": 10}] * 16, "duration": 78,
+                "size": 223 * 2**20, "kind": "cs2", "parent": "cs2.mp4"},
+               {"path": "/nonexistent/cs2-3k.mp4", "clip": "3K", "round": 10, "markers": [], "duration": 14,
+                "size": 40 * 2**20, "kind": "cs2", "parent": "cs2.mp4"}]},
 ]
 
 out = Path(sys.argv[1])
@@ -175,6 +190,11 @@ def step_run(i):
         set_videos(json.loads(arg))
     elif kind == "wait":
         wait = int(arg)
+    elif kind == "wheel":
+        x, y, dy = (float(v) for v in arg.split(","))
+        pos = QPointF(x, y)
+        app.sendEvent(win, QWheelEvent(pos, pos, QPoint(0, 0), QPoint(0, int(dy)), Qt.NoButton, Qt.NoModifier,
+                                       Qt.NoScrollPhase, False))
     elif kind in ("click", "move"):
         x, y = (float(v) for v in arg.split(","))
         mouse(x, y, kind)
