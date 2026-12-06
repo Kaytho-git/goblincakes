@@ -1267,7 +1267,7 @@ Window {
                         }
                         Repeater {
                             model: quick.picks
-                            Rectangle {
+                            Item {
                                 id: qp
                                 required property var modelData
                                 required property int index
@@ -1275,9 +1275,15 @@ Window {
                                 width: quickPickCol.width
                                 height: 34
                                 readonly property bool hot: quick.pickIndex === index || qpArea.containsMouse
-                                color: win.v2 ? (chosen ? accent.dim : hot ? Qt.rgba(0.9, 0.93, 0.96, 0.07) : "transparent")
-                                              : hot ? "#1A2438" : "transparent"
-                                Behavior on color { enabled: quickBox.moving; ColorAnimation { duration: 120 } }
+                                // the colour only on the chosen row and the one under the mouse/arrows – no "transparent" ground:
+                                // such rows cut holes through the box on the real screen (the user 6 Dec: the model list
+                                // see-through over WoW; offscreen it looked right)
+                                readonly property color ground: win.v2 ? (chosen ? accent.dim : Qt.rgba(0.9, 0.93, 0.96, 0.07)) : "#1A2438"
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: qp.chosen && win.v2 || qp.hot
+                                    color: qp.ground
+                                }
                                 G.Light { hovered: !win.v2 && qp.hot }
                                 // v2: the accent line on the left for the chosen one and the one under the mouse/arrows (as the tiles)
                                 Rectangle { visible: qp.chosen || (win.v2 && qp.hot); width: 3; height: parent.height; color: accent.color }
