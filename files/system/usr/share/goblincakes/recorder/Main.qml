@@ -2430,8 +2430,8 @@ Window {
                                    || Math.abs(now - before) < 0.005 ? 0 : now > before ? 1 : -1
         width: 112
         height: 54
-        color: "#0B1018"
-        border.width: 1
+        color: win.tile("#0B1018", false)
+        border.width: win.v2 ? 0 : 1
         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
         border.color: "#1E2A40"
         HoverTip { tip: tile.tip + (tile.dir ? "\nFörut: " + tile.beforeText + (tile.dir === 1 ? " – har gått upp" : " – har gått ner") : "") }
@@ -2480,8 +2480,9 @@ Window {
         property string tip
         width: parent ? parent.width : 0
         height: heading ? 26 : 30
-        color: !heading && trowArea.containsMouse ? "#0E1420" : "transparent"
-        Rectangle { visible: !trow.heading; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
+        color: !heading && trowArea.containsMouse ? (win.v2 ? win.tile("", true) : "#0E1420") : "transparent"
+        Rectangle { visible: !trow.heading; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: win.line("#1A2438") }
+        V2Edge { on: !trow.heading && trowArea.containsMouse }
         Row {
             anchors.verticalCenter: parent.verticalCenter
             x: 8
@@ -2731,8 +2732,11 @@ Window {
                     anchors { top: wowCharText.bottom; topMargin: 6; left: wowCharText.left }
                     width: 260
                     height: specList.height + 2
-                    color: "#0B1018"
+                    color: win.v2 ? win.solid("#0B1018") : "#0B1018"
                     border.color: "#1E2A40"
+                    border.width: win.v2 ? 0 : 1
+                    V2PopGlass {}
+                    V2PopTop {}
                     Column {
                         id: specList
                         x: 1; y: 1
@@ -2744,8 +2748,9 @@ Window {
                                 readonly property bool chosen: wowPage.d.chosenSpec === modelData.spec
                                 width: specList.width
                                 height: 34
-                                color: rowArea.containsMouse ? "#12203A" : "transparent"
-                                Rectangle { visible: parent.chosen; width: 3; height: parent.height; color: accent.color }
+                                color: win.v2 ? (parent.chosen ? accent.dim : rowArea.containsMouse ? win.tile("", true) : "transparent")
+                                     : rowArea.containsMouse ? "#12203A" : "transparent"
+                                Rectangle { visible: parent.chosen || win.v2 && rowArea.containsMouse; width: win.v2 ? 2 : 3; height: parent.height; color: accent.color }
                                 Text {
                                     anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
                                     text: parent.modelData.spec === "all" ? "Alla specs" : parent.modelData.spec
@@ -2801,10 +2806,11 @@ Window {
                 visible: win.missingShown && !!wowPage.d.player
                 width: parent.width
                 height: missCol.implicitHeight + 32
-                color: "#0B1018"
-                border.width: 1
+                color: win.tile("#0B1018", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: accent.color
+                V2Edge {}
                 Column {
                     id: missCol
                     x: 16
@@ -2825,14 +2831,15 @@ Window {
                     Repeater {
                         model: win.missing
                         Rectangle {
-                            G.Light { hovered: missArea.containsMouse }
+                            G.Light { hovered: !win.v2 && missArea.containsMouse }
+                            V2Edge { on: missArea.containsMouse }
                             id: missRow
                             required property var modelData
                             readonly property bool on: !!win.missingTicked[modelData.id]
                             width: missCol.width
                             height: 38
-                            color: missArea.containsMouse ? "#12203A" : "transparent"
-                            border.width: 1
+                            color: missArea.containsMouse ? (win.v2 ? win.tile("", true) : "#12203A") : "transparent"
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#1E2A40"
                             Rectangle {

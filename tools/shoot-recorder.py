@@ -33,6 +33,20 @@ DATA = HERE / "data"
 shutil.rmtree(DATA, ignore_errors=True)
 DATA.mkdir()
 os.environ["XDG_DATA_HOME"] = str(DATA)
+# a made-up WoW history (the WoW Stats page): one character, a few raid pulls and keys this week
+_t0 = 1796554800   # 6 Dec 2026 12:00 – as NOW below
+_hist = {}
+for i, (kind, name, diff, res, parse, dps) in enumerate([
+        ("raid", "Fyrakkens skugga", "Heroic", "kill", 87, 912000), ("raid", "Fyrakkens skugga", "Heroic", "wipe", 64, 845000),
+        ("raid", "Isdrottningen", "Heroic", "kill", 72, 880000), ("raid", "Isdrottningen", "Mythic", "wipe", 41, 790000),
+        ("mplus", "Grottan", "Mythic+", "timed", 91, 640000), ("mplus", "Tornet", "Mythic+", "depleted", 55, 590000)]):
+    started = _t0 - 3600 * (i + 1)
+    _hist[f"Goblin-Draenor|{started}"] = {
+        "player": "Goblin-Draenor", "kind": kind, "name": name, "difficulty": diff, "level": 12 if kind == "mplus" else None,
+        "result": res, "started": started, "fight": 300 + 20 * i, "class": "Mage", "spec": "Fire" if i == 5 else "Frost", "role": "dps",
+        "dps": dps, "parse": parse, "ilvlParse": parse, "deaths": i % 2, "ilvl": 678}
+(DATA / "goblincakes").mkdir(parents=True, exist_ok=True)
+(DATA / "goblincakes/wow-history.json").write_text(json.dumps(_hist))
 
 loader = importlib.machinery.SourceFileLoader("goblin_recorder", str(REPO / "usr/bin/goblin-recorder"))
 spec = importlib.util.spec_from_loader("goblin_recorder", loader)
