@@ -537,6 +537,8 @@ class Amp(QObject):
     graphChanged = Signal()
     closeActionChanged = Signal()
     accentChoiceChanged = Signal()
+    uiLookChanged = Signal()
+    glassChanged = Signal()
     _main = Signal(object)  # a function from a thread, run in the window's thread
 
     def __init__(self):
@@ -606,9 +608,43 @@ class Amp(QObject):
         self.timer.start(33)
         if self._pl["open"] and self._pl["signedIn"]:
             QTimer.singleShot(0, self.refreshLists)
+        # GoblinAmp v2 (6 Dec): Config → Utseende writes amp-utseende – the open window follows within a few seconds
+        self._look_seen = self.uiLook
+        self._glass = None
+        self.look_timer = QTimer(self, interval=3000, timeout=self._check_look)
+        self.look_timer.start()
 
     def _run_main(self, fn):
         fn()
+
+    # ---------------------------------------------------------- v2 (docs/ux/v2-recept.md, 6 Dec)
+    # Klassisk or v2 ("skins" as in Winamp): the same window without frames, and in Stil: Levande the desktop's
+    # picture as glass behind. GOBLIN_AMP_LOOK=v2 tries it without changing the choice.
+    @Property(str, notify=uiLookChanged)
+    def uiLook(self):
+        from goblinapp import ui_look  # noqa: PLC0415
+        return ui_look("amp-utseende", "GOBLIN_AMP_LOOK")
+
+    def _check_look(self):
+        now = self.uiLook
+        if now != self._look_seen:
+            self._look_seen = now
+            self.uiLookChanged.emit()
+
+    @Property(str, notify=glassChanged)
+    def glass(self):
+        """The blurred desktop picture (made at the first ask, in a thread), "" until then or without a picture."""
+        if self._glass is None:
+            self._glass = ""
+            from goblinapp import glass_async  # noqa: PLC0415
+
+            def done(path):
+                def set_it():
+                    self._glass = path
+                    self.glassChanged.emit()
+                self._main.emit(set_it)   # from the thread: set in the window's thread
+            glass_async(done)
+        return self._glass
 
     def _read(self, state):
         try:

@@ -48,7 +48,18 @@ Window {
     }
     visible: true
     // Not see-through any more: GRAF without a background (29 Oct) didn't look good, the user 30 Oct
-    color: "#07090D"
+    color: v2 && !glassOn ? "#0B1018" : "#07090D"
+
+    // GoblinAmp v2 (6 Dec, docs/ux/v2-recept.md – the user: Klassisk stays the default; "winamp-tänket, där kunde man
+    // byta skin"): the same window without frames, V2's buttons, and in Stil: Levande the desktop's picture as glass
+    // behind (rolled up too). Config → Utseende → GoblinAmp v2.
+    readonly property bool v2: amp.uiLook === "v2"
+    readonly property bool glassOn: v2 && typeof look !== "undefined" && !!look && look.living === true && amp.glass !== ""
+    readonly property bool moving: typeof look !== "undefined" && !!look && look.motion === true
+    // v2: a box (the display, the title) is a faint light lift without a frame, as V2Tile; a bar's track a little more
+    function tile(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.045) : c; }
+    function track(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    G.V2Glass { id: glassBg; on: win.glassOn; source: amp.glass; fillMode: Image.PreserveAspectCrop }
 
     property bool shade: false          // rolled up to the title line (double-click on it)
     property bool remaining: false      // the time counts down (click on the time)
@@ -139,9 +150,22 @@ Window {
         signal clicked()
         width: label ? labelText.implicitWidth + 14 : 30
         height: 20
-        color: btnArea.pressed ? "#05070A" : btnArea.containsMouse ? "#16203A" : "#0E1420"
-        border.width: 1
+        // v2: V2Button's look – no frame, white 6 → 14 % under the mouse and an accent line growing out from the middle
+        // of the bottom edge; on (SHUF, PL …) = accent.dim with the line, as a chosen row; 1 px down when pressed
+        color: win.v2 ? (active ? accent.dim : Qt.rgba(0.9, 0.93, 0.96, btnArea.containsMouse ? 0.14 : 0.06))
+             : btnArea.pressed ? "#05070A" : btnArea.containsMouse ? "#16203A" : "#0E1420"
+        Behavior on color { enabled: win.v2 && win.moving; ColorAnimation { duration: 160 } }
+        border.width: win.v2 ? 0 : 1
         border.color: active ? accent.color : btnArea.containsMouse ? "#2A3852" : "#1E2A40"
+        transform: Translate { y: win.v2 && btnArea.pressed ? 1 : 0 }
+        Rectangle {
+            visible: win.v2 && width > 0
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: win.v2 && (btn.active || btnArea.containsMouse) ? parent.width : 0
+            height: 2
+            color: accent.color
+            Behavior on width { enabled: win.moving; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        }
         Text {
             id: labelText
             visible: btn.label !== ""
@@ -186,6 +210,7 @@ Window {
     // ── The frame and the title line (drag = move, double-click = roll up) ──
 
     Rectangle {
+        visible: !win.v2   // v2: no frame (recipe rule 1)
         anchors.fill: parent
         color: "transparent"
         border.width: 1
@@ -198,7 +223,7 @@ Window {
         x: 1; y: 1
         width: parent.width - 2
         height: 20
-        color: "#05070A"
+        color: win.v2 ? "transparent" : "#05070A"   // v2: the glass (or the window's tone) – nothing darker than it
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -258,7 +283,7 @@ Window {
                     id: tb
                     required property var modelData
                     width: 18; height: 14
-                    color: tbArea.containsMouse ? (modelData[1] === "close" ? "#A4262C" : "#16203A") : "transparent"
+                    color: tbArea.containsMouse ? (modelData[1] === "close" ? "#A4262C" : win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.14) : "#16203A") : "transparent"
                     Text {
                         anchors.centerIn: parent
                         text: tb.modelData[0]
@@ -296,8 +321,8 @@ Window {
             x: 8; y: 6
             width: 112
             height: 60
-            color: "#05070A"
-            border.width: 1
+            color: win.tile("#05070A")   // v2: glass as the rest (the user 6 Dec), a faint lift without a frame
+            border.width: win.v2 ? 0 : 1
             border.color: "#1A2438"
 
             // ▶ / ❚❚ / ■ in a tiny square, like Winamp's play indicator
@@ -370,8 +395,8 @@ Window {
             anchors { left: display.right; leftMargin: 8; right: parent.right; rightMargin: 8 }
             y: 6
             height: 22
-            color: "#05070A"
-            border.width: 1
+            color: win.tile("#05070A")
+            border.width: win.v2 ? 0 : 1
             border.color: "#1A2438"
             clip: true
             readonly property string line: win.hasPlayer
@@ -436,7 +461,7 @@ Window {
                 font.pixelSize: 9
                 font.letterSpacing: 1
             }
-            Rectangle { anchors.fill: parent; color: "#0E1420"; border.width: 1; border.color: "#1E2A40" }
+            Rectangle { anchors.fill: parent; color: win.track("#0E1420"); border.width: win.v2 ? 0 : 1; border.color: "#1E2A40" }
             Rectangle {
                 x: 1; y: 1
                 height: parent.height - 2
@@ -474,7 +499,7 @@ Window {
             height: 10
             readonly property real fraction: win.st.length > 0
                 ? (win.dragSeek >= 0 ? win.dragSeek : win.position) / win.st.length : 0
-            Rectangle { anchors.fill: parent; color: "#0E1420"; border.width: 1; border.color: "#1E2A40" }
+            Rectangle { anchors.fill: parent; color: win.track("#0E1420"); border.width: win.v2 ? 0 : 1; border.color: "#1E2A40" }
             Rectangle {
                 x: 1; y: 1
                 height: parent.height - 2
@@ -572,8 +597,8 @@ Window {
         y: 152
         width: parent.width - 2
         height: win.graphHeight
-        Rectangle { anchors.fill: parent; color: "#05070A" }
-        Rectangle { width: parent.width; height: 1; color: "#1E2A40" }
+        Rectangle { anchors.fill: parent; color: win.v2 ? "transparent" : "#05070A" }   // v2: the views on the glass
+        Rectangle { visible: !win.v2; width: parent.width; height: 1; color: "#1E2A40" }
         Loader {
             anchors { fill: parent; topMargin: 1 }
             active: amp.graphShown

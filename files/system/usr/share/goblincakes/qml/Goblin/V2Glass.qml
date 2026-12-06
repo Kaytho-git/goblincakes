@@ -6,12 +6,13 @@ import QtQuick
 Item {
     property bool on: false
     property string source
+    property int fillMode: Image.Stretch   // GoblinAmp: PreserveAspectCrop (a small window, rolled up a thin strip)
     anchors.fill: parent
     z: -1
     visible: on
     Image {
         anchors.fill: parent
-        fillMode: Image.Stretch
+        fillMode: parent.fillMode
         smooth: true
         source: parent.on && parent.source !== "" ? "file://" + parent.source : ""
     }
