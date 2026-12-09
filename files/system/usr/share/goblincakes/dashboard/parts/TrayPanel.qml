@@ -10,6 +10,8 @@ Frame {
     width: win.trayBox.notices ? 420 : 340
     height: trayColumn.implicitHeight + 28
     border.color: accent.color
+    // always dense, also over the glass (as the popups in Goblin AI): the user 9 Dec – the menu showed through
+    color: "#131B28"
     MouseArea { anchors.fill: parent }   // a press in the box is not a press on what lies under it
     Column {
         id: trayColumn
@@ -38,11 +40,12 @@ Frame {
         }
         Repeater {
             model: win.trayBox.rows || []
-            Rectangle {
+            Item {
                 required property var modelData
                 width: trayColumn.width
                 height: modelData.c ? 54 : 40
-                color: rowArea.containsMouse && modelData.act ? "#1A2438" : "transparent"
+                // no "transparent" ground: such rows cut holes through the box on the real screen (bf68096f)
+                Rectangle { anchors.fill: parent; visible: rowArea.containsMouse && !!modelData.act; color: "#1A2438" }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
                 Column {
                     anchors { left: parent.left; right: rowRight.left; rightMargin: 8; verticalCenter: parent.verticalCenter }

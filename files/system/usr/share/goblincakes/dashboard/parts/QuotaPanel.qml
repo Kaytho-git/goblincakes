@@ -10,6 +10,7 @@ Frame {
     width: 340
     height: quotaColumn.implicitHeight + 28
     border.color: accent.color
+    color: "#131B28"   // always dense, also over the glass (as the popups in Goblin AI)
     MouseArea { anchors.fill: parent }
     Column {
         id: quotaColumn
