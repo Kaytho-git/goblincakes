@@ -87,6 +87,15 @@ Window {
     // shows through (the user's picture 5 Dec – the folder menu over the chat)
     function solid(c) { return glassOn ? "#131B28" : c; }
     property bool shownOnce: !startQuick
+    // the size the window last had (maximized or not) – hidden or minimized doesn't change it: a question from outside
+    // (a notice, Fråga Kakan) brings it back as it was; show() alone gave the normal size (the user 9 Dec)
+    property bool wasMaximized: true
+    onVisibilityChanged: {
+        if (visibility === Window.Maximized || visibility === Window.FullScreen)
+            wasMaximized = true;
+        else if (visibility === Window.Windowed)
+            wasMaximized = false;
+    }
     readonly property int gap: 10
     readonly property int sideWidth: 330   // the boxes' column (lying screen)
     readonly property int rowHeight: 300   // the boxes' row (standing screen)
@@ -766,17 +775,17 @@ Window {
             toast.show(text);
         }
         function onShowQuietly() {  // under spel: shown, not raised over the game or focused (the KWin script places it)
-            if (!win.visible && !win.shownOnce)
+            if (!win.visible && (!win.shownOnce || win.wasMaximized))
                 win.showMaximized();
             else if (!win.visible)
-                win.show();
+                win.showNormal();
             win.shownOnce = true;
         }
         function onRaiseWindow() {
-            if (!win.visible && !win.shownOnce)
+            if (!win.shownOnce || win.wasMaximized)
                 win.showMaximized();  // started for the quick box only: the first time maximized too
             else
-                win.show();
+                win.showNormal();
             win.shownOnce = true;
             win.raise();
             win.requestActivate();

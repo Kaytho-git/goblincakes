@@ -1,3 +1,4 @@
+2026-12-09  Goblin AI: när Kakan får en fråga från en notis eller ett annat program öppnas fönstret i samma storlek som du hade det, inte förminskat.
 2026-12-09  Dashboard: notisrutan och kvotrutan i toppfältet var genomskinliga med Stil: Levande, så att menyn bakom syntes igenom. Nu är de täta.
 2026-12-06  GoblinAmp v2: byter du från Platt till Levande medan GoblinAmp är igång fick den inte riktigt glas och kunde växla mellan mörk och genomskinlig. Nu startar den om sig själv om den ligger gömd och inget spelas, annars kommer raden "Starta om för glaset".
 2026-12-06  Goblin AI: i terminalen syns det du själv skriver till Claude Code nu i din accentfärg i stället för en grå rand.
