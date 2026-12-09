@@ -229,14 +229,18 @@ def check(notify=True):
         watched = set()
     first = not data
     new = []
+    looked = set()  # what is kept: every finished run in the lists just read – one still listed can't come back as new
     for workflow, title in WORKFLOWS.items():
         for r in runs(workflow, 5):
-            if r.get("status") != "completed" or r["id"] in seen:
+            if r.get("status") != "completed":
                 continue
-            seen.add(r["id"])
+            looked.add(r["id"])
+            if r["id"] in seen:
+                continue
             if r.get("conclusion") == "failure" and not first and r.get("head_sha") not in watched:  # `bevaka bygge` tells
                 new.append((title, r))
-    save({"seen": sorted(seen)[-50:], "at": time.time()})
+    # (until 9 Dec: the 50 highest ids – the daily image builds pushed a weeks-old ISO failure out, and it was told again)
+    save({"seen": sorted(looked), "at": time.time()})
     for title, r in new:
         fails = failure(r)
         if notify:
