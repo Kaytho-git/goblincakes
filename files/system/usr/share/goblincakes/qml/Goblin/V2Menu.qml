@@ -47,9 +47,9 @@ Rectangle {
         width: parent.width
         height: children.length ? children[0].y + children[0].height : 0   // the program's top: one item
     }
-    Rectangle { id: topLine; y: topSlot.height; width: parent.width; height: 1; color: "#1A2438"; opacity: 0.7 }
 
     // ── The rows ──
+    Item { id: topLine; y: topSlot.height; width: parent.width; height: 1 }   // the place only – no line (the user 12 Dec)
     ListView {
         id: menuList
         anchors { top: topLine.bottom; topMargin: 8; bottom: footText.top; bottomMargin: 6 }

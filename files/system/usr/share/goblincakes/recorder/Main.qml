@@ -1083,7 +1083,6 @@ Window {
         width: win.v2SideW
         height: parent.height
         color: win.softColor
-        Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
         rows: [{ "name": "Inspelningar", "to": "videos", "icon": "M3 6h13v12H3zM16 10l5-3v10l-5-3" },
                { "name": "WoW Stats", "to": "wowstats", "icon": "M5 20V11M12 20V4M19 20v-7M3 20h18" },
                { "name": "CS2 Stats", "to": "cs2stats", "icon": "M12 3v6M12 15v6M3 12h6M15 12h6M12 6a6 6 0 1 1 -0.01 0" },
@@ -1166,7 +1165,6 @@ Window {
         width: parent.width - x
         height: win.v2TopH
         color: win.softColor
-        Rectangle { visible: !win.glassOn; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
         Column {
             anchors { left: parent.left; leftMargin: 24; right: v2Actions.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
             spacing: 2
@@ -1246,9 +1244,9 @@ Window {
         visible: win.tab === "settings"
         anchors { right: parent.right; top: header.bottom; bottom: parent.bottom }
         width: 268
-        // v2: the left menu's tone, its line only without the glass (recipe rules 1–2)
+        // v2: the left menu's tone, no line – also in Platt (the user 12 Dec – recipe rule 1)
         color: win.v2 ? win.softColor : "#0B1018"
-        Rectangle { visible: !win.v2 || !win.glassOn; anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: 1; color: win.v2 ? "#1A2438" : "#1E2A40" }
+        Rectangle { visible: !win.v2; anchors { left: parent.left; top: parent.top; bottom: parent.bottom } width: 1; color: win.v2 ? "#1A2438" : "#1E2A40" }
 
         Flickable {
             id: recordFlick

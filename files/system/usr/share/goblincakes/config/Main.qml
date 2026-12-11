@@ -576,7 +576,6 @@ Window {
         height: parent.height
         z: 2
         color: win.softColor
-        Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
         // The tabs' pages, in their order (an SVG path each, 24 × 24)
         rows: [{ "name": "Program", "to": "apps", "icon": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" },
                { "name": "Förinstallerat", "to": "system", "icon": "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
@@ -642,7 +641,6 @@ Window {
         height: win.v2TopH
         z: 2
         color: win.softColor
-        Rectangle { visible: !win.glassOn; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
         Column {
             anchors { left: parent.left; leftMargin: 24; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
             spacing: 3
@@ -5163,7 +5161,7 @@ Window {
         id: footer
         anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; bottom: parent.bottom }
         color: win.v2 ? win.softColor : "#0B1018"   // v2: the menu's tone, its line only without the glass
-        divider: !win.glassOn
+        divider: !win.v2   // v2: no line above the foot, also in Platt (the user 12 Dec – recipe rule 1)
 
         info: Text {
             width: parent.width

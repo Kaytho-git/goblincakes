@@ -237,9 +237,9 @@ Rectangle {
             }
         }
     }
-    Rectangle { id: profileLine; y: profile.height; width: parent.width; height: 1; color: "#1A2438"; opacity: 0.7 }
 
     // ── The menu ──
+    Item { id: profileLine; y: profile.height; width: parent.width; height: 1 }   // the place only – no line (the user 12 Dec)
     ListView {
         id: menuList
         anchors { top: profileLine.bottom; topMargin: 8; bottom: sideFoot.top; bottomMargin: 6 }

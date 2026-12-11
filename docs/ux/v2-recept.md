@@ -37,7 +37,7 @@ Varje mörk ton över glaset går genom `win.glassA(bas)` (fönstrets funktion) 
 - Fönstrets egna hjälpare (share/Main.qml): `win.tile(c, hot)` (kort: vit 4,5 %/9 %), `win.fieldTone`, `component V2Edge { on: … }` (accentlinjen till vänster där ramen var accentfärgad, under musen och i fält som skrivs i).
 
 ## 3. Användarens regler (rättelser under bygget – följ dem från början)
-1. **Inga ramar.** Inte runt huvudrutan, korten, popuperna, terminalen eller fälten, och inga skiljestreck bredvid menyer ("en ram jag inte är nöjd med", "ett strek i inställningar", "en ram i terminalen").
+1. **Inga ramar.** Inte runt huvudrutan, korten, popuperna, terminalen eller fälten, och inga skiljestreck bredvid menyer ("en ram jag inte är nöjd med", "ett strek i inställningar", "en ram i terminalen"). **Gäller Platt också** (12 dec): inga linjer vid menyn, under rubriken/profilen eller ovanför foten bara för att glaset är av – tonen skiljer ytorna.
 2. **Inget mörkare än dashboardens vänstermeny** ("Tona ner det mörka").
 3. **Under musen = accentlinje till vänster**, inte i överkanten. G.Light:s hovringslinje plus den valdas vänsterlinje blev "en halv ram". Använd `G.Light {}` utan `hovered`.
 4. **Vald = accent.dim + accentlinje.** I menyer ligger linjen till höger (som dashboarden), på rutor och listrader till vänster.

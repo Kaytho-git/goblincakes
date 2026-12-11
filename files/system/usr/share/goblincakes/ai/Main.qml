@@ -2385,7 +2385,6 @@ Window {
             color: win.softColor
             compact: win.portrait
             termWaiting: zoomRoot.termWaiting
-            Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
         }
         Rectangle {
             id: v2Top
@@ -2400,7 +2399,6 @@ Window {
             width: zoomRoot.width - x
             height: win.v2TopH
             color: win.softColor
-            Rectangle { visible: !win.glassOn; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
             Row {
                 anchors { left: parent.left; leftMargin: 24; right: v2Actions.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
                 spacing: 14

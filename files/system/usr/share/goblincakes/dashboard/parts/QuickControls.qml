@@ -30,10 +30,10 @@ Frame {
                     visible: modelData.show
                     width: visible ? Math.max(220, (qcCol.width - 24) / 3) : 0
                     height: 56
-                    color: "#0E1420"
-                    border.width: 1
-                    antialiasing: true
-                    border.color: modelData.on ? accent.color : "#1E2A40"
+                    // v2 without frames, also in Platt (the user 12 Dec – recipe rule 1): a light tile, on = accent.dim
+                    // with the accent line at the left (as the other v2 programs' chosen tiles)
+                    color: modelData.on ? accent.dim : Qt.rgba(0.9, 0.93, 0.96, 0.045)
+                    Rectangle { visible: modelData.on; width: 2; height: parent.height; color: accent.color }
                     Column {
                         anchors { left: parent.left; leftMargin: 16; right: sw.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         spacing: 2

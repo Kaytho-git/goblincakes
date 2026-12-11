@@ -182,7 +182,6 @@ DashWindow {
         width: win.sideW
         height: parent.height
         color: win.softColor
-        Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
         // The system tray as icons (parts/TrayIcons.qml, as Klassisk) – press = the small box under it
         TrayIcons {
             id: trayIcons
@@ -417,7 +416,6 @@ DashWindow {
         y: topBar.height
         width: parent.width - win.sideW
         height: 88
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
         // KVOT: Claude/ChatGPT's first window (5 h) of the first service that answers – only when signed in
         readonly property var quotaService: (win.quota.services || []).find(q => !q.error && (q.windows || []).length > 0) || null
         readonly property real quotaPct: quotaService ? quotaService.windows[0].percent : 0
@@ -572,7 +570,7 @@ DashWindow {
                 width: parent.width
                 height: implicitHeight
                 color: win.glassOn ? win.softColor : "#0B1018"
-                border.width: win.glassOn ? 0 : 1
+                border.width: 0   // no frame, also in Platt (the user 12 Dec – recipe rule 1)
             }
             ClaudeView {
                 visible: win.hasAi
@@ -662,7 +660,7 @@ DashWindow {
         win: dash
         ownNames: false
         compact: true
-        line: !win.glassOn
+        line: false   // no line above, also in Platt (the user 12 Dec)
         color: win.softColor
         x: win.sideW
         width: parent.width - win.sideW
