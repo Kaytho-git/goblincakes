@@ -2,10 +2,11 @@
 // Flat, square, in the GOBLINCAKES palette. Backend: /usr/bin/goblincakes-config ("backend").
 import QtQuick
 import "../qml/Goblin" as G
+import "../qml/Goblin/glass.js" as Glass
 import QtQuick.Window
 
 Window {
-    G.Backdrop {}   // Stil: Levande – the soft background (qml/Goblin)
+    G.Backdrop { visible: !win.glassOn }   // Stil: Levande – the soft background (qml/Goblin); the glass instead when it is on
     id: win
 
     // Everything is drawn at G.Zoom's zoom (docs/ux/norm.md 2, 22 Nov): 94 % at the start size, 104 % maximized
@@ -13,11 +14,62 @@ Window {
     G.Zoom { id: zoomer; win: win; startW: 1180; startH: 800 }
     width: zoomer.startWidth
     height: zoomer.startHeight
-    minimumWidth: zoomer.px(760)
+    minimumWidth: zoomer.px(win.v2 ? 1000 : 760)   // v2: the menu takes 240 – the pages keep their room
     minimumHeight: zoomer.px(560)
     visible: true
     title: "GOBLINCAKES Config"
-    color: "#07090D"
+    // real glass (v2 in Levande): see-through, KWin blurs what lies behind (backend.realGlass); else dark as before
+    color: backend.realGlass ? "transparent" : "#07090D"
+    onScreenChanged: backend.screenMoved()
+
+    // Config v2 (11 Dec, docs/ux/v2-recept.md – the user: Klassisk stays the default, as the others): a menu at the
+    // left (G.V2Menu: the logo, the name and the version on top, then the eight pages – the tabs' place), a top bar
+    // (the page's name and its line) and in Stil: Levande the glass. The pages themselves as Klassisk until their
+    // turn. Config → Utseende.
+    readonly property bool v2: backend.uiLook === "v2"
+    readonly property int v2SideW: 240
+    readonly property int v2TopH: 76
+    readonly property bool glassWanted: v2 && typeof look !== "undefined" && !!look && look.living === true
+    onGlassWantedChanged: backend.wantGlass(glassWanted)
+    readonly property bool glassOn: glassWanted && (backend.realGlass || backend.glassPicture !== "")
+    // Glasets toning (Config → Utseende, 6 Dec): every dark tone over the glass follows the chosen coverage
+    function glassA(b) { return Glass.a(b, typeof look !== "undefined" ? look : null); }
+    readonly property color softColor: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.42)) : "#0B1018"   // as Dashboard v2
+    // On the glass the dark fills see-through (as Goblin AI v2): a page's ground clear, a card a faint lift, a field a
+    // little of the menu's tone; frames' lines faint; a box over the rest tight. Else as given.
+    function fill(c) {
+        if (!glassOn)
+            return c;
+        return c === "#0B1018" ? "transparent" : c === "#0E1420" ? Qt.rgba(0.9, 0.93, 0.96, 0.04)
+             : c === "#07090D" ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.3)) : c;
+    }
+    function line(c) { return glassOn ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    function solid(c) { return glassOn ? "#131B28" : c; }
+    // v2: a card is a faint light lift without a frame (as V2Tile: white 4.5 %, 9 % under the mouse); a track a little more
+    function tile(c, hot) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, hot ? 0.09 : 0.045) : c; }
+    function track(c) { return v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : c; }
+    // v2: a field – a little of the menu's tone on the glass, a faint lift without it
+    readonly property color fieldTone: glassOn ? Qt.rgba(0.043, 0.063, 0.094, win.glassA(0.3)) : Qt.rgba(0.9, 0.93, 0.96, 0.045)
+    // v2: the accent line at the left where the frame was (the chosen card, under the mouse, a field being written in)
+    component V2Edge: Rectangle {
+        property bool on: true
+        visible: win.v2 && on
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 2
+        color: accent.color
+        z: 3
+    }
+    // v2: a box over the rest – the glass under it, a little darker, the accent line on top, no frame (recipe rule 5)
+    component V2PopGlass: G.V2PopGlass { glass: glassBg; on: win.glassOn && !backend.realGlass; tone: win.softColor; zoom: zoomer.zoom }
+    component V2PopTop: G.V2PopTop { visible: win.v2 }
+    G.V2Glass { id: glassBg; z: -0.5; on: win.glassOn; real: backend.realGlass; source: backend.glassPicture }   // over G.Backdrop
+    // v2 chosen while the window was open: "Starta om för glaset" – not offered while installing, updating or moving
+    // the programs (a restart would end that work)
+    G.V2Restart {
+        wanted: win.glassWanted && backend.glassRestart && win.page !== "install" && win.updateState !== "running"
+                && !win.programDiskBusy
+        onRestart: backend.restartForGlass(win.tab)
+    }
 
     // Closed while installing or updating: hide and carry on, notify when finished, then quit
     onClosing: close => {
@@ -86,6 +138,7 @@ Window {
     }
     Component.onCompleted: {
         zoomer.fit();
+        backend.wantGlass(glassWanted);
         if (tab === "apps")
             backend.refreshProgramDisk();
         if (tab === "system")
@@ -380,9 +433,9 @@ Window {
     // handling only gives it a small push that slows down – sluggish on a real computer)
     component FastWheel: G.FastWheel {}   // shared (qml/Goblin, P16)
 
-    component FlatField: G.FlatField {}
+    component FlatField: G.FlatField { v2: win.v2 }
 
-    component FlatButton: G.FlatButton {}   // the shared button (qml/Goblin) – Config's sizes are its standard
+    component FlatButton: G.FlatButton { v2: win.v2 }   // the shared button (qml/Goblin) – Config's sizes are its standard
 
     // Square check box, filled blue with a check mark when on
     component CheckSquare: G.CheckSquare {}
@@ -430,13 +483,16 @@ Window {
 
     // Flat, square scroll bar along the right edge of a list – only when it doesn't fit.
     // Drag the handle, or click the track to jump there (the mouse wheel works as well).
-    component FlatScrollBar: G.FlatScrollBar { trackClick: true }
+    component FlatScrollBar: G.FlatScrollBar { trackClick: true; trackColor: win.v2 ? win.track("") : "#0E1420" }   // v2: a faint lift
 
     // ── Header (G.PageHeader: the version moves under the title when narrow; norm 1) ──
 
     G.PageHeader {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
+        // v2: the menu and the top bar instead – the header keeps the top bar's height, so the pages start under it
+        visible: !win.v2
+        height: win.v2 ? win.v2TopH : implicitHeight
         logo: logoUrl
         rightOnTop: true
         title: win.tab === "system" ? "FÖRINSTALLERAT"
@@ -512,13 +568,111 @@ Window {
         }
     }
 
+    // ── Config v2 (11 Dec): the menu at the left (G.V2Menu) and the top bar ──
+    G.V2Menu {
+        id: v2Side
+        visible: win.v2
+        width: win.v2SideW
+        height: parent.height
+        z: 2
+        color: win.softColor
+        Rectangle { visible: !win.glassOn; anchors.right: parent.right; width: 1; height: parent.height; color: "#1A2438" }
+        // The tabs' pages, in their order (an SVG path each, 24 × 24)
+        rows: [{ "name": "Program", "to": "apps", "icon": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" },
+               { "name": "Förinstallerat", "to": "system", "icon": "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
+               { "name": "Inställningar", "to": "tweaks", "icon": "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" },
+               { "name": "Fönster", "to": "windows", "icon": "M3 5h18v14H3zM12 5v14M12 12h9" },
+               { "name": "Dashboard", "to": "dashboard", "icon": "M4 4h16v16H4zM4 9h16M9 9v11" },
+               { "name": "Barnläge", "to": "kids", "icon": "M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-0.7z" },
+               { "name": "Grafik", "to": "graphics", "icon": "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" },
+               { "name": "Uppdatera", "to": "update", "icon": "M12 3v12M7 10l5 5 5-5M4 19h16" }]
+        current: win.tab
+        onPicked: to => win.tab = to
+        // The top: the GOBLINCAKES logo, the name, which GOBLINCAKES is running (Klassisk's version at the top right)
+        profile: Column {
+            x: 20
+            y: 22
+            width: v2Side.width - 40
+            bottomPadding: 18
+            spacing: 6
+            Image {
+                anchors.horizontalCenter: parent.horizontalCenter
+                source: logoUrl
+                sourceSize: Qt.size(72, 72)
+                width: 72
+                height: 72
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+            Item { width: 1; height: 4 }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: "GOBLINCAKES"
+                color: "#E6ECF5"
+                font.family: "Chakra Petch"
+                font.weight: Font.DemiBold
+                font.pixelSize: 20
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: "Config"
+                color: "#8B98AD"
+                font.family: "IBM Plex Sans"
+                font.pixelSize: G.Type.body
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: backend.version
+                color: "#5C6880"
+                font.family: "IBM Plex Mono"
+                font.pixelSize: G.Type.small
+            }
+        }
+    }
+    // The top bar: the page's name (Klassisk's title, not in capitals) with its line under it
+    Rectangle {
+        id: v2Top
+        visible: win.v2
+        x: win.v2SideW
+        width: parent.width - x
+        height: win.v2TopH
+        z: 2
+        color: win.softColor
+        Rectangle { visible: !win.glassOn; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
+        Column {
+            anchors { left: parent.left; leftMargin: 24; right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
+            spacing: 3
+            Text {
+                text: header.title.charAt(0) + header.title.slice(1).toLowerCase()
+                color: "#E6ECF5"
+                font.family: "Chakra Petch"
+                font.weight: Font.DemiBold
+                font.pixelSize: 20
+            }
+            G.FadeText {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                value: header.subtitle
+                color: "#8B98AD"
+                font.family: "IBM Plex Sans"
+                font.pixelSize: G.Type.small
+            }
+        }
+    }
+
     // ── Choose ───────────────────────────────────────────────
 
     Flickable {
         id: chooser
         FastWheel { flick: chooser }
         visible: win.tab === "apps" && win.page === "choose"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
         contentHeight: sections.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -1147,7 +1301,7 @@ Window {
         id: progressView
         FastWheel { flick: progressView }
         visible: win.tab === "apps" && win.page !== "choose"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
         contentHeight: rows.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -1288,7 +1442,7 @@ Window {
         id: tweaksView
         FastWheel { flick: tweaksView }
         visible: win.tab === "tweaks"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
         contentHeight: tweakRows.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -2112,13 +2266,13 @@ Window {
     KidsView {
         id: kidsView
         visible: win.tab === "kids"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
     }
 
     Flickable {
         id: dashView
         visible: win.tab === "dashboard"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
         contentHeight: dashCol.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -3079,7 +3233,7 @@ Window {
     Item {
         id: windowsView
         visible: win.tab === "windows"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
 
         property var info: ({ "screens": [], "layouts": [], "apps": [], "current": {}, "active": "",
                               "suggest": { "main": [], "others": [], "from": "open", "second": true } })
@@ -4093,7 +4247,7 @@ Window {
         id: graphicsView
         FastWheel { flick: graphicsView }
         visible: win.tab === "graphics"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
         contentHeight: gfxCol.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -4577,7 +4731,7 @@ Window {
         id: systemView
         FastWheel { flick: systemView }
         visible: win.tab === "system"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
         contentHeight: sysCol.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -4679,7 +4833,7 @@ Window {
         id: updateView
         FastWheel { flick: updateView }
         visible: win.tab === "update"
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: footer.top }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
         contentHeight: updCol.height + 64
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -4962,7 +5116,9 @@ Window {
 
     G.Footer {
         id: footer
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; bottom: parent.bottom }
+        color: win.v2 ? win.softColor : "#0B1018"   // v2: the menu's tone, its line only without the glass
+        divider: !win.glassOn
 
         info: Text {
             width: parent.width

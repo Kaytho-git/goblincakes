@@ -12,8 +12,10 @@ Rectangle {
     readonly property alias page: pageItem
     height: 84
     color: "#0B1018"
+    property bool divider: true   // v2 on the glass (Config v2): no line between the page and the foot
 
     Rectangle {
+        visible: divider
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: 1
         antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)

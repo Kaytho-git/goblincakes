@@ -26,7 +26,7 @@ from PySide6.QtCore import QObject, QProcess, QSize, Qt, QTimer, QUrl, Property,
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtQml import QQmlApplicationEngine
-from PySide6.QtQuick import QQuickImageProvider
+from PySide6.QtQuick import QQuickImageProvider, QQuickWindow
 
 SOCKET_NAME = f"goblincakes-config-{os.getuid()}"
 SHARE = Path(os.environ.get("GOBLINCAKES_CONFIG_SHARE", "/usr/share/goblincakes/config"))
@@ -41,7 +41,10 @@ KIDS_DIR = Path(os.environ.get("GOBLINCAKES_KIDS_DIR") or SHARE.parent / "kids")
 sys.path.append(str(next((d for d in (Path(__file__).resolve().parents[1] / "share/goblincakes",
                                       Path("/usr/share/goblincakes")) if (d / "goblinapp.py").exists()),
                          "/usr/share/goblincakes")))
-from goblinapp import cached_qml, season_logo, use_accent  # noqa: E402
+from goblinapp import (blur_behind, cached_qml, glass_async, restart_self, screen_index, season_logo,  # noqa: E402
+                       ui_look, use_accent)
+
+ALPHA_WINDOW = False   # the window was made see-through (v2 at the start) – real glass possible
 
 
 class IconProvider(QQuickImageProvider):
@@ -380,6 +383,107 @@ class Config(QObject):
         self._fullscreen = "{}"
         self.refreshFullscreen()
         self.refreshGpu()
+        # Config v2 (11 Dec): Config → Utseende writes config-utseende – the open window follows within 3 s
+        self._look_seen = self.uiLook
+        self._glass = None
+        self._look_timer = QTimer(self, interval=3000, timeout=self._check_look)
+        self._look_timer.start()
+
+    # ── v2 (docs/ux/v2-recept.md, 11 Dec) ─────────────────────
+    # Klassisk or v2: a menu at the left with the eight pages, a top bar, and in Stil: Levande the glass.
+    # GOBLIN_CONFIG_LOOK=v2 tries it without changing the choice.
+    uiLookChanged = Signal()
+    glassPictureChanged = Signal()   # not glassChanged: that is Glasets toning's (glass = its percent)
+
+    @Property(str, notify=uiLookChanged)
+    def uiLook(self):
+        return ui_look("config-utseende", "GOBLIN_CONFIG_LOOK")
+
+    def _check_look(self):
+        now = self.uiLook
+        if now != self._look_seen:
+            self._look_seen = now
+            self.uiLookChanged.emit()
+
+    @Property(bool, notify=uiLookChanged)
+    def glassRestart(self):
+        """v2 but the window was made before it (not see-through): the glass needs a new start (G.V2Restart)."""
+        return self.uiLook == "v2" and not ALPHA_WINDOW
+
+    @Slot(str)
+    def restartForGlass(self, tab):
+        """G.V2Restart's button (Main.qml offers it only when nothing is installed, updated or moved): start again on
+        the same page. No --first-run: that start would stop at once."""
+        args = [a for a in sys.argv[1:] if a != "--first-run"]
+        if "--tab" in args[:-1]:
+            i = args.index("--tab")
+            del args[i:i + 2]
+        restart_self(args + ["--tab", tab])
+
+    @Property(str, notify=glassPictureChanged)
+    def glassPicture(self):
+        """The picture glass (without KWin's blur): the blurred desktop picture of the window's screen (made at the
+        first ask, in a thread), "" until then or without a picture."""
+        if self._glass is None:
+            self._glass = ""
+            self._make_glass(0)
+        return self._glass
+
+    _glassMade = Signal(str)
+
+    def _make_glass(self, screen):
+        if not getattr(self, "_glass_hooked", False):
+            self._glass_hooked = True
+            self._glassMade.connect(self._set_glass)   # from the thread: set in the window's thread
+        glass_async(self._glassMade.emit, screen)
+
+    def _set_glass(self, path):
+        if path != self._glass:
+            self._glass = path
+            self.glassPictureChanged.emit()
+
+    # Real glass (as GoblinRecorder): KWin blurs what lies behind the window (goblinapp.blur_behind) – only when the
+    # window was made see-through (v2 at the start: setDefaultAlphaBuffer).
+    win = None
+    _want_glass = False
+    _real_glass = False
+
+    @Property(bool, notify=glassPictureChanged)
+    def realGlass(self):
+        return self._real_glass
+
+    @Slot(bool)
+    def wantGlass(self, on):
+        self._want_glass = on
+        self.apply_glass()
+
+    @Slot()
+    def screenMoved(self):
+        """The window moved to another screen: the picture glass (the fallback) from that screen."""
+        if self.win is not None and self._glass is not None and not self._real_glass:
+            self._make_glass(screen_index(self.win))
+
+    @Slot()
+    def apply_glass(self):
+        """Asked again at each show (hidden while installing, shown by another start): a hidden Wayland window loses
+        its blur."""
+        win = self.win
+        if win is None or not win.isVisible():
+            return
+        if not (self._want_glass and ALPHA_WINDOW):
+            if self._real_glass:
+                blur_behind(win, False)
+                self._real_glass = False
+                self.glassPictureChanged.emit()
+            return
+
+        def done(ok):
+            if ok != self._real_glass:
+                self._real_glass = ok
+                self.glassPictureChanged.emit()
+            if not ok:
+                self.screenMoved()
+        blur_behind(win, True, done)
 
     # ── Apps ──────────────────────────────────────────────────
 
@@ -845,7 +949,6 @@ class Config(QObject):
     @Slot()
     def sharpText(self):
         """After a file dialog: Qt's own text again (KDE's dialog style switches to native text)."""
-        from PySide6.QtQuick import QQuickWindow  # noqa: PLC0415
         QQuickWindow.setTextRenderType(QQuickWindow.TextRenderType.QtTextRendering)
 
     @Slot()
@@ -1603,9 +1706,19 @@ def main():
     engine.rootContext().setContextProperty("logoUrl", QUrl.fromLocalFile(
         os.environ.get("GOBLINCAKES_LOGO") or season_logo()))
     use_accent(engine)
+    global ALPHA_WINDOW
+    if backend.uiLook == "v2":   # real glass: a see-through window KWin can blur behind (a switch to v2 later: the picture)
+        from PySide6.QtQuick import QQuickWindow  # noqa: PLC0415
+        QQuickWindow.setDefaultAlphaBuffer(True)
+        ALPHA_WINDOW = True
     engine.load(QUrl.fromLocalFile(cached_qml(SHARE / "Main.qml")))
     if not engine.rootObjects():
         return 1
+    win = engine.rootObjects()[0]
+    backend.win = win
+    win.visibleChanged.connect(lambda shown: shown and QTimer.singleShot(0, backend.apply_glass))
+    if win.isVisible():
+        QTimer.singleShot(0, backend.apply_glass)
     return app.exec()
 
 
