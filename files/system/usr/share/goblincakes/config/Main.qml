@@ -4908,10 +4908,11 @@ Window {
                 visible: win.poweroffShown
                 width: updCol.width
                 height: poweroffLabel.height + 28
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: win.poweroffRunning ? accent.color : win.poweroffState && win.poweroffState.phase === "failed" ? accent.errorBright : "#1E2A40"
+                V2Edge { on: win.poweroffRunning || !!win.poweroffState && win.poweroffState.phase === "failed"; color: win.poweroffRunning ? accent.color : accent.errorBright }
                 Text {
                     id: poweroffLabel
                     anchors { left: parent.left; right: parent.right; margins: 16; verticalCenter: parent.verticalCenter }
@@ -4939,9 +4940,10 @@ Window {
                 // rows and vanished – the text's lineHeight 1.2 gives a fractional height (9 Nov, the user)
                 height: Math.ceil(checkLabel.height) + 28
                 antialiasing: true
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 border.color: win.checkFound ? "#3FB950" : "#1E2A40"
+                V2Edge { on: win.checkFound; color: "#3FB950" }
                 Text {
                     id: checkLabel
                     anchors { left: parent.left; right: parent.right; margins: 16; verticalCenter: parent.verticalCenter }
@@ -4964,8 +4966,8 @@ Window {
                     required property string detail
                     width: updCol.width
                     height: Math.max(64, partText.height + 24)
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     Column {
@@ -5058,10 +5060,11 @@ Window {
                     required property string summary
                     width: updCol.width
                     height: Math.max(56, resultText.height + 28)
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: ok ? "#1E2A40" : accent.error
+                    V2Edge { on: !ok; color: accent.error }
                     ResultMark {
                         id: resultMark
                         anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
