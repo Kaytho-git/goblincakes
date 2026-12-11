@@ -749,7 +749,7 @@ def ask(item):
     shown = [{"role": "user", "text": question_text, "segments": [], "service": "", "file": ""},
              {"role": "assistant", "text": answer, "segments": goblinai.segments(answer), "service": service, "file": "",
               "tools": goblinai.last_tools()}]
-    data = {"id": conv, "title": " ".join(question_text.split())[:80], "updated": time.time(), "file": None,
+    data = {"id": conv, "title": (lambda t: t if len(t) <= 80 else t[:79].rstrip() + "…")(" ".join(question_text.split())), "updated": time.time(), "file": None,
             "cwd": str(Path.home()), "project": "", "display": shown,
             "api": [{"role": "user", "content": content}, {"role": "assistant", "content": answer}]}
     try:

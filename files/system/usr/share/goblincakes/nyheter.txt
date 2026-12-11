@@ -1,3 +1,4 @@
+2026-12-12  Goblin AI: knapparna i Inställningar har samma stil som resten i v2 (utan ram), och långa chattnamn i Historia slutar med … i stället för att klippas mitt i ett ord.
 2026-12-11  Config v2: GOBLINCAKES Config kan få samma stil som de andra v2-programmen – en meny till vänster med alla sidorna, kort och rutor utan ramar, och med Stil: Levande skrivbordet som glas bakom. Slå på det i Config → Inställningar → Utseende → Config v2. Klassisk är kvar som förval.
 2026-12-11  GoblinShare v2: den tomma rutan "Ta emot utan att fråga" syns tydligt på glaset, också när glaset är genomskinligt.
 2026-12-09  Goblin AI: när Kakan får en fråga från en notis eller ett annat program öppnas fönstret i samma storlek som du hade det, inte förminskat.

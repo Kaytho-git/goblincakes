@@ -147,7 +147,8 @@ Item {
                 Text {
                     anchors { left: parent.left; leftMargin: 16; right: whenText.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
-                    text: row.header ? "" : row.modelData.title
+                    // older names were cut at 80 characters without a mark (12 Dec): show the "…"
+                    text: row.header ? "" : (t => t.length === 80 ? t + "…" : t)(row.modelData.title || "")
                     color: "#E6ECF5"
                     font.family: "IBM Plex Sans"
                     font.pixelSize: G.Type.body

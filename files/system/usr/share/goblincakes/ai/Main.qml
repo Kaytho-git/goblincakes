@@ -2959,7 +2959,8 @@ Window {
                         }
                         Text {
                             anchors { left: parent.left; leftMargin: 14; right: chatWhen.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                            text: chatRow.modelData.title || ""
+                            // older names were cut at 80 characters without a mark (12 Dec): show the "…"
+                            text: (t => t.length === 80 ? t + "…" : t)(chatRow.modelData.title || "")
                             elide: Text.ElideRight
                             color: "#E6ECF5"
                             font.family: "IBM Plex Sans"
@@ -6350,7 +6351,7 @@ Window {
                     spacing: 8
                     Repeater {
                         model: settings.groups
-                        FlatButton {
+                        FlatButton { v2: win.v2;
                             required property var modelData
                             small: true
                             primary: win.settingsGroup === modelData.id
@@ -6429,7 +6430,7 @@ Window {
                             }
                             Row {
                                 spacing: 10
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     text: "Hämta nyckel"
                                     onClicked: backend.openKeyPage(prov.modelData.id)
@@ -6461,14 +6462,14 @@ Window {
                                         }
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     primary: true
                                     text: "Spara"
                                     enabledState: keyInput.text !== ""
                                     onClicked: { backend.setKey(prov.modelData.id, keyInput.text); keyInput.text = ""; }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     visible: prov.modelData.hasKey
                                     small: true
                                     text: "Ta bort"
@@ -6551,14 +6552,14 @@ Window {
                                     }
                                 }
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 small: true
                                 primary: true
                                 text: "Spara"
                                 enabledState: nameInput.text.trim() !== ""
                                 onClicked: { backend.setAiName(nameInput.text); nameInput.text = ""; }
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 visible: backend.aiName !== ""
                                 small: true
                                 text: "Heta Goblin AI igen"
@@ -6578,7 +6579,7 @@ Window {
                             }
                             Repeater {
                                 model: [["hon", "Hon"], ["han", "Han"], ["hen", "Hen"], ["", "Inget valt"]]
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     required property var modelData
                                     small: true
                                     primary: backend.aiGender === modelData[0]
@@ -6685,7 +6686,7 @@ Window {
                                     }
                                 }
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 id: avatarDraw
                                 small: true
                                 primary: true
@@ -6699,8 +6700,8 @@ Window {
                                     win.view = "chat";
                                 }
                             }
-                            FlatButton { small: true; text: "Välj bild…"; onClicked: avatarDialog.open() }
-                            FlatButton {
+                            FlatButton { v2: win.v2; small: true; text: "Välj bild…"; onClicked: avatarDialog.open() }
+                            FlatButton { v2: win.v2;
                                 visible: backend.avatar !== ""
                                 small: true
                                 text: "Ta bort"
@@ -6751,7 +6752,7 @@ Window {
                                 }
                                 Row {
                                     spacing: 10
-                                    FlatButton {
+                                    FlatButton { v2: win.v2;
                                         small: true
                                         primary: true
                                         text: "Rita den"
@@ -6763,8 +6764,8 @@ Window {
                                             win.view = "chat";
                                         }
                                     }
-                                    FlatButton { small: true; text: "Välj bild…"; onClicked: avatarThinkingDialog.open() }
-                                    FlatButton {
+                                    FlatButton { v2: win.v2; small: true; text: "Välj bild…"; onClicked: avatarThinkingDialog.open() }
+                                    FlatButton { v2: win.v2;
                                         visible: backend.avatarThinking !== ""
                                         small: true
                                         text: "Ta bort"
@@ -6884,7 +6885,7 @@ Window {
                                         }
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     primary: true
                                     text: "Lägg till"
@@ -6958,7 +6959,7 @@ Window {
                             Row {
                                 visible: lessonCard.items.length > 1
                                 spacing: 12
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     text: backend.similarBusy ? "Letar…" : "Hitta liknande"
                                     enabledState: !backend.similarBusy
@@ -7199,7 +7200,7 @@ Window {
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.small
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 small: true
                                 text: "Öppna filen"
                                 onClicked: backend.openKnowledgeFile()
@@ -7263,12 +7264,12 @@ Window {
                                             font.family: "IBM Plex Sans"
                                             font.pixelSize: G.Type.small
                                         }
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             small: true
                                             text: "Ta bort"
                                             onClicked: { backend.removeKnowledge(knowRow.modelData.title); knowCard.asking = ""; }
                                         }
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             small: true
                                             text: "Avbryt"
                                             onClicked: knowCard.asking = ""
@@ -7371,7 +7372,7 @@ Window {
                                         }
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     text: "Rensa listan"
                                     onClicked: backend.clearKnowledgeDenied()
@@ -7559,13 +7560,13 @@ Window {
                                                 onClicked: backend.setMcpOff(mcpRow.s.server, !mcpRow.s.off)
                                             }
                                         }
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             small: true
                                             text: "Uppdatera"
                                             enabledState: !backend.mcpBusy
                                             onClicked: backend.refreshMcp(mcpRow.s.server)
                                         }
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             small: true
                                             text: "Ta bort"
                                             onClicked: backend.removeMcp(mcpRow.s.server)
@@ -7637,7 +7638,7 @@ Window {
                             Row {
                                 visible: !mcpCard.hasGithub
                                 spacing: 10
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     text: "Skapa token"
                                     onClicked: Qt.openUrlExternally("https://github.com/settings/personal-access-tokens/new")
@@ -7669,7 +7670,7 @@ Window {
                                         }
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     primary: true
                                     text: "Lägg till GitHub"
@@ -7686,7 +7687,7 @@ Window {
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.small
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 visible: !mcpCard.hasBrowser
                                 small: true
                                 primary: true
@@ -7727,14 +7728,14 @@ Window {
                             }
                             Row {
                                 spacing: 10
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     primary: true
                                     text: "Lägg till"
                                     enabledState: mcpPaste.text.trim() !== "" && !backend.mcpBusy
                                     onClicked: { backend.addMcpText(mcpPaste.text); mcpPaste.text = ""; }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     text: "Öppna mcp.json"
                                     onClicked: backend.openMcpFile()
@@ -7777,7 +7778,7 @@ Window {
                             spacing: 6
                             Repeater {
                                 model: dailyCard.picks
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     required property var modelData
                                     small: true
                                     primary: (target === -2 ? win.dailyNewModel : (dailyCard.items[target] || {}).model || "") === modelData.id
@@ -7848,7 +7849,7 @@ Window {
                                             font.family: "IBM Plex Sans"
                                             font.pixelSize: G.Type.body
                                         }
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             id: modelChip
                                             small: true
                                             text: win.modelName(dailyRow.modelData.model || "") + "  ▾"
@@ -7931,7 +7932,7 @@ Window {
                                         }
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     text: win.modelName(win.dailyNewModel) + "  ▾"
                                     onClicked: {
@@ -7939,7 +7940,7 @@ Window {
                                         backend.refreshModels();
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     id: dailyAdd
                                     small: true
                                     primary: true
@@ -8105,7 +8106,7 @@ Window {
                                     Row {
                                         visible: !!logRow.e.undo && !logRow.e.undone
                                         spacing: 10
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             small: true
                                             primary: cmdLogCard.asking === logRow.e.id
                                             text: cmdLogCard.undoing.indexOf(logRow.e.id) >= 0 ? "Ångrar…"
@@ -8120,7 +8121,7 @@ Window {
                                                 }
                                             }
                                         }
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             visible: cmdLogCard.asking === logRow.e.id
                                             small: true
                                             text: "Avbryt"
@@ -8140,7 +8141,7 @@ Window {
                                     }
                                 }
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 visible: cmdLogCard.items.length > cmdLogCard.shown
                                 small: true
                                 text: "Visa fler"
@@ -8264,7 +8265,7 @@ Window {
                             }
                             Row {
                                 spacing: 10
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     primary: true
                                     enabledState: !backend.localBusy && !!win.local.places
                                     text: win.localMoving ? "Flytta hit" : "Installera lokal AI"
@@ -8275,7 +8276,7 @@ Window {
                                         else backend.installLocal(place);
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     visible: win.localMoving
                                     text: "Avbryt"
                                     onClicked: win.localMoving = false
@@ -8297,7 +8298,7 @@ Window {
                                             { "id": "cloud-first", "name": "Molnet först", "sub": "Den lokala svarar när molntjänsterna inte kan" },
                                             { "id": "local-only", "name": "Bara lokalt", "sub": "Inget lämnar datorn" },
                                             { "id": "cloud-only", "name": "Bara molnet", "sub": "Den lokala används inte" }]
-                                    FlatButton {
+                                    FlatButton { v2: win.v2;
                                         required property var modelData
                                         small: true
                                         primary: win.localStatus.order === modelData.id
@@ -8418,7 +8419,7 @@ Window {
                                             font.family: "IBM Plex Sans"
                                             font.pixelSize: G.Type.small
                                         }
-                                        FlatButton {
+                                        FlatButton { v2: win.v2;
                                             small: true
                                             visible: roleRow.picked !== roleRow.current || !roleRow.pickedHave
                                             primary: true
@@ -8451,7 +8452,7 @@ Window {
                                         font.family: "IBM Plex Mono"
                                         font.pixelSize: G.Type.small
                                     }
-                                    FlatButton {
+                                    FlatButton { v2: win.v2;
                                         small: true
                                         text: "Ta bort"
                                         enabledState: !backend.localBusy
@@ -8487,7 +8488,7 @@ Window {
                                         }
                                     }
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     small: true
                                     text: "Hämta"
                                     enabledState: otherModel.text.trim() !== "" && !backend.localBusy
@@ -8498,11 +8499,11 @@ Window {
                             Flow {
                                 width: parent.width
                                 spacing: 8
-                                FlatButton { small: true; text: "Uppdatera Ollama"; enabledState: !backend.localBusy; onClicked: backend.updateLocal() }
-                                FlatButton { small: true; text: "Flytta …"; enabledState: !backend.localBusy; onClicked: { win.localPlace = ""; win.localMoving = true; } }
-                                FlatButton { small: true; text: "Ta bort lokal AI …"; enabledState: !backend.localBusy; onClicked: win.localRemoving = !win.localRemoving }
-                                FlatButton { small: true; visible: win.localRemoving; text: "Ta bort, behåll modellerna"; onClicked: { win.localRemoving = false; backend.uninstallLocal(false); } }
-                                FlatButton { small: true; visible: win.localRemoving; text: "Ta bort allt"; onClicked: { win.localRemoving = false; backend.uninstallLocal(true); } }
+                                FlatButton { v2: win.v2; small: true; text: "Uppdatera Ollama"; enabledState: !backend.localBusy; onClicked: backend.updateLocal() }
+                                FlatButton { v2: win.v2; small: true; text: "Flytta …"; enabledState: !backend.localBusy; onClicked: { win.localPlace = ""; win.localMoving = true; } }
+                                FlatButton { v2: win.v2; small: true; text: "Ta bort lokal AI …"; enabledState: !backend.localBusy; onClicked: win.localRemoving = !win.localRemoving }
+                                FlatButton { v2: win.v2; small: true; visible: win.localRemoving; text: "Ta bort, behåll modellerna"; onClicked: { win.localRemoving = false; backend.uninstallLocal(false); } }
+                                FlatButton { v2: win.v2; small: true; visible: win.localRemoving; text: "Ta bort allt"; onClicked: { win.localRemoving = false; backend.uninstallLocal(true); } }
                             }
                             Text {
                                 width: parent.width
@@ -8635,7 +8636,7 @@ Window {
                                     }
                                 }
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 primary: true
                                 enabledState: !backend.imageBusy && !!win.local.places
                                 text: "Installera bildprogrammet"
@@ -8743,7 +8744,7 @@ Window {
                                         }
                                         Row {
                                             spacing: 8
-                                            FlatButton {
+                                            FlatButton { v2: win.v2;
                                                 small: true
                                                 visible: !imageModelRow.modelData.ready || imageModelRow.changing
                                                 primary: true
@@ -8755,13 +8756,13 @@ Window {
                                                     backend.pullImage(imageModelRow.modelData.id, imageModelRow.picked);
                                                 }
                                             }
-                                            FlatButton {
+                                            FlatButton { v2: win.v2;
                                                 small: true
                                                 visible: imageModelRow.modelData.ready && !imageModelRow.used
                                                 text: "Använd"
                                                 onClicked: backend.useImageModel(imageModelRow.modelData.id)
                                             }
-                                            FlatButton {
+                                            FlatButton { v2: win.v2;
                                                 small: true
                                                 visible: imageModelRow.modelData.ready
                                                 enabledState: !backend.imageBusy
@@ -8775,10 +8776,10 @@ Window {
                             Flow {
                                 width: parent.width
                                 spacing: 8
-                                FlatButton { small: true; text: "Uppdatera bildprogrammet"; enabledState: !backend.imageBusy; onClicked: backend.updateImage() }
-                                FlatButton { small: true; text: "Ta bort bildprogrammet …"; enabledState: !backend.imageBusy; onClicked: win.imageRemoving = !win.imageRemoving }
-                                FlatButton { small: true; visible: win.imageRemoving; text: "Ta bort, behåll modellerna"; onClicked: { win.imageRemoving = false; backend.uninstallImage(false); } }
-                                FlatButton { small: true; visible: win.imageRemoving; text: "Ta bort allt"; onClicked: { win.imageRemoving = false; backend.uninstallImage(true); } }
+                                FlatButton { v2: win.v2; small: true; text: "Uppdatera bildprogrammet"; enabledState: !backend.imageBusy; onClicked: backend.updateImage() }
+                                FlatButton { v2: win.v2; small: true; text: "Ta bort bildprogrammet …"; enabledState: !backend.imageBusy; onClicked: win.imageRemoving = !win.imageRemoving }
+                                FlatButton { v2: win.v2; small: true; visible: win.imageRemoving; text: "Ta bort, behåll modellerna"; onClicked: { win.imageRemoving = false; backend.uninstallImage(false); } }
+                                FlatButton { v2: win.v2; small: true; visible: win.imageRemoving; text: "Ta bort allt"; onClicked: { win.imageRemoving = false; backend.uninstallImage(true); } }
                             }
                             Text {
                                 width: parent.width
@@ -8936,7 +8937,7 @@ Window {
                                     }
                                 }
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 small: true
                                 primary: true
                                 text: "Spara"
@@ -9000,20 +9001,20 @@ Window {
                         Flow {
                             width: parent.width
                             spacing: 8
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 visible: win.voiceStatus.installed === false
                                 primary: true
                                 enabledState: !backend.voiceBusy
                                 text: "Installera rösten (~1 GB)"
                                 onClicked: { win.voiceError = false; backend.installVoice(); }
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 visible: !!win.voiceStatus.installed
                                 small: true
                                 text: "Prova rösten"
                                 onClicked: backend.tryVoice()
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 visible: !!win.voiceStatus.installed
                                 small: true
                                 text: "Ta bort rösten …"
@@ -9031,7 +9032,7 @@ Window {
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.small
                             }
-                            FlatButton {
+                            FlatButton { v2: win.v2;
                                 small: true
                                 text: "Ta bort"
                                 enabledState: !backend.voiceBusy
@@ -9077,7 +9078,7 @@ Window {
                                     font.family: "IBM Plex Sans"
                                     font.pixelSize: G.Type.small
                                 }
-                                FlatButton {
+                                FlatButton { v2: win.v2;
                                     id: forgetBtn
                                     anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                                     small: true
@@ -9098,7 +9099,7 @@ Window {
                     }
                 }
 
-                FlatButton {
+                FlatButton { v2: win.v2;
                     visible: backend.hasKeys && win.settingsGroup === "tjanster"
                     primary: true
                     text: "Till chatten"
