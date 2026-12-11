@@ -144,7 +144,25 @@ gc.ALPHA_WINDOW = os.environ["GOBLIN_CONFIG_LOOK"] == "v2"   # as started in v2 
 gc.blur_behind = lambda win, on, done=None: done and done(False)   # no KWin here: the picture glass
 gc.subprocess = _Caught
 gc.restart_self = lambda args=None: _Caught._log(["restart_self", *(args or [])])
-gc.Config._kids = lambda self: (_ for _ in ()).throw(RuntimeError("shoot-config: no Barnläge"))
+# Barnläge: the repo's kids.py on copies (the sandbox's kids.json, pictures and covers), nothing fetched
+for d in (".cache/goblincakes/kids", ".local/share/goblincakes/kids"):
+    if (REAL_HOME / d).is_dir():
+        shutil.copytree(REAL_HOME / d, HOME / d, symlinks=True)
+_real_kids = gc.Config._kids
+
+
+class _KidsNoDownload:
+    def __init__(self, mod):
+        self._mod = mod
+
+    def __getattr__(self, name):
+        return getattr(self._mod, name)
+
+    def info(self, download=False):   # no covers fetched from the net
+        return self._mod.info(download=False)
+
+
+gc.Config._kids = lambda self: _KidsNoDownload(_real_kids(self))
 
 app = QGuiApplication(sys.argv[:1])
 steps = sys.argv[2:]

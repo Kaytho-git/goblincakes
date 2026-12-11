@@ -14,8 +14,25 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    component FlatButton: G.FlatButton {}
-    component FlatField: G.FlatField {}
+    component FlatButton: G.FlatButton { v2: kidsView.v2 }
+    component FlatField: G.FlatField { v2: kidsView.v2 }
+
+    // Config v2 (11 Dec): Main.qml hands in its look (this file doesn't see win) – no frames, a faint lift, chosen
+    // accent.dim with an accent line at the left, under the mouse the line too (docs/ux/v2-recept.md)
+    property bool v2: false
+    function tile(hot) { return Qt.rgba(0.9, 0.93, 0.96, hot ? 0.09 : 0.045); }
+    // a choice: chosen accent.dim, else a faint lift (Klassisk: as before)
+    function choice(on, hot, klassisk) { return !v2 ? klassisk : on ? accent.dim : tile(hot); }
+    // the small buttons (console, genre …): white 6 %, 14 % under the mouse, chosen accent.dim
+    function smallTone(on, hot) { return on ? accent.dim : Qt.rgba(0.9, 0.93, 0.96, hot ? 0.14 : 0.06); }
+    component V2Edge: Rectangle {
+        property bool on: true
+        visible: kidsView.v2 && on
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 2
+        color: accent.color
+        z: 3
+    }
 
     property var info: null
     property string status: ""
@@ -120,12 +137,15 @@ Flickable {
         property string text
         property bool warn: false
         signal clicked()
+        property bool chosen: false   // v2: the line under it
+        readonly property alias hovered: smallArea.containsMouse
         width: smallText.implicitWidth + 20
         height: 26
-        color: smallArea.containsMouse ? "#12203A" : "transparent"
-        border.width: 1
+        color: kidsView.v2 ? kidsView.smallTone(chosen, smallArea.containsMouse) : smallArea.containsMouse ? "#12203A" : "transparent"
+        border.width: kidsView.v2 ? 0 : 1
         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
         border.color: warn ? accent.errorBright : "#2A3852"
+        Rectangle { visible: kidsView.v2 && small.chosen; anchors.bottom: parent.bottom; width: parent.width; height: 2; color: accent.color }
         Text {
             id: smallText
             anchors.centerIn: parent
@@ -175,11 +195,12 @@ Flickable {
                         id: card
                         required property var modelData
                         required property int index
-                        G.Light { hovered: cardArea.containsMouse }
+                        G.Light { hovered: !kidsView.v2 && cardArea.containsMouse }
+                        V2Edge { on: cardArea.containsMouse }
                         width: 168
                         height: 320
-                        color: "#0E1420"
-                        border.width: 1
+                        color: kidsView.v2 ? kidsView.tile(cardArea.containsMouse) : "#0E1420"
+                        border.width: kidsView.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: "#1E2A40"
                         MouseArea { id: cardArea; anchors.fill: parent; hoverEnabled: true }
@@ -258,11 +279,12 @@ Flickable {
                     }
                 }
                 Rectangle {
-                    G.Light { hovered: addArea.containsMouse }
+                    G.Light { hovered: !kidsView.v2 && addArea.containsMouse }
+                    V2Edge { on: kidsView.adding || addArea.containsMouse }
                     width: 168
                     height: 320
-                    color: addArea.containsMouse ? "#0E1420" : "transparent"
-                    border.width: 1
+                    color: kidsView.v2 ? (kidsView.adding ? accent.dim : kidsView.tile(addArea.containsMouse)) : addArea.containsMouse ? "#0E1420" : "transparent"
+                    border.width: kidsView.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: kidsView.adding ? accent.color : "#1E2A40"
                     Text {
@@ -303,8 +325,9 @@ Flickable {
                             required property var modelData
                             width: Math.min(360, (kidsCol.width - 12) / 3)
                             height: 44
-                            color: rowArea.containsMouse ? "#12203A" : "#0E1420"
-                            border.width: 1
+                            color: kidsView.v2 ? kidsView.tile(rowArea.containsMouse) : rowArea.containsMouse ? "#12203A" : "#0E1420"
+                            border.width: kidsView.v2 ? 0 : 1
+                            V2Edge { on: rowArea.containsMouse }
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#1E2A40"
                             Image {
@@ -362,12 +385,13 @@ Flickable {
                     Rectangle {
                         id: rd
                         required property var modelData
-                        G.Light { hovered: rdArea.containsMouse }
+                        G.Light { hovered: !kidsView.v2 && rdArea.containsMouse }
+                        V2Edge { on: rd.on || rdArea.containsMouse }
                         readonly property bool on: !!kidsView.info && kidsView.info.retro === modelData.v
                         width: rdText.implicitWidth + 36
                         height: 44
-                        color: on ? "#12203A" : rdArea.containsMouse ? "#0E1420" : "transparent"
-                        border.width: on ? 2 : 1
+                        color: kidsView.choice(on, rdArea.containsMouse, on ? "#12203A" : rdArea.containsMouse ? "#0E1420" : "transparent")
+                        border.width: kidsView.v2 ? 0 : on ? 2 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: on ? accent.color : "#1E2A40"
                         Text {
@@ -415,7 +439,8 @@ Flickable {
                     spacing: 6
                     Small {
                         text: "Bara valda (" + kidsView.retroChosenKeys.length + ")"
-                        color: kidsView.retroOnlyChosen ? "#12203A" : "transparent"
+                        chosen: kidsView.retroOnlyChosen
+                        color: kidsView.v2 ? kidsView.smallTone(chosen, hovered) : kidsView.retroOnlyChosen ? "#12203A" : "transparent"
                         border.color: kidsView.retroOnlyChosen ? accent.color : "#2A3852"
                         onClicked: kidsView.retroOnlyChosen = !kidsView.retroOnlyChosen
                     }
@@ -426,7 +451,8 @@ Flickable {
                             required property var modelData
                             readonly property bool on: kidsView.retroSystem === modelData.v
                             text: modelData.v.toUpperCase() + " (" + modelData.n + ")"
-                            color: on ? "#12203A" : "transparent"
+                            chosen: on
+                            color: kidsView.v2 ? kidsView.smallTone(on, hovered) : on ? "#12203A" : "transparent"
                             border.color: on ? accent.color : "#2A3852"
                             onClicked: kidsView.retroSystem = on ? "" : modelData.v
                         }
@@ -438,7 +464,8 @@ Flickable {
                             required property var modelData
                             readonly property bool on: kidsView.retroGenre === modelData.v
                             text: modelData.v + " (" + modelData.n + ")"
-                            color: on ? "#12203A" : "transparent"
+                            chosen: on
+                            color: kidsView.v2 ? kidsView.smallTone(on, hovered) : on ? "#12203A" : "transparent"
                             border.color: on ? accent.color : "#2A3852"
                             onClicked: kidsView.retroGenre = on ? "" : modelData.v
                         }
@@ -455,11 +482,13 @@ Flickable {
                             readonly property bool on: kidsView.retroChosenKeys.indexOf(modelData.system + "/" + modelData.rom) >= 0
                             width: Math.min(360, (kidsCol.width - 12) / 3)
                             height: 56
-                            color: rrowArea.containsMouse ? "#12203A" : "#0E1420"
-                            border.width: 1
+                            color: kidsView.v2 ? (on ? accent.dim : kidsView.tile(rrowArea.containsMouse)) : rrowArea.containsMouse ? "#12203A" : "#0E1420"
+                            border.width: kidsView.v2 ? 0 : 1
+                            V2Edge { on: rrow.on || rrowArea.containsMouse }
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: on ? accent.color : "#1E2A40"
                             G.CheckSquare {
+                                v2: kidsView.v2
                                 x: 10
                                 anchors.verticalCenter: parent.verticalCenter
                                 checked: rrow.on
@@ -575,8 +604,8 @@ Flickable {
                         id: picCard
                         required property var modelData
                         width: 200; height: 124
-                        color: "#0E1420"
-                        border.width: 1
+                        color: kidsView.v2 ? kidsView.tile(false) : "#0E1420"
+                        border.width: kidsView.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: "#1E2A40"
                         Image {
@@ -596,10 +625,11 @@ Flickable {
                     }
                 }
                 Rectangle {
-                    G.Light { hovered: picAddArea.containsMouse }
+                    G.Light { hovered: !kidsView.v2 && picAddArea.containsMouse }
+                    V2Edge { on: picAddArea.containsMouse }
                     width: 200; height: 124
-                    color: picAddArea.containsMouse ? "#0E1420" : "transparent"
-                    border.width: 1
+                    color: kidsView.v2 ? kidsView.tile(picAddArea.containsMouse) : picAddArea.containsMouse ? "#0E1420" : "transparent"
+                    border.width: kidsView.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     Text {
@@ -639,12 +669,13 @@ Flickable {
                     Rectangle {
                         id: mus
                         required property var modelData
-                        G.Light { hovered: musArea.containsMouse }
+                        G.Light { hovered: !kidsView.v2 && musArea.containsMouse }
+                        V2Edge { on: mus.on || musArea.containsMouse }
                         readonly property bool on: !!kidsView.info && kidsView.info.music === modelData.v
                         width: musText.implicitWidth + 36
                         height: 44
-                        color: on ? "#12203A" : musArea.containsMouse ? "#0E1420" : "transparent"
-                        border.width: on ? 2 : 1
+                        color: kidsView.choice(on, musArea.containsMouse, on ? "#12203A" : musArea.containsMouse ? "#0E1420" : "transparent")
+                        border.width: kidsView.v2 ? 0 : on ? 2 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: on ? accent.color : "#1E2A40"
                         Text {
@@ -680,12 +711,13 @@ Flickable {
                     Rectangle {
                         id: vol
                         required property var modelData
-                        G.Light { hovered: volArea.containsMouse }
+                        G.Light { hovered: !kidsView.v2 && volArea.containsMouse }
+                        V2Edge { on: vol.on || volArea.containsMouse }
                         readonly property bool on: !!kidsView.info && kidsView.info.volume === modelData.v
                         width: volText.implicitWidth + 36
                         height: 44
-                        color: on ? "#12203A" : volArea.containsMouse ? "#0E1420" : "transparent"
-                        border.width: on ? 2 : 1
+                        color: kidsView.choice(on, volArea.containsMouse, on ? "#12203A" : volArea.containsMouse ? "#0E1420" : "transparent")
+                        border.width: kidsView.v2 ? 0 : on ? 2 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: on ? accent.color : "#1E2A40"
                         Text {

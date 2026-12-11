@@ -2283,6 +2283,7 @@ Window {
     // ── Barnläge (13 Nov): config/KidsView.qml
     KidsView {
         id: kidsView
+        v2: win.v2
         visible: win.tab === "kids"
         anchors { left: parent.left; leftMargin: win.v2 ? win.v2SideW : 0; right: parent.right; top: header.bottom; bottom: footer.top }
     }
