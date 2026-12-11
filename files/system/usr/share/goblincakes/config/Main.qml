@@ -1791,7 +1791,7 @@ Window {
                         }
                         Text {
                             width: parent.width
-                            text: "Hur mycket av det som ligger bakom som syns genom glaset i v2-programmen (Dashboard, Goblin AI, GoblinShare, GoblinAmp och GoblinRecorder). Öppna fönster ändras medan du drar. 62 % är som förut."
+                            text: "Hur mycket av det som ligger bakom som syns genom glaset i v2-programmen (Dashboard, Goblin AI, GoblinShare, GoblinAmp, GoblinRecorder och Config). Öppna fönster ändras medan du drar. 62 % är som förut."
                             color: "#8B98AD"
                             font.family: "IBM Plex Sans"
                             font.pixelSize: G.Type.small

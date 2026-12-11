@@ -215,6 +215,16 @@ for o in outputs:
                  if [ "$value" = on ]; then echo v2 > "$look_file"; else echo klassisk > "$look_file"; fi ;;
         esac ;;
 
+    config-v2)
+        # Config v2 (11 Dec): the menu at the left, no frames, the glass – Klassisk is the default; the open window
+        # follows within a few seconds (goblincakes-config reads the file)
+        look_file="${XDG_CONFIG_HOME:-$HOME/.config}/goblincakes/config-utseende"
+        case $cmd in
+            status) [ "$(cat "$look_file" 2>/dev/null)" = v2 ] && echo on || echo off ;;
+            set) mkdir -p "$(dirname "$look_file")"
+                 if [ "$value" = on ]; then echo v2 > "$look_file"; else echo klassisk > "$look_file"; fi ;;
+        esac ;;
+
     discord-vencord)
         # Discord in GOBLINCAKES' look (Vencord + our theme) – only for those who choose it
         case $cmd in

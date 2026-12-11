@@ -280,7 +280,12 @@ Kontroll: `python3 /usr/share/goblincakes/dashboard/dash.py system` (även apps,
 ## GOBLINCAKES Config
 Ord: config, inställningar, goblincakes config, program, förinstallerat, fönster, grafik, uppdatera, reglage
 - Fönstret för val och inställningar: /usr/bin/goblincakes-config, QML i /usr/share/goblincakes/config/.
-  Flikar: Program, Förinstallerat, Inställningar, Fönster, Grafik, Uppdatera.
+  Flikar: Program, Förinstallerat, Inställningar, Fönster, Dashboard, Barnläge, Grafik, Uppdatera.
+- Config v2 (11 dec) – ett eget utseende, valbart i Config → Inställningar → Utseende → "Config v2" (filen
+  ~/.config/goblincakes/config-utseende: v2 eller klassisk; Klassisk är standard; det öppna fönstret byter inom 3 s; prova
+  utan att ändra valet: `GOBLIN_CONFIG_LOOK=v2 goblincakes-config`). Flikarna blir en meny till vänster, inga ramar, och
+  med Stil: Levande skrivbordet som glas bakom. Glaset kommer först när Config startats om i v2 (raden "Starta om för
+  glaset" – den visas inte medan något installeras, uppdateras eller flyttas). Kolla: cat ~/.config/goblincakes/config-utseende.
 - Reglagen i Inställningar körs av /usr/libexec/goblincakes-tweak (status/set per reglage); installationer i
   Program av /usr/libexec/goblincakes-config-install.
 - Inloggning/lås (System): "Automatisk inloggning" = /etc/sddm.conf.d/90-goblincakes-autologin.conf (bara vid start;

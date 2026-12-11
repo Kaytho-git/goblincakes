@@ -26,6 +26,7 @@ os.environ["GOBLIN_CONFIG_LOOK"] = os.environ.get("CFGLOOK", "klassisk")
 os.environ["GOBLINCAKES_CONFIG_SHARE"] = str(REPO / "usr/share/goblincakes/config")
 os.environ["GOBLINCAKES_CONFIG_DASH"] = str(REPO / "usr/share/goblincakes/dashboard/dash.py")
 os.environ["GOBLINCAKES_KIDS_DIR"] = str(REPO / "usr/share/goblincakes/kids")
+os.environ["GOBLINCAKES_CONFIG_TWEAK"] = str(REPO / "usr/libexec/goblincakes-tweak")   # the repo's rows (status only – set is caught)
 # Its own home: a copy of the settings (the look: utseende = levande/platt), empty data, state and cache
 HOME = HERE / "home"
 shutil.rmtree(HOME, ignore_errors=True)
