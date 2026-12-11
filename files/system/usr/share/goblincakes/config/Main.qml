@@ -1499,8 +1499,9 @@ Window {
                     G.Light {}
                     width: parent.width
                     height: Math.max(92, tweakText.height + 36)
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
+                    V2Edge { on: tweakRow.status === "on" }
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: tweakRow.status === "on" ? accent.color : "#1E2A40"
 
@@ -1579,8 +1580,8 @@ Window {
                 property string hovered: ""
                 width: tweakRows.width
                 height: colourCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
 
@@ -1674,8 +1675,8 @@ Window {
                 id: styleRow
                 width: tweakRows.width
                 height: styleCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
 
@@ -1712,14 +1713,16 @@ Window {
                                 {id: "levande", name: "Levande", desc: "Knappar och ramar som tonar och lyser svagt, siffror som glider och tonat glas på skrivbordet. Rörelserna stannar medan ett spel kör."}
                             ]
                             Rectangle {
-                                G.Light { hovered: styleArea.containsMouse }
+                                G.Light { hovered: !win.v2 && styleArea.containsMouse }
+                                V2Edge { on: styleCard.chosen || styleArea.containsMouse }
                                 id: styleCard
                                 required property var modelData
                                 readonly property bool chosen: backend.look === modelData.id
                                 width: Math.min(420, (styleCol.width - 16) / 2)
                                 height: 104
-                                color: styleArea.containsMouse && !chosen ? "#111A2A" : "#0E1420"
-                                border.width: 1
+                                color: win.v2 ? (chosen ? accent.dim : win.tile("", styleArea.containsMouse))
+                                     : styleArea.containsMouse && !chosen ? "#111A2A" : "#0E1420"
+                                border.width: win.v2 ? 0 : 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: chosen ? accent.color : styleArea.containsMouse ? "#2A3852" : "#1E2A40"
 
@@ -1844,8 +1847,8 @@ Window {
                 id: layoutRow
                 width: tweakRows.width
                 height: layoutCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
 
@@ -1882,14 +1885,16 @@ Window {
                                 {id: "dashboard", name: "Dashboard", desc: "Inget toppfält och ingen docka. Meta tar fram dashboarden; på skrivbordet bara raden uppe i mitten."}
                             ]
                             Rectangle {
-                                G.Light { hovered: layoutArea.containsMouse }
+                                G.Light { hovered: !win.v2 && layoutArea.containsMouse }
+                                V2Edge { on: layoutCard.chosen || layoutArea.containsMouse }
                                 id: layoutCard
                                 required property var modelData
                                 readonly property bool chosen: backend.desktopLayout === modelData.id
                                 width: Math.min(420, (layoutCol.width - 16) / 2)
                                 height: 104
-                                color: layoutArea.containsMouse && !chosen ? "#111A2A" : "#0E1420"
-                                border.width: 1
+                                color: win.v2 ? (chosen ? accent.dim : win.tile("", layoutArea.containsMouse))
+                                     : layoutArea.containsMouse && !chosen ? "#111A2A" : "#0E1420"
+                                border.width: win.v2 ? 0 : 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: chosen ? accent.color : layoutArea.containsMouse ? "#2A3852" : "#1E2A40"
                                 opacity: backend.desktopLayoutBusy && !chosen ? 0.5 : 1
@@ -1986,8 +1991,8 @@ Window {
                 visible: d !== null
                 width: tweakRows.width
                 height: dockCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
 
@@ -2104,8 +2109,8 @@ Window {
                 id: firefoxRow
                 width: tweakRows.width
                 height: firefoxCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
 
@@ -2169,8 +2174,9 @@ Window {
                 property string state_: "idle"  // idle | confirm | done
                 width: tweakRows.width
                 height: Math.max(92, lookText.height + 36)
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
+                V2Edge { on: lookRow.state_ === "confirm"; color: accent.error }
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: state_ === "confirm" ? accent.error : "#1E2A40"
 
@@ -4365,8 +4371,8 @@ Window {
                 visible: !!win.gpu.hybrid
                 width: gfxCol.width
                 height: hybridText.height + 36
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 Text {
@@ -4518,8 +4524,8 @@ Window {
                 visible: !!win.gpu.secureBoot && !win.gpu.keyEnrolled
                 width: gfxCol.width
                 height: sbCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 Column {
@@ -4981,8 +4987,8 @@ Window {
                 visible: win.updateState !== "idle"
                 width: updCol.width
                 height: 12
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 Rectangle {
@@ -5075,8 +5081,8 @@ Window {
                 visible: updateNews.count > 0
                 width: updCol.width
                 height: newsCol.height + 32
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: "#1E2A40"
                 Column {
