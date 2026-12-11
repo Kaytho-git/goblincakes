@@ -4368,8 +4368,8 @@ Window {
                     required property var modelData
                     width: gfxCol.width
                     height: 72
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     Monogram {
@@ -4432,10 +4432,11 @@ Window {
                 G.Light {}
                 width: gfxCol.width
                 height: driverCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: graphicsView.pendingChange || graphicsView.switching ? accent.color : "#1E2A40"
+                V2Edge { on: graphicsView.pendingChange || graphicsView.switching }
 
                 Column {
                     id: driverCol
@@ -4593,10 +4594,11 @@ Window {
                 readonly property bool busy: backend.anticheatBusy
                 width: gfxCol.width
                 height: acCol.height + 40
-                color: "#0E1420"
-                border.width: 1
+                color: win.tile("#0E1420", false)
+                border.width: win.v2 ? 0 : 1
                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                 border.color: win.anticheat.restartPending ? accent.color : "#1E2A40"
+                V2Edge { on: !!win.anticheat.restartPending }
                 Column {
                     id: acCol
                     x: 22
@@ -4660,7 +4662,8 @@ Window {
                                         color: "transparent"
                                         border.width: 1
                                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-                                        border.color: modelData.ok === false ? accent.errorBright : "#2A3852"
+                                        // v2: the "?" mark's edge light, as the empty tick box (dark vanished on the glass)
+                                        border.color: modelData.ok === false ? accent.errorBright : win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.42) : "#2A3852"
                                         Text {
                                             anchors.centerIn: parent
                                             text: modelData.ok === false ? "✕" : "?"
