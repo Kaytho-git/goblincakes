@@ -89,6 +89,7 @@ Rectangle {
         id: tick
         anchors { right: parent.right; rightMargin: 18; top: parent.top; topMargin: 20 }
         checked: card.checked
+        v2: card.v2
         color: checked ? card.tickColor : "transparent"
         mark: card.tickMark
     }

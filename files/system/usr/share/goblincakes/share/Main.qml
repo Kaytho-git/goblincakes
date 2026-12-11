@@ -127,7 +127,7 @@ Window {
 
     component ToggleSwitch: G.ToggleSwitch {}
 
-    component CheckSquare: G.CheckSquare { size: 18 }
+    component CheckSquare: G.CheckSquare { size: 18; v2: win.v2 }
 
     component FlatScrollBar: G.FlatScrollBar { margin: 4 }
 

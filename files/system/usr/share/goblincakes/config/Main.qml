@@ -438,7 +438,7 @@ Window {
     component FlatButton: G.FlatButton { v2: win.v2 }   // the shared button (qml/Goblin) – Config's sizes are its standard
 
     // Square check box, filled blue with a check mark when on
-    component CheckSquare: G.CheckSquare {}
+    component CheckSquare: G.CheckSquare { v2: win.v2 }
 
     // Result of a step: green square with a check (done) or red square with a cross (failed),
     // drawn like the check box (no font glyphs – "✓" looked like a V)
@@ -4776,8 +4776,8 @@ Window {
                     property bool shown: modelData.visible
                     width: sysCol.width
                     height: 64
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     opacity: shown ? 1 : 0.6
@@ -4818,7 +4818,7 @@ Window {
                         id: appSource
                         anchors { right: appSwitch.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
                         text: modelData.source
-                        color: "#5C6880"
+                        color: win.v2 ? "#8B98AD" : "#5C6880"   // v2: readable on the glass
                         font.family: "IBM Plex Mono"
                         font.pixelSize: G.Type.meta
                     }

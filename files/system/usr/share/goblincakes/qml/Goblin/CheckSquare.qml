@@ -6,6 +6,8 @@ Rectangle {
     property bool checked
     property int size: 22
     property color mark: accent.on      // the tick: dark on light accent colours
+    // v2 (11 Dec, the user: the empty box was hard to see on the glass, worst at a low Glasets toning): a light edge
+    property bool v2: false
     // the tick's three points and line width: drawn by hand for 22 and 18, scaled from 22 for other sizes
     readonly property var tick: size === 18 ? [4.5, 9.5, 7.8, 12.8, 13.5, 5.8, 2.2]
                               : [5.5, 11.5, 9.5, 15.5, 16.5, 7, 2.5].map((v, i) => i === 6 ? Math.max(2.2, v * size / 22) : v * size / 22)
@@ -20,7 +22,7 @@ Rectangle {
     color: checked ? accent.color : "transparent"
     border.width: checked ? 0 : 1
     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
-    border.color: "#2A3852"
+    border.color: v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.42) : "#2A3852"
     Canvas {
         anchors.fill: parent
         visible: box.checked
