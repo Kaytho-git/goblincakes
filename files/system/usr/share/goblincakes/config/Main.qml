@@ -2242,8 +2242,9 @@ Window {
     // The tree: {dir: "h"|"v", children: [{size, …}]} or a tile {apps: [desktop ids]}.
 
     // A small flat button (templates, tile tools)
+    // v2: no frame – white 6 %, 14 % under the mouse, chosen accent.dim with a line under (as V2Button)
     component SmallButton: Rectangle {
-        G.Light { hovered: sbArea.containsMouse }
+        G.Light { hovered: !win.v2 && sbArea.containsMouse }
         id: sb
         property string text
         property bool on: false
@@ -2252,10 +2253,12 @@ Window {
         width: sbLabel.implicitWidth + 24
         height: 30
         opacity: enabledState ? 1 : 0.35
-        color: on ? accent.dim : sbArea.containsMouse && enabledState ? "#12203A" : "transparent"
-        border.width: 1
+        color: on ? accent.dim : win.v2 ? Qt.rgba(0.9, 0.93, 0.96, sbArea.containsMouse && enabledState ? 0.14 : 0.06)
+             : sbArea.containsMouse && enabledState ? "#12203A" : "transparent"
+        border.width: win.v2 ? 0 : 1
         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
         border.color: on ? accent.color : "#2A3852"
+        Rectangle { visible: win.v2 && sb.on; anchors.bottom: parent.bottom; width: parent.width; height: 2; color: accent.color }
         Text {
             id: sbLabel
             anchors.centerIn: parent
@@ -3587,15 +3590,16 @@ Window {
                     Repeater {
                         model: windowsView.info.layouts
                         Rectangle {
-                            G.Light { hovered: chipArea.containsMouse }
+                            G.Light { hovered: !win.v2 && chipArea.containsMouse }
+                            V2Edge { on: chip.chosen || chipArea.containsMouse }
                             id: chip
                             required property var modelData
                             required property int index
                             readonly property bool chosen: index === windowsView.sel
                             width: chipRow.implicitWidth + 28
                             height: 36
-                            color: chosen ? accent.dim : chipArea.containsMouse ? "#111A2A" : "#0E1420"
-                            border.width: 1
+                            color: chosen ? accent.dim : win.v2 ? win.tile("", chipArea.containsMouse) : chipArea.containsMouse ? "#111A2A" : "#0E1420"
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: chosen ? accent.color : "#1E2A40"
                             Row {
@@ -3695,8 +3699,8 @@ Window {
                     visible: windowsView.loaded
                     width: parent.width
                     height: suggestCol.implicitHeight + 28
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     Column {
@@ -3892,15 +3896,16 @@ Window {
                                 y: 22
                                 width: parent.width
                                 height: scr.modelData.h * screensArea.scale
-                                color: "#07090D"
-                                border.width: 1
+                                color: win.v2 ? Qt.rgba(0.043, 0.063, 0.094, win.glassOn ? win.glassA(0.5) : 1) : "#07090D"
+                                border.width: win.v2 ? 0 : 1
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: "#2A3852"
 
                                 Repeater {
                                     model: scr.flat.leaves
                                     Rectangle {
-                                        G.Light { hovered: leafArea.containsMouse }
+                                        G.Light { hovered: !win.v2 && leafArea.containsMouse }
+                                        V2Edge { on: leaf.chosen || drop.containsDrag || leafArea.containsMouse }
                                         id: leaf
                                         required property var modelData
                                         readonly property bool chosen: windowsView.selScreen === scr.conn && windowsView.samePath(windowsView.selPath, modelData.path)
@@ -3908,8 +3913,11 @@ Window {
                                         y: modelData.y + 3
                                         width: modelData.w - 6
                                         height: modelData.h - 6
-                                        color: drop.containsDrag ? accent.dim : leafArea.containsMouse ? "#111A2A" : "#0B1018"
-                                        border.width: chosen || drop.containsDrag ? 2 : 1
+                                        // v2: a chosen tile is big – a faint accent tone and the line, not a blue block (recipe 6)
+                                        color: drop.containsDrag ? accent.dim : win.v2 && chosen ? Qt.rgba(accent.color.r, accent.color.g, accent.color.b, 0.16)
+                                             : win.v2 ? win.tile("", leafArea.containsMouse)
+                                             : leafArea.containsMouse ? "#111A2A" : "#0B1018"
+                                        border.width: win.v2 ? 0 : chosen || drop.containsDrag ? 2 : 1
                                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                         border.color: chosen || drop.containsDrag ? accent.color : "#1E2A40"
                                         Text {
@@ -3946,8 +3954,8 @@ Window {
                                                     readonly property var app: windowsView.appsById[modelData] || { "name": modelData, "icon": "" }
                                                     width: parent.width
                                                     height: 24
-                                                    color: "#12203A"
-                                                    border.width: 1
+                                                    color: win.v2 ? win.tile("", true) : "#12203A"
+                                                    border.width: win.v2 ? 0 : 1
                                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                                     border.color: "#2A3852"
                                                     Image {
@@ -4104,8 +4112,8 @@ Window {
             visible: windowsView.loaded
             anchors { right: parent.right; rightMargin: 48; top: parent.top; topMargin: 28; bottom: parent.bottom; bottomMargin: 20 }
             width: 270
-            color: "#0E1420"
-            border.width: 1
+            color: win.v2 ? win.softColor : "#0E1420"
+            border.width: win.v2 ? 0 : 1
             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
             border.color: "#1E2A40"
 
@@ -4139,7 +4147,8 @@ Window {
                     required property var modelData
                     width: appList.width
                     height: 34
-                    color: windowsView.pendingApp === modelData.id ? accent.dim : rowArea.containsMouse ? "#111A2A" : "transparent"
+                    color: windowsView.pendingApp === modelData.id ? accent.dim : rowArea.containsMouse ? (win.v2 ? win.tile("", true) : "#111A2A") : "transparent"
+                    V2Edge { on: windowsView.pendingApp === appRow.modelData.id || rowArea.containsMouse }
                     Image {
                         id: rowIcon
                         x: 12
@@ -4172,7 +4181,7 @@ Window {
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             text: "✓"
-                            color: appRow.isOther ? accent.text : (checkArea.containsMouse ? "#8B98AD" : "#2A3852")
+                            color: appRow.isOther ? accent.text : (checkArea.containsMouse ? "#8B98AD" : win.v2 ? "#5C6880" : "#2A3852")
                             font.pixelSize: G.Type.body
                             MouseArea {
                                 id: checkArea
@@ -4188,7 +4197,7 @@ Window {
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
                             text: appRow.isMain ? "★" : "☆"
-                            color: appRow.isMain ? accent.text : (starArea.containsMouse ? "#8B98AD" : "#2A3852")
+                            color: appRow.isMain ? accent.text : (starArea.containsMouse ? "#8B98AD" : win.v2 ? "#5C6880" : "#2A3852")
                             font.pixelSize: G.Type.body
                             MouseArea {
                                 id: starArea

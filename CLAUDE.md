@@ -66,6 +66,7 @@ Källan: https://claude.ai/artifact/BqT4GjvtTacjAgiCnRKwqt – följ den exakt (
 - [ ] **A Boy to the Rescue** (barnspelet, `games/barnspelet/`) – bana 1 djungeln klar och i barnläget 15 nov; bana 2 snö klar (användaren bygger banan); bana 3 sand byggd 15 nov – användaren bygger och provar (arbetsgången: grep "Arbetssättet för banorna") (grep "Barnspelet – planen").
 - [ ] **GoblinJump** (hoppspel med musen, Godot) – planerat 27 nov, byggs vid användarens dator; två frågor obesvarade (grep "GoblinJump – planen").
 - [ ] **Engelsk version** (qsTr/gettext; 2–3 långa sessioner).
+- [ ] **Fönster-funktionen (rutorna) smidigare** – användaren 11 dec: inte så smidig som hen vill; titta på hur Hyprland gör för inspiration (grep "Fönster-funktionen smidigare").
 
 ## Framtida idéer
 Byggs bara på begäran – grep "Framtida idéer" i anteckningarna.

@@ -60,7 +60,7 @@ READS = {("goblincakes-config-install", "check"), ("goblincakes-config-install",
          ("goblincakes-browser", "status"), ("goblincakes-terminal", "status"), ("goblincakes-gpu", "hw"),
          ("goblincakes-gpu", "status"), ("goblincakes-accent", "list"), ("goblincakes-desktop-layout", "status"),
          ("goblincakes-firefox-terminal", "status"), ("goblincakes-dock", "get"), ("goblincakes-tweak", "status"),
-         ("goblincakes-apps", "list")}
+         ("goblincakes-apps", "list"), ("goblincakes-tile", "json")}
 FAKE = {}   # (program's name, first argument) → output, from the steps (fake:…)
 
 
@@ -77,7 +77,7 @@ class FakeProcess(QProcess):
     def start(self, program, args=(), *rest):
         args = list(args)
         key = _key(program, args)
-        if key in READS:
+        if key in READS and key not in FAKE:   # a fake: answer goes first (made-up data for a page)
             env = QProcessEnvironment()
             for k, v in REAL_ENV.items():
                 env.insert(k, v)
