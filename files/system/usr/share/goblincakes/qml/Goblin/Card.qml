@@ -17,16 +17,28 @@ Rectangle {
     property color tone: accent.color
     property bool interactive: true
     property alias icon: iconSlot.data
+    // v2 (Config v2, 11 Dec – docs/ux/v2-recept.md): no frame; a faint lift (9 % under the mouse), chosen = accent.dim
+    // (or the tone's colour, e.g. red: goes) and a line at the left in its colour; under the mouse an accent line
+    property bool v2: false
     readonly property alias hovered: area.containsMouse
     signal clicked()
 
     height: 112
-    color: area.containsMouse && interactive ? "#111A2A" : "#0E1420"
-    border.width: 1
+    color: v2 ? (selected ? (Qt.colorEqual(tone, accent.color) ? accent.dim : Qt.rgba(tone.r, tone.g, tone.b, 0.18))
+                          : Qt.rgba(0.9, 0.93, 0.96, area.containsMouse && interactive ? 0.09 : 0.045))
+       : area.containsMouse && interactive ? "#111A2A" : "#0E1420"
+    border.width: v2 ? 0 : 1
     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
     border.color: selected ? tone : area.containsMouse && interactive ? "#2A3852" : "#1E2A40"
 
-    Light { hovered: area.containsMouse && card.interactive }
+    Light { hovered: !card.v2 && area.containsMouse && card.interactive }
+    Rectangle {
+        visible: card.v2 && (card.selected || area.containsMouse && card.interactive)
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: 2
+        color: card.selected ? card.tone : accent.color
+        z: 3
+    }
 
     MouseArea {
         id: area

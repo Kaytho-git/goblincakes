@@ -479,7 +479,7 @@ Window {
     }
 
     // Initials on a square tile, instead of icons (most apps aren't installed yet)
-    component Monogram: G.Monogram {}
+    component Monogram: G.Monogram { v2: win.v2 }
 
     // Flat, square scroll bar along the right edge of a list – only when it doesn't fit.
     // Drag the handle, or click the track to jump there (the mouse wheel works as well).
@@ -716,14 +716,16 @@ Window {
                             {id: "kitty", name: "Kitty", desc: "Snabb, med flikar och delade fönster. Hämtas när du väljer den."}
                         ]
                         Rectangle {
-                            G.Light { hovered: termArea.containsMouse }
+                            G.Light { hovered: !win.v2 && termArea.containsMouse }
+                            V2Edge { on: termCard.chosen || termArea.containsMouse }
                             id: termCard
                             required property var modelData
                             readonly property bool chosen: backend.terminal === modelData.id
                             width: Math.min(420, (sections.width - 32) / 3)
                             height: 104
-                            color: termArea.containsMouse && !chosen ? "#111A2A" : "#0E1420"
-                            border.width: 1
+                            color: win.v2 ? (chosen ? accent.dim : win.tile("", termArea.containsMouse))
+                                 : termArea.containsMouse && !chosen ? "#111A2A" : "#0E1420"
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: chosen ? accent.color : termArea.containsMouse ? "#2A3852" : "#1E2A40"
 
@@ -867,11 +869,12 @@ Window {
 
                     // Category header: click to open/close (closed from the start)
                     Rectangle {
-                        G.Light { hovered: headerArea.containsMouse }
+                        G.Light { hovered: !win.v2 && headerArea.containsMouse }
+                        V2Edge { on: headerArea.containsMouse }
                         width: section.width
                         height: 52
-                        color: headerArea.containsMouse ? "#111A2A" : "#0E1420"
-                        border.width: 1
+                        color: win.v2 ? win.tile("", headerArea.containsMouse) : headerArea.containsMouse ? "#111A2A" : "#0E1420"
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: section.open ? "#2A3852" : "#1E2A40"
 
@@ -933,6 +936,7 @@ Window {
 
                             G.Card {   // the shared program card (qml/Goblin, granskning #15)
                                 id: card
+                                v2: win.v2
                                 required property var modelData
                                 readonly property bool installed: modelData.installed
                                 readonly property bool removable: !!modelData.removable
@@ -1025,8 +1029,8 @@ Window {
                         required property var modelData
                         width: sections.width
                         height: 52
-                        color: "#0E1420"
-                        border.width: 1
+                        color: win.tile("#0E1420", false)
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: "#1E2A40"
                         Monogram {
@@ -1121,8 +1125,10 @@ Window {
                     G.Light {}
                     width: parent.width
                     height: pdCol.height + 40
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
+                    // v2: the frame's colour (asking / the disk is missing) as the line at the left
+                    V2Edge { on: pdSection.confirm !== "" || !!pdSection.pd.missing; color: pdSection.confirm !== "" ? accent.color : accent.error }
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: pdSection.confirm !== "" ? accent.color : pdSection.pd.missing ? accent.error : "#1E2A40"
                     Column {
@@ -1166,8 +1172,9 @@ Window {
                                 required property var modelData
                                 width: pdCol.width
                                 height: 64
-                                color: "#0B111B"
-                                border.width: 1
+                                color: win.v2 ? win.fieldTone : "#0B111B"
+                                border.width: win.v2 ? 0 : 1
+                                V2Edge { on: pdSection.confirm === modelData.path }
                                 antialiasing: true
                                 border.color: pdSection.confirm === modelData.path ? accent.color : "#1E2A40"
                                 Column {
@@ -1325,8 +1332,10 @@ Window {
 
                     width: rows.width
                     height: 64
-                    color: "#0E1420"
-                    border.width: 1
+                    color: win.tile("#0E1420", false)
+                    border.width: win.v2 ? 0 : 1
+                    // v2: the frame's colour (running / failed) as the line at the left
+                    V2Edge { on: row.status === "running" || row.status === "failed"; color: row.status === "failed" ? accent.error : accent.color }
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: status === "running" ? accent.color : status === "failed" ? accent.error : "#1E2A40"
 
@@ -1419,7 +1428,7 @@ Window {
             anchors.topMargin: -8
             height: 1
             antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
-            color: "#1E2A40"
+            color: win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : "#1E2A40"
         }
         Text {
             anchors { left: parent.left; verticalCenter: rowSwitch.verticalCenter }
