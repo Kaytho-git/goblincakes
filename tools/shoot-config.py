@@ -60,7 +60,8 @@ READS = {("goblincakes-config-install", "check"), ("goblincakes-config-install",
          ("goblincakes-browser", "status"), ("goblincakes-terminal", "status"), ("goblincakes-gpu", "hw"),
          ("goblincakes-gpu", "status"), ("goblincakes-accent", "list"), ("goblincakes-desktop-layout", "status"),
          ("goblincakes-firefox-terminal", "status"), ("goblincakes-dock", "get"), ("goblincakes-tweak", "status"),
-         ("goblincakes-apps", "list"), ("goblincakes-tile", "json")}
+         ("goblincakes-apps", "list"), ("goblincakes-tile", "json"),
+         ("dash.py", "config")}
 FAKE = {}   # (program's name, first argument) → output, from the steps (fake:…)
 
 

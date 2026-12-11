@@ -2448,13 +2448,15 @@ Window {
                     Repeater {
                         model: dashView.info && dashView.info.looks ? dashView.info.looks : []
                         Rectangle {
-                            G.Light { hovered: lookArea.containsMouse }
+                            G.Light { hovered: !win.v2 && lookArea.containsMouse }
+                            V2Edge { on: parent.on || lookArea.containsMouse }
                             required property var modelData
                             readonly property bool on: dashView.info.look === modelData.id
                             width: Math.max(lookName.implicitWidth, lookNote.implicitWidth) + 36
                             height: 60
-                            color: on ? "#12203A" : lookArea.containsMouse ? "#0E1420" : "transparent"
-                            border.width: on ? 2 : 1
+                            color: win.v2 ? (on ? accent.dim : win.tile("", lookArea.containsMouse))
+                                 : on ? "#12203A" : lookArea.containsMouse ? "#0E1420" : "transparent"
+                            border.width: win.v2 ? 0 : on ? 2 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: on ? accent.color : "#1E2A40"
                             Column {
@@ -2506,13 +2508,15 @@ Window {
                     Repeater {
                         model: dashView.info && dashView.info.starts ? dashView.info.starts : []
                         Rectangle {
-                            G.Light { hovered: startArea.containsMouse }
+                            G.Light { hovered: !win.v2 && startArea.containsMouse }
+                            V2Edge { on: parent.on || startArea.containsMouse }
                             required property var modelData
                             readonly property bool on: dashView.info.start === modelData.id
                             width: Math.max(startName.implicitWidth, startNote.implicitWidth) + 36
                             height: 60
-                            color: on ? "#12203A" : startArea.containsMouse ? "#0E1420" : "transparent"
-                            border.width: on ? 2 : 1
+                            color: win.v2 ? (on ? accent.dim : win.tile("", startArea.containsMouse))
+                                 : on ? "#12203A" : startArea.containsMouse ? "#0E1420" : "transparent"
+                            border.width: win.v2 ? 0 : on ? 2 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: on ? accent.color : "#1E2A40"
                             Column {
@@ -2564,14 +2568,16 @@ Window {
                     Repeater {
                         model: dashView.info ? dashView.info.views : []
                         Rectangle {
-                            G.Light { hovered: viewArea.containsMouse }
+                            G.Light { hovered: !win.v2 && viewArea.containsMouse }
+                            V2Edge { on: parent.on || viewArea.containsMouse }
                             required property var modelData
                             required property int index
                             readonly property bool on: index === dashView.sel
                             width: viewLabel.implicitWidth + 36
                             height: 44
-                            color: on ? "#12203A" : viewArea.containsMouse ? "#0E1420" : "transparent"
-                            border.width: on ? 2 : 1
+                            color: win.v2 ? (on ? accent.dim : win.tile("", viewArea.containsMouse))
+                                 : on ? "#12203A" : viewArea.containsMouse ? "#0E1420" : "transparent"
+                            border.width: win.v2 ? 0 : on ? 2 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: on ? accent.color : "#1E2A40"
                             Text {
@@ -2594,12 +2600,13 @@ Window {
                         }
                     }
                     Rectangle {
-                        G.Light { hovered: newViewArea.containsMouse }
+                        G.Light { hovered: !win.v2 && newViewArea.containsMouse }
+                        V2Edge { on: newViewArea.containsMouse }
                         visible: !!dashView.info && dashView.info.views.length < dashView.info.maxViews
                         width: newViewLabel.implicitWidth + 32
                         height: 44
-                        color: newViewArea.containsMouse ? "#0E1420" : "transparent"
-                        border.width: 1
+                        color: win.v2 ? win.tile("", newViewArea.containsMouse) : newViewArea.containsMouse ? "#0E1420" : "transparent"
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: "#1E2A40"
                         Text {
@@ -2699,14 +2706,16 @@ Window {
                             Repeater {
                                 model: dashView.framesOn(sideCol.modelData.side)
                                 Rectangle {
-                                    G.Light { hovered: slotArea.containsMouse }
+                                    G.Light { hovered: !win.v2 && slotArea.containsMouse }
+                                    V2Edge { on: parent.on || slotArea.containsMouse }
                                     required property string modelData
                                     required property int index
                                     readonly property bool on: dashView.slot === sideCol.modelData.side && dashView.slotIndex === index
                                     width: sideCol.width
                                     height: 52
-                                    color: on ? "#12203A" : slotArea.containsMouse ? "#12203A" : "#0E1420"
-                                    border.width: on ? 2 : 1
+                                    color: win.v2 ? (on ? accent.dim : win.tile("", slotArea.containsMouse))
+                                         : on ? "#12203A" : slotArea.containsMouse ? "#12203A" : "#0E1420"
+                                    border.width: win.v2 ? 0 : on ? 2 : 1
                                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                     border.color: on ? accent.color : "#1E2A40"
                                     Text {
@@ -2761,8 +2770,8 @@ Window {
                     anchors.right: parent.right
                     width: 380
                     height: optionsCol.height + 32
-                    color: "#0B1018"
-                    border.width: 1
+                    color: win.v2 ? win.softColor : "#0B1018"
+                    border.width: win.v2 ? 0 : 1
                     antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                     border.color: "#1E2A40"
                     Column {
@@ -2787,8 +2796,9 @@ Window {
                                 readonly property string elsewhere: modelData.id === "none" ? "" : dashView.usedAt(modelData.id)
                                 width: optionsCol.width
                                 height: 50
-                                color: on ? "#12203A" : optArea.containsMouse ? "#0E1420" : "transparent"
-                                border.width: 1
+                                color: on ? (win.v2 ? accent.dim : "#12203A") : optArea.containsMouse ? (win.v2 ? win.tile("", true) : "#0E1420") : "transparent"
+                                border.width: win.v2 ? 0 : 1
+                                V2Edge { on: parent.on || optArea.containsMouse }
                                 antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                                 border.color: on ? accent.color : "transparent"
                                 Column {
@@ -3007,8 +3017,9 @@ Window {
                             readonly property bool on: ghSection.picked.indexOf(modelData.repo) >= 0
                             width: parent.width
                             height: 40
-                            color: ghArea.containsMouse ? "#101A2C" : "transparent"
-                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#1A2438" }
+                            color: ghArea.containsMouse ? (win.v2 ? win.tile("", true) : "#101A2C") : "transparent"
+                            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: win.v2 ? Qt.rgba(0.9, 0.93, 0.96, 0.08) : "#1A2438" }
+                            V2Edge { on: ghArea.containsMouse }
                             CheckSquare { x: 10; size: 18; anchors.verticalCenter: parent.verticalCenter; checked: ghRow.on }
                             Text {
                                 x: 40
@@ -3106,8 +3117,8 @@ Window {
                             readonly property var app: dashView.appsById[modelData] || ({ "name": modelData.replace(/\.desktop$/, ""), "icon": "" })
                             width: dashChipRow.implicitWidth + 16
                             height: 40
-                            color: "#0E1420"
-                            border.width: 1
+                            color: win.tile("#0E1420", false)
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#1E2A40"
                             opacity: dashView.info.dockOk ? 1 : 0.7
@@ -3167,12 +3178,14 @@ Window {
                         }
                     }
                     Rectangle {
-                        G.Light { hovered: addArea2.containsMouse }
+                        G.Light { hovered: !win.v2 && addArea2.containsMouse }
+                        V2Edge { on: dashView.adding || addArea2.containsMouse }
                         visible: dashView.bottomIds.length < 14
                         width: addLabel.implicitWidth + 28
                         height: 40
-                        color: dashView.adding ? "#12203A" : addArea2.containsMouse ? "#0E1420" : "transparent"
-                        border.width: 1
+                        color: win.v2 ? (dashView.adding ? accent.dim : win.tile("", addArea2.containsMouse))
+                             : dashView.adding ? "#12203A" : addArea2.containsMouse ? "#0E1420" : "transparent"
+                        border.width: win.v2 ? 0 : 1
                         antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                         border.color: dashView.adding ? accent.color : "#1E2A40"
                         Text {
@@ -3207,12 +3220,13 @@ Window {
                     Repeater {
                         model: dashView.addable
                         Rectangle {
-                            G.Light { hovered: pickArea.containsMouse }
+                            G.Light { hovered: !win.v2 && pickArea.containsMouse }
+                            V2Edge { on: pickArea.containsMouse }
                             required property var modelData
                             width: 260
                             height: 44
-                            color: pickArea.containsMouse ? "#12203A" : "#0E1420"
-                            border.width: 1
+                            color: win.v2 ? win.tile("", pickArea.containsMouse) : pickArea.containsMouse ? "#12203A" : "#0E1420"
+                            border.width: win.v2 ? 0 : 1
                             antialiasing: true   // a 1-unit border at 90–94 % is < 1 px: without this a side vanishes (22 Nov)
                             border.color: "#1E2A40"
                             Image {
