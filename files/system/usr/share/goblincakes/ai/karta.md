@@ -187,6 +187,9 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   Glasets logg (12 dec): varje v2-fönster skriver "glas: <fönster>: ber om glas / fick glas / inget glas (orsak) / stänger
   av glaset / visas / göms / bytte skärm till …" i journalen – `journalctl --user -b | grep 'glas: '`. Står det "fick glas" men
   fönstret är tätt eller flimrar = KWin har tappat glaset för fönstret (starta om programmet ger det tillbaka).
+  Genomskinlighet (KWin-effekten translucency, genomskinliga fönster vid drag) ska vara AV (12 dec, KDE-bugg 505775: flimrande
+  fönsterkanter på Nvidia och fönster som fastnar mellan Platt/Levande utan glas). Kolla: `kreadconfig6 --file kwinrc --group
+  Plugins --key translucencyEnabled` = false; engångsfixen i goblincakes-refresh.sh (flaggan ~/.local/state/goblincakes/translucency-off).
 - v2 per karaktär (5 dec): menyn WoW → karaktären → Mythic+ (`mplus:<spelare>`, parts/MplusView.qml) och Raid
   (`raid:<spelare>`, senaste raidkvällen som vald spec). Vald spec per karaktär = dashboard.json "specs" {spelare: spec}
   (inget = alla specs); siffrorna per spec räknas i stats.wow() ("bySpec", "raids" – pullar utan spec får kvällens

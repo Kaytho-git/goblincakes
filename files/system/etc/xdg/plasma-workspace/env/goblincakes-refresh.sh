@@ -37,12 +37,13 @@ case "${_gc_theme:-goblincakes}" in
         ;;
 esac
 
-# See-through windows while dragging: also switch it on in the user's own
-# kwinrc (only if they haven't chosen anything themselves).
-_gc_kwinrc="${XDG_CONFIG_HOME:-$HOME/.config}/kwinrc"
-if ! grep -q '^translucencyEnabled=' "$_gc_kwinrc" 2>/dev/null; then
-    kwriteconfig6 --file kwinrc --group Plugins --key translucencyEnabled true
-    kwriteconfig6 --file kwinrc --group Effect-translucency --key MoveResize 75
+# See-through windows while dragging OFF (12 Dec, /etc/xdg/kwinrc: KDE bug 505775 – shimmering window edges on
+# Nvidia/Wayland, and it clashes with v2's glass). From 6 Oct this file wrote translucencyEnabled=true into every
+# user's own kwinrc, so it is switched off there once; turning it on again in System Settings sticks.
+_gc_flag="$_gc_state/translucency-off"
+if [ ! -e "$_gc_flag" ]; then
+    kwriteconfig6 --file kwinrc --group Plugins --key translucencyEnabled false
+    mkdir -p "$_gc_state" && touch "$_gc_flag"
 fi
 
 # Window frames drawn by Aurorae v2 (10 Nov, Plasma 6.8): an own kwinrc that still names the old

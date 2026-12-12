@@ -8,8 +8,10 @@ ButtonsOnLeft=
 ButtonsOnRight=IAX
 
 [Plugins]
-# Windows turn see-through while you drag or resize them
-translucencyEnabled=true
+# Windows do NOT turn see-through while dragged (off 12 Dec): KWin's Translucency effect on Nvidia/Wayland makes
+# window edges shimmer on the other screen (KDE bug 505775) and clashes with v2's glass (KWin's blur) – open v2
+# windows got stuck half Platt/half Levande and lost the glass. Back on: System Settings → Desktop Effects
+translucencyEnabled=false
 # No big mouse pointer when the mouse is moved fast back and forth ("shake cursor")
 # – it gets in the way in games. Back on: System Settings → Desktop Effects → Shake Cursor
 shakecursorEnabled=false
