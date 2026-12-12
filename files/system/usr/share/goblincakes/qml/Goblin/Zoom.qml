@@ -24,7 +24,10 @@ QtObject {
     property real screenWeight: 0.5
     property bool growing: true          // false: the same size whatever the window's size (the voice box, Dashboard)
 
-    readonly property var scr: win ? win.screen : null
+    // No real screen = none: while all screens sleep Qt hands out a placeholder screen with no size, and a start
+    // size of 0 (85 % of nothing) made Wayland kill the window – GoblinRecorder 12 Dec ("invalid window geometry size")
+    readonly property var scr: win && win.screen && win.screen.desktopAvailableWidth > 0
+                               && win.screen.desktopAvailableHeight > 0 ? win.screen : null
     readonly property real screenFactor: !scr || Math.abs(scr.devicePixelRatio - 1) > 0.01 ? 1
         : Math.max(1, Math.min(1.3, 1 + screenWeight * (scr.height / 1080 - 1)))
     readonly property real startZoom: base * screenFactor
