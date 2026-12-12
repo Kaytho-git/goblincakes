@@ -102,6 +102,10 @@ Ord: bygget, bygge, build, github actions, misslyckades bygget, byggloggen, ny i
   rpm-ostreed "Could not depsolve transaction") → nya imagen och användarens tillagda paket (rpm-ostree status:
   LayeredPackages) krockar, ofta KDE-paket i olika versioner. Inget är trasigt; felet sitter i imagen (sync-kf6.sh) –
   föreslå Skicka till Claude. Rör inte de tillagda paketen.
+- Bygget faller på "Failed to run check-layerable.sh" ("Config's layered packages … would need to change the image's
+  own packages" eller "can't be installed") → kalendern från Config skulle inte gå att lägga på den nya imagen; bygget
+  stoppas med flit så att ingens uppdatering fastnar. Vilka paket: raderna Upgrading/Replacing/Problem i loggen.
+  Oftast Fedora mitt i en KDE-uppdatering (löser sig ofta nästa dag) – förklara, föreslå Skicka till Claude.
 - Före bygget går jobbet "Kontroll före bygget" (tools/check.py, 11 nov): syntax i Python/skal/JSON, att fönstrens
   QML kompilerar och att kopiorna (låsskärm, utloggning, webbläsarpolicyerna, fitTileToWindow) är lika. Faller det
   byggs ingen variant (de visas som överhoppade) – orsaken är raden med FEL/::error:: i loggen, felet är i repot.

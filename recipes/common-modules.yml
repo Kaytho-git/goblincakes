@@ -205,6 +205,13 @@ modules:
     scripts:
       - remove-stray-kernels.sh
 
+  # The calendar Config layers with rpm-ostree (kdepim-addons, kdepim-runtime, merkuro) must still install on
+  # this image – dry run, stops the build otherwise (12 Dec: KDE Gear in two releases stopped every update).
+  # Near the end: after everything that installs packages, with the repos the finished image has.
+  - type: script
+    scripts:
+      - check-layerable.sh
+
   # Rebuild the initramfs so the GOBLINCAKES boot screen (Plymouth) is used.
   # Keep this near the end: it picks up everything done before it.
   - type: initramfs
