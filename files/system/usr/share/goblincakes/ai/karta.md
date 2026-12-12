@@ -93,6 +93,10 @@ Ord: bygget, bygge, build, github actions, misslyckades bygget, byggloggen, ny i
   ett nyare (samma kö) följs det nyare; flera bevakningar som hamnar på samma bygge blir en (`_same_build`). Claude lämnar också sådana bevakningar efter en push.
 - Basvarianten (goblincakes) styckas om efter innehåll i slutet av bygget (chunkah, 11 nov) – steget "Running Chunkah"
   tar några minuter extra; fel där = byggsteget, inte receptet.
+- Alla tre varianterna faller i steget "Build Custom Image" med "Failed to run check-appgrid.sh" och "AppGrid can't be
+  loaded … undefined symbol KFormat" → Fedoras kf6-kio fick 6.33 men kf6-kcoreaddons stannade på 6.32 (kio kräver bara
+  sonamnet) → `files/scripts/sync-kf6.sh` uppgraderar alla kf6-* ihop. Tecknet "Failed to run <skript>" säger inte vilket
+  fel – Claude läser loggen. Imagen på datorn är oskadad (bygget stoppas medvetet).
 - Före bygget går jobbet "Kontroll före bygget" (tools/check.py, 11 nov): syntax i Python/skal/JSON, att fönstrens
   QML kompilerar och att kopiorna (låsskärm, utloggning, webbläsarpolicyerna, fitTileToWindow) är lika. Faller det
   byggs ingen variant (de visas som överhoppade) – orsaken är raden med FEL/::error:: i loggen, felet är i repot.
@@ -889,6 +893,11 @@ Ord: discord, röstkanal, vencord, discord-tema
 - `goblin update --only discord` eller Config säger "Discord kunde inte installeras" → kör
   `~/.local/share/discord-app/updater_bootstrap --help` och jämför flaggorna med dem i
   goblincakes-config-install (26 nov: --no-zenity hade bytt namn till --no-gui).
+- Discords nya version ("phoenix", byggd i Rust, ett prov Discord ger en del användare): väljs i
+  ~/.config/discord/launcher_settings.toml (distribution = "phoenix"), programmet heter discord-phoenix och ligger i
+  ~/.config/discord/phoenix-<version>/, loggen i ~/.config/discord/phoenix/logs/discord-desktop.log. Röstkanalen i
+  toppfältet läser den loggen ("voice: joined call"/"voice: left call"). Vencord och Nvidia-flaggan
+  --ozone-platform=x11 gäller bara den vanliga versionen.
 Kontroll: `/usr/libexec/goblincakes-discord-voice`
 
 ## Ianseo

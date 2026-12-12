@@ -43,6 +43,11 @@ modules:
         - ananicy-cpp           # keeps the desktop responsive under load
         - cachyos-ananicy-rules
 
+  # KDE Frameworks all in one version (Fedora's kio doesn't require a kcoreaddons version, 12 Dec)
+  - type: script
+    scripts:
+      - sync-kf6.sh
+
   # Ghostty also opens in VirtualBox/VMware with 3D on (software OpenGL there only)
   - type: script
     scripts:
