@@ -184,6 +184,9 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects` ska ha "blur") – då skrivbordsbilden för skärmen fönstret står
   på, suddad till ~/.cache/goblincakes/dashboard/glass-*.png (dash.wallpaper(n)/glass_picture; ta bort filen så görs den
   om). Inget glas alls = reserven utan bild (bildspel eller färg som bakgrund). Prova utan äkta glas: GOBLINCAKES_NO_BLUR=1.
+  Glasets logg (12 dec): varje v2-fönster skriver "glas: <fönster>: ber om glas / fick glas / inget glas (orsak) / stänger
+  av glaset / visas / göms / bytte skärm till …" i journalen – `journalctl --user -b | grep 'glas: '`. Står det "fick glas" men
+  fönstret är tätt eller flimrar = KWin har tappat glaset för fönstret (starta om programmet ger det tillbaka).
 - v2 per karaktär (5 dec): menyn WoW → karaktären → Mythic+ (`mplus:<spelare>`, parts/MplusView.qml) och Raid
   (`raid:<spelare>`, senaste raidkvällen som vald spec). Vald spec per karaktär = dashboard.json "specs" {spelare: spec}
   (inget = alla specs); siffrorna per spec räknas i stats.wow() ("bySpec", "raids" – pullar utan spec får kvällens

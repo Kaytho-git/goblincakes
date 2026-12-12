@@ -126,29 +126,57 @@ def blur_behind(window, on=True, done=None, tries=20):
     from PySide6.QtCore import QTimer  # noqa: PLC0415
     from PySide6.QtGui import QGuiApplication, QRegion  # noqa: PLC0415
 
-    def answer(ok):
+    if tries == 20:
+        _glass_watch(window)
+        _glass_log(window, "ber om glas" if on else "stänger av glaset")
+
+    def answer(ok, why=""):
+        if on or why:
+            _glass_log(window, "fick glas" if ok else f"inget glas ({why or 'avstängt'})")
         if done:
             done(ok)
     fx = _kwin_effects()
     if not fx or os.environ.get("GOBLINCAKES_NO_BLUR") or QGuiApplication.platformName() not in ("wayland", "xcb"):
-        answer(False)
+        answer(False, "KWins sudd finns inte här")
         return
     avail, blur = fx
     if on and not avail(7):   # KWindowEffects::BlurBehind
         if tries > 0:
             QTimer.singleShot(150, lambda: blur_behind(window, on, done, tries - 1))
         else:
-            answer(False)
+            answer(False, "KWin erbjöd inget sudd på 3 s")
         return
     try:
         import shiboken6  # noqa: PLC0415
         region = QRegion()   # empty = the whole window
         blur(shiboken6.getCppPointer(window)[0], bool(on), shiboken6.getCppPointer(region)[0])
         window.update()
-    except Exception:  # noqa: BLE001 – no real glass: the picture as before
-        answer(False)
+    except Exception as e:  # noqa: BLE001 – no real glass: the picture as before
+        answer(False, f"fel: {e}")
         return
     answer(bool(on))
+
+
+def _glass_log(window, text):
+    """The glass's log (12 Dec, the user: v2 windows lose KWin's glass when the screen acts up – find out why): one
+    line in the journal per ask, answer, show/hide and screen change, e.g. "glas: Goblin AI: fick glas"."""
+    try:
+        name = window.title() or "fönster"
+    except Exception:  # noqa: BLE001 – a window already gone
+        name = "fönster"
+    print(f"glas: {name}: {text}", file=sys.stderr, flush=True)
+
+
+def _glass_watch(window):
+    """Once per window: log when it is shown/hidden (a hidden Wayland window loses its blur) or moves screen."""
+    try:
+        if window.property("goblincakesGlassWatch"):
+            return
+        window.setProperty("goblincakesGlassWatch", True)
+        window.visibleChanged.connect(lambda v: _glass_log(window, "visas" if v else "göms"))
+        window.screenChanged.connect(lambda s: _glass_log(window, f"bytte skärm till {s.name() if s else '?'}"))
+    except Exception:  # noqa: BLE001 – only the log
+        pass
 
 
 def screen_index(window):
