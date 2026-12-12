@@ -28,6 +28,14 @@ like "name". "Fråga inte igen" = "id=" (empty name) in the names file. Ignored 
 the next time you join.
 Which server a channel belongs to: ~/.config/goblincakes/discord-channel-servers ("id=server id",
 written when you name it).
+Discord's new Rust build ("phoenix", 12 Dec – the launcher picks it when
+~/.config/discord/launcher_settings.toml says distribution = "phoenix"): main process
+discord-phoenix, its log ~/.config/discord/phoenix/logs/discord-desktop.log is JSON, one event a line:
+  {"message":"voice: joined call","fields":{"channel":"<id>"}, …}   → in voice
+  {"message":"voice: left call", …}                                 → left
+It names neither the server of the call nor the server you look at, so the server comes from
+discord-channel-servers (known for named channels) and server names aren't learned from it.
+The newest written log wins, so the old and the new build both work.
 Results are cached in ~/.cache/goblincakes/discord-shared.json (scrypt once per channel).
 
 Without arguments prints {"voice": bool, "guild": "<server id>", "viewing": "<server id>",
@@ -53,6 +61,7 @@ LOGS = [
     HOME / ".config/discord/logs/renderer_js.log",
     HOME / ".config/discordptb/logs/renderer_js.log",
     HOME / ".config/discordcanary/logs/renderer_js.log",
+    HOME / ".config/discord/phoenix/logs/discord-desktop.log",  # the Rust build, JSON lines
 ]
 STATE = HOME / ".cache/goblincakes/discord-voice.state"
 NAMES = HOME / ".config/goblincakes/discord-channels"
@@ -65,6 +74,7 @@ SALT = b"goblincakes-discord-channel-v1"
 RTC = re.compile(r"\[RTCConnection\(([^,()]*), default\)\] (Connecting to RTC server|Destroy RTCConnection)")
 CHANNEL = re.compile(r"channel: (\d+)")
 VIEW = re.compile(r"transitionTo - Transitioning to /channels/([^/\s]+)")
+PHOENIX = re.compile(r'"message":"voice: (joined|left) call"')
 
 
 def newest_log():
@@ -207,7 +217,7 @@ def shared_name(channel):
 
 
 EMPTY = {"voice": False, "guild": "", "viewing": "", "channel": ""}
-DISCORD_PROCESSES = {"Discord", "DiscordPTB", "DiscordCanary"}  # comm of the main process
+DISCORD_PROCESSES = {"Discord", "DiscordPTB", "DiscordCanary", "discord-phoenix"}  # comm of the main process
 
 
 PID_FILE = HOME / ".cache/goblincakes/discord-voice.pid"
@@ -291,6 +301,20 @@ def voice_state(pid=None):
     # Only whole lines; a half-written last line is read next time
     end = data.rfind(b"\n") + 1
     for line in data[:end].decode("utf-8", "replace").splitlines():
+        m = PHOENIX.search(line)
+        if m:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            channel = str(event.get("fields", {}).get("channel", ""))
+            connected = m.group(1) == "joined" and channel.isdigit()
+            state["voice"] = connected
+            state["channel"] = channel if connected else ""
+            state["guild"] = read_names(SERVERS).get(channel, "") if connected else ""
+            state["joined"] = f"{log}:{st.st_ino}:{event.get('timestamp', '')}" if connected else ""
+            state["pid"] = (pid or "") if connected else ""
+            continue
         m = RTC.search(line)
         if m:
             connected = m.group(2).startswith("Connecting")
