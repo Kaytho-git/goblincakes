@@ -79,16 +79,39 @@ update_system() {
     # especially in VMs: try again – the layers already fetched are kept.
     # The automatic update may be fetching it already ("Transaction in progress", which
     # looked like a failed download, 10 Oct): wait for it, then ours finds it staged.
-    local code try
+    local code try log
+    log=$(mktemp)
     for try in 1 2 3; do
         wait_for_rpm_ostree
-        rpm-ostree upgrade --unchanged-exit-77
-        code=$?
+        rpm-ostree upgrade --unchanged-exit-77 2>&1 | tee "$log"
+        code=${PIPESTATUS[0]}
         case $code in 0|77) break ;; esac
+        # Packages that don't fit together won't fit on the next try either (12 Dec: three tries, five minutes)
+        grep -q "Could not depsolve" "$log" && break
         [ "$try" = 3 ] && break
         info "Nedladdningen avbröts – försöker igen ($((try + 1)) av 3)…"
         sleep 5
     done
+    case $code in 0|77) ;; *)
+        # Say why (Config only showed red "Gick inte att uppdatera", 12 Dec)
+        if grep -q "Could not depsolve" "$log"; then
+            local own
+            own=$(rpm-ostree status --json 2>/dev/null | python3 -c '
+import json, sys
+d = [d for d in json.load(sys.stdin).get("deployments", []) if d.get("booted")]
+print(", ".join(d[0].get("requested-packages", [])) if d else "")' 2>/dev/null)
+            if [ -n "$own" ]; then
+                info "Stoppad: den nya versionen passar inte ihop med kalendern och andra program du slagit på i Config ($own). Inget är trasigt – en lagad version kommer, eller fråga Goblin AI."
+            else
+                info "Stoppad: paketen i den nya versionen passar inte ihop. Inget är trasigt – en lagad version kommer, eller fråga Goblin AI."
+            fi
+        else
+            local last
+            last=$(grep -i -E "error|fel" "$log" | tail -1 | cut -c1-200)
+            [ -n "$last" ] && info "Stoppad: $last"
+        fi ;;
+    esac
+    rm -f "$log"
     case $code in
         0) system_updated=1; info "Ny GOBLINCAKES-version hämtad – används efter en omstart" ;;
         77)

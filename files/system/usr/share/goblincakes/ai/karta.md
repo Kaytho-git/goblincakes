@@ -95,8 +95,13 @@ Ord: bygget, bygge, build, github actions, misslyckades bygget, byggloggen, ny i
   tar några minuter extra; fel där = byggsteget, inte receptet.
 - Alla tre varianterna faller i steget "Build Custom Image" med "Failed to run check-appgrid.sh" och "AppGrid can't be
   loaded … undefined symbol KFormat" → Fedoras kf6-kio fick 6.33 men kf6-kcoreaddons stannade på 6.32 (kio kräver bara
-  sonamnet) → `files/scripts/sync-kf6.sh` uppgraderar alla kf6-* ihop. Tecknet "Failed to run <skript>" säger inte vilket
+  sonamnet) → `files/scripts/sync-kf6.sh` uppgraderar alla kf6-* ihop (och KDE Gear-paketen, versioner som 26.12.0, till
+  samma utgåva – stoppar bygget med "KDE Gear is not one release" om något paket ligger kvar). Tecknet "Failed to run <skript>" säger inte vilket
   fel – Claude läser loggen. Imagen på datorn är oskadad (bygget stoppas medvetet).
+- Uppdatera i Config rött vid System med "Stoppad: den nya versionen passar inte ihop med kalendern och andra program du slagit på i Config (…)" (journalen:
+  rpm-ostreed "Could not depsolve transaction") → nya imagen och användarens tillagda paket (rpm-ostree status:
+  LayeredPackages) krockar, ofta KDE-paket i olika versioner. Inget är trasigt; felet sitter i imagen (sync-kf6.sh) –
+  föreslå Skicka till Claude. Rör inte de tillagda paketen.
 - Före bygget går jobbet "Kontroll före bygget" (tools/check.py, 11 nov): syntax i Python/skal/JSON, att fönstrens
   QML kompilerar och att kopiorna (låsskärm, utloggning, webbläsarpolicyerna, fitTileToWindow) är lika. Faller det
   byggs ingen variant (de visas som överhoppade) – orsaken är raden med FEL/::error:: i loggen, felet är i repot.
