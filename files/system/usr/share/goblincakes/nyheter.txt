@@ -1,3 +1,4 @@
+2026-12-15  Har du många program öppna går raden med öppna program i Dashboard att bläddra i: pilar i kanterna, eller snurra på mushjulet över raden.
 2026-12-12  Stoppar systemuppdateringen säger Uppdatera nu varför, i stället för bara rött. Krockar den nya versionen med kalendern eller andra program du slagit på i Config står det vilka, och att inget är trasigt. En sådan krock försöks inte heller om tre gånger, så du slipper vänta flera minuter.
 2026-12-12  Spelas nu visar röstkanalen även med Discords nya version (den som Discord provar på en del användare).
 2026-12-12  GoblinRecorder, Config och GoblinShare stängs inte längre av sig själva när skärmarna går i viloläge.

@@ -175,6 +175,7 @@ DashWindow {   // parts/DashWindow.qml: the data, the helpers and the timers (sh
             id: openList
             win: dash
             menuLayer: zoomer.layer
+            passSideways: true
             anchors { left: openLabel.right; leftMargin: 20; right: customizeButton.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
             height: 44
         }
