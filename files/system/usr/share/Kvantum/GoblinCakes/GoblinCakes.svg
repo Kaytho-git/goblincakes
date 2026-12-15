@@ -114,28 +114,8 @@
 <path style="stroke-width:1.001" id="radio-normal" d="m 107.9688,413.5314 a 7.50013,7.50011 0 1,1 -15.0002,0 7.50013,7.50011 0 1,1 15.0002,0 z "/>
 </g>
 <g style="fill-rule:evenodd">
-<rect width="4" x="37.737167" y="1190.057" height="8" style="opacity:.3;fill:url(#linearGradient8983)" id="itemview-focused-left"/>
-<rect width="4" x="53.737167" y="1190.057" height="8" style="opacity:.3;fill:url(#linearGradient8981)" id="itemview-focused-right"/>
-<path style="opacity:.3;fill:url(#linearGradient8997)" id="itemview-focused-topright" d="m 53.7372,1184.057 c 2.5,0 4,1.5 4,4 h -4 z "/>
-<path style="opacity:.3;fill:url(#linearGradient9009)" id="itemview-focused-bottomright" d="m 53.7372,1200.057 4,0 c 0,2.5 -1.5,4 -4,4 z"/>
-<path style="opacity:.3;fill:url(#linearGradient8893)" id="itemview-focused-bottomleft" d="m 37.7372,1200.057 4,0 0,4 c -2.5,0 -4,-1.5 -4,-4 z"/>
-<path style="opacity:.3;fill:url(#linearGradient8895)" id="itemview-focused-topleft" d="m 41.7372,1184.057 0,4 -4,0 c 0,-2.5 1.5,-4 4,-4 z"/>
-<rect width="8" x="43.737167" y="1184.057" height="4" style="opacity:.3;fill:url(#linearGradient8993)" id="itemview-focused-top"/>
-</g>
-<g style="opacity:.3;fill:url(#linearGradient9005)" id="itemview-focused-bottom" transform="matrix(0.26666667,0,0,0.36363636,16.403843,1190.107)">
-<path style="fill:url(#linearGradient9011);fill-rule:evenodd" id="rect8801" d="m 102.5,27.3622 30,0 0,11 -30,0 z "/>
 </g>
 <g style="fill-rule:evenodd">
-<path style="opacity:.3;fill:url(#linearGradient8985)" id="itemview-focused" d="m 43.4872,1190.2621 8,0 0,8 -8,0 z"/>
-<rect width="8" x="88.737167" y="1184.057" height="4" style="fill:#4A7BEA" id="itemview-pressed-top"/>
-<rect width="8" x="88.737167" y="1200.0569" height="4" style="fill:#265AC4" id="itemview-pressed-bottom"/>
-<path style="fill:#2F6FED" id="itemview-pressed" d="m 88.4872,1190.2621 8,0 0,8 -8,0 z"/>
-<rect width="4" x="98.737152" y="1190.057" height="8" style="fill:#2A63D6" id="itemview-pressed-right"/>
-<path style="fill:#3F70E0" id="itemview-pressed-topright" d="m 98.7372,1184.057 c 2,0 4,2 4,4 h -4 z "/>
-<path style="fill:#265AC4" id="itemview-pressed-bottomright" d="m 98.7372,1200.057 4,0 c 0,2 -2,4 -4,4 z"/>
-<rect width="4" x="82.737167" y="1190.057" height="8" style="fill:#3F70E0" id="itemview-pressed-left"/>
-<path style="fill:#4A7BEA" id="itemview-pressed-topleft" d="m 86.7372,1184.057 0,4 -4,0 c 0,-2 2,-4 4,-4 z"/>
-<path style="fill:#2A63D6" id="itemview-pressed-bottomleft" d="m 82.7372,1200.057 4,0 0,4 c -2,0 -4,-2 -4,-4 z"/>
 </g>
 <path style="fill:url(#linearGradient8053)" id="titlebar-normal" d="m 381.9999,879.42 0,32 32,0 0,-32 z"/>
 <path style="fill:url(#linearGradient8038)" id="titlebar-focused" d="m 309.1244,881.5587 0,32 32,0 0,-32 z"/>
@@ -286,15 +266,6 @@
 <path style="fill:#2563E0;color:#000" id="path8733" d="m 28.75,41.2516 c -4.00799,-0.01544 -7.47125,3.46991 -7.5,7.5 h 3.03125 c -0.0048,-2.51626 1.97458,-4.49564 4.46875,-4.46875 z "/>
 </g>
 <g style="fill-rule:evenodd">
-<rect width="8" x="131.25" y="1184.7949" height="4" style="fill:#2F6FED" id="itemview-toggled-top"/>
-<rect width="8" x="131.25" y="1200.7948" height="4" style="fill:#18377E" id="itemview-toggled-bottom"/>
-<path style="fill:#1F4BA8" id="itemview-toggled" d="m 131,1191 8,0 0,8 -8,0 z"/>
-<rect width="4" x="141.24997" y="1190.7949" height="8" style="fill:#1C4296" id="itemview-toggled-right"/>
-<path style="fill:#2A63D6" id="itemview-toggled-topright" d="m 141.25,1184.7949 c 2,0 4,2 4,4 h -4 z "/>
-<path style="fill:#193A85" id="itemview-toggled-bottomright" d="m 141.25,1200.7949 4,0 c 0,2 -2,4 -4,4 z"/>
-<rect width="4" x="125.24997" y="1190.7949" height="8" style="fill:#2A63D6" id="itemview-toggled-left"/>
-<path style="fill:#2F6FED" id="itemview-toggled-topleft" d="m 129.25,1184.7949 0,4 -4,0 c 0,-2 2,-4 4,-4 z"/>
-<path style="fill:#1C4296" id="itemview-toggled-bottomleft" d="m 125.25,1200.7949 4,0 0,4 c -2,0 -4,-2 -4,-4 z"/>
 </g>
 <g style="fill:#2F6FED;fill-rule:evenodd" id="group-normal-left" transform="matrix(0.66666667,0,0,1,-30.666713,-243.49998)">
 <rect width="6" x="-106" y="-1148.5" height="30" style="fill-opacity:0" id="rect5991" transform="scale(-1,-1)"/>
@@ -807,4 +778,41 @@
 <use width="100%" height="100%" xlink:href="#ss-focused-right" id="ss-pressed-right" transform="translate(30)"/>
 <use width="100%" height="100%" xlink:href="#ss-focused-bottomleft" id="ss-pressed-bottomleft" transform="translate(30)"/>
 <use width="100%" height="100%" xlink:href="#ss-focused-bottomright" id="ss-pressed-bottomright" transform="translate(30)"/>
+<!-- GOBLINCAKES 15 Dec: item views (Dolphin, lists) – square and flat, selected = accent.dim + accent edge -->
+<rect id="itemview-focused-topleft" x="0" y="3000" width="4" height="4" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-focused-top" x="4" y="3000" width="8" height="4" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-focused-topright" x="12" y="3000" width="4" height="4" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-focused-left" x="0" y="3004" width="4" height="8" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-focused" x="4" y="3004" width="8" height="8" style="fill:#FFFFFF;fill-opacity:.06"/>
+<rect id="itemview-focused-right" x="12" y="3004" width="4" height="8" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-focused-bottomleft" x="0" y="3012" width="4" height="4" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-focused-bottom" x="4" y="3012" width="8" height="4" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-focused-bottomright" x="12" y="3012" width="4" height="4" style="fill:#FFFFFF;fill-opacity:.10"/>
+<rect id="itemview-pressed-topleft" x="20" y="3000" width="4" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-pressed-top" x="24" y="3000" width="8" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-pressed-topright" x="32" y="3000" width="4" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-pressed-left" x="20" y="3004" width="4" height="8" style="fill:#2F6FED"/>
+<rect id="itemview-pressed" x="24" y="3004" width="8" height="8" style="fill:#1B3A78"/>
+<rect id="itemview-pressed-right" x="32" y="3004" width="4" height="8" style="fill:#2F6FED"/>
+<rect id="itemview-pressed-bottomleft" x="20" y="3012" width="4" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-pressed-bottom" x="24" y="3012" width="8" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-pressed-bottomright" x="32" y="3012" width="4" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-toggled-topleft" x="40" y="3000" width="4" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-toggled-top" x="44" y="3000" width="8" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-toggled-topright" x="52" y="3000" width="4" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-toggled-left" x="40" y="3004" width="4" height="8" style="fill:#2F6FED"/>
+<rect id="itemview-toggled" x="44" y="3004" width="8" height="8" style="fill:#1B3A78"/>
+<rect id="itemview-toggled-right" x="52" y="3004" width="4" height="8" style="fill:#2F6FED"/>
+<rect id="itemview-toggled-bottomleft" x="40" y="3012" width="4" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-toggled-bottom" x="44" y="3012" width="8" height="4" style="fill:#2F6FED"/>
+<rect id="itemview-toggled-bottomright" x="52" y="3012" width="4" height="4" style="fill:#2F6FED"/>
+<!-- the keyboard focus (Dolphin's current item, …): a thin, half-strong accent line instead of Qt's dashed box -->
+<rect id="focus-topleft" x="60" y="3000" width="4" height="4" style="fill:#2F6FED;fill-opacity:.6"/>
+<rect id="focus-top" x="64" y="3000" width="8" height="4" style="fill:#2F6FED;fill-opacity:.6"/>
+<rect id="focus-topright" x="72" y="3000" width="4" height="4" style="fill:#2F6FED;fill-opacity:.6"/>
+<rect id="focus-left" x="60" y="3004" width="4" height="8" style="fill:#2F6FED;fill-opacity:.6"/>
+<rect id="focus-right" x="72" y="3004" width="4" height="8" style="fill:#2F6FED;fill-opacity:.6"/>
+<rect id="focus-bottomleft" x="60" y="3012" width="4" height="4" style="fill:#2F6FED;fill-opacity:.6"/>
+<rect id="focus-bottom" x="64" y="3012" width="8" height="4" style="fill:#2F6FED;fill-opacity:.6"/>
+<rect id="focus-bottomright" x="72" y="3012" width="4" height="4" style="fill:#2F6FED;fill-opacity:.6"/>
 </svg>

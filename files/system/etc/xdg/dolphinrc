@@ -1,0 +1,4 @@
+# GOBLINCAKES (15 Dec): Dolphin's defaults – a user's own choices in ~/.config/dolphinrc win.
+# Slightly larger icons and previews in the icon view (Dolphin's own: 64)
+[IconsMode]
+PreviewSize=80

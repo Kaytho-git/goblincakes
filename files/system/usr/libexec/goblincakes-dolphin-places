@@ -1,0 +1,140 @@
+#!/usr/bin/python3
+"""GOBLINCAKES: tidier places in Dolphin and the file dialogs (15 Dec, the user's choice D).
+
+Edits ~/.local/share/user-places.xbel (KDE's own list – created by KIO the first time Dolphin or a file dialog
+opens) once, from goblincakes-refresh.sh at login:
+  - hidden (not removed – KIO would add its own items back): Senaste platser (recentlyused:/locations),
+    Nätverk (remote:/), the system's root (/org/kde/fstab/overlay/ – always "full" on an atomic system, no name)
+    and the partitions mounted at /boot and /boot/efi ("2,0 GiB internt media")
+  - added after Hämtningar, when the folders exist and are not there already: ~/Projekt ("Projekt") and
+    ~/Games ("Spel")
+The user's own places and choices are left alone; showing a hidden one again (right-click → Visa) sticks.
+
+  goblincakes-dolphin-places [--file F] [--dry-run]
+Exit 0 = done (or nothing to do), 2 = the list is not there yet (try again next login).
+"""
+import os
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+from xml.dom import minidom
+
+HIDE_HREFS = ("recentlyused:/locations", "remote:/")
+ROOT_UDI = "/org/kde/fstab/overlay/"
+BOOT_MOUNTS = ("/boot", "/boot/efi")
+ADD = (("Projekt", "Projekt", "folder-development"), ("Games", "Spel", "folder-games"))
+KDE = "http://www.kde.org"
+FDO = "http://freedesktop.org"
+
+
+def boot_devices():
+    """UDisks UDIs of the partitions mounted at /boot and /boot/efi."""
+    try:
+        out = subprocess.run(["lsblk", "-rno", "NAME,MOUNTPOINTS"], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    udis = set()
+    for line in out.splitlines():
+        name, _, mounts = line.partition(" ")
+        if any(m in BOOT_MOUNTS for m in mounts.replace("\\x0a", "\n").split("\n")):
+            udis.add("/org/freedesktop/UDisks2/block_devices/" + name)
+    return udis
+
+
+def kde_meta(doc, node, create=True):
+    """The <metadata owner="http://www.kde.org"> of a bookmark/separator."""
+    info = next((c for c in node.childNodes if c.nodeName == "info"), None)
+    if info is None:
+        if not create:
+            return None
+        info = node.appendChild(doc.createElement("info"))
+    meta = next((c for c in info.childNodes if c.nodeName == "metadata" and c.getAttribute("owner") == KDE), None)
+    if meta is None and create:
+        meta = info.appendChild(doc.createElement("metadata"))
+        meta.setAttribute("owner", KDE)
+    return meta
+
+
+def text_of(meta, tag):
+    el = next((c for c in meta.childNodes if c.nodeName == tag), None) if meta is not None else None
+    return "".join(t.data for t in el.childNodes if t.nodeType == t.TEXT_NODE).strip() if el else ""
+
+
+def hide(doc, node):
+    meta = kde_meta(doc, node)
+    el = next((c for c in meta.childNodes if c.nodeName == "IsHidden"), None)
+    if el is not None:
+        return False   # already decided (hidden, or shown again by the user)
+    el = meta.appendChild(doc.createElement("IsHidden"))
+    el.appendChild(doc.createTextNode("true"))
+    return True
+
+
+def add_place(doc, root, after, href, title, icon):
+    bm = doc.createElement("bookmark")
+    bm.setAttribute("href", href)
+    t = bm.appendChild(doc.createElement("title"))
+    t.appendChild(doc.createTextNode(title))
+    info = bm.appendChild(doc.createElement("info"))
+    fdo = info.appendChild(doc.createElement("metadata"))
+    fdo.setAttribute("owner", FDO)
+    ic = fdo.appendChild(doc.createElement("bookmark:icon"))
+    ic.setAttribute("name", icon)
+    kde = info.appendChild(doc.createElement("metadata"))
+    kde.setAttribute("owner", KDE)
+    idel = kde.appendChild(doc.createElement("ID"))
+    idel.appendChild(doc.createTextNode("%d/goblincakes-%s" % (int(time.time()), title.lower())))
+    nxt = after.nextSibling if after is not None else None
+    root.insertBefore(bm, nxt) if nxt is not None else root.appendChild(bm)
+    return bm
+
+
+def main(argv):
+    path = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "user-places.xbel"
+    dry = "--dry-run" in argv
+    if "--file" in argv:
+        path = Path(argv[argv.index("--file") + 1])
+    if not path.is_file():
+        return 2
+    doc = minidom.parse(str(path))
+    root = doc.documentElement
+    nodes = [c for c in root.childNodes if c.nodeName in ("bookmark", "separator")]
+    udis = {text_of(kde_meta(doc, n, False), "UDI"): n for n in nodes if n.nodeName == "separator"}
+    changed = []
+    for n in nodes:
+        if n.nodeName == "bookmark" and n.getAttribute("href") in HIDE_HREFS and hide(doc, n):
+            changed.append("dold: " + n.getAttribute("href"))
+    for udi in sorted({ROOT_UDI} | boot_devices()):
+        if udi in udis:
+            if hide(doc, udis[udi]):
+                changed.append("dold: " + udi)
+        else:   # KIO writes a device into the list only once something about it changes (a new user's list has none)
+            sep = root.appendChild(doc.createElement("separator"))
+            meta = kde_meta(doc, sep)
+            for tag, val in (("UDI", udi), ("isSystemItem", "true"), ("IsHidden", "true")):
+                meta.appendChild(doc.createElement(tag)).appendChild(doc.createTextNode(val))
+            changed.append("dold (ny post): " + udi)
+    home = Path.home()
+    hrefs = {n.getAttribute("href").rstrip("/") for n in nodes if n.nodeName == "bookmark"}
+    anchor = next((n for n in nodes if n.nodeName == "bookmark"
+                   and urllib.parse.unquote(n.getAttribute("href")).rstrip("/").endswith("/Hämtningar")), None)
+    for folder, title, icon in ADD:
+        p = home / folder
+        href = "file://" + urllib.parse.quote(str(p))
+        if p.is_dir() and href not in hrefs:
+            anchor = add_place(doc, root, anchor, href, title, icon)
+            changed.append("ny: " + title)
+    for c in changed:
+        print(c)
+    if changed and not dry:
+        tmp = path.with_suffix(".xbel.goblincakes-tmp")
+        tmp.write_text(doc.toxml(encoding="UTF-8").decode("utf-8") + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -226,4 +226,12 @@ if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/steam.desktop" ]; then
     /usr/libexec/goblincakes-tweak apply steam-desktop >/dev/null 2>&1 || :
 fi
 
+# Tidier places in Dolphin and the file dialogs (15 Dec): Nätverk, Senaste platser, the system's root and /boot
+# hidden, Projekt and Spel added – once; a new user's list exists only after Dolphin or a file dialog has been
+# opened, so until then it is tried again at each login (exit 2)
+_gc_flag="$_gc_state/dolphin-places"
+if [ ! -e "$_gc_flag" ]; then
+    /usr/libexec/goblincakes-dolphin-places >/dev/null 2>&1 && mkdir -p "$_gc_state" && touch "$_gc_flag"
+fi
+
 unset _gc_look _gc_theme _gc_want _gc_auto _gc_was _gc_now _gc_flag _gc_state _gc_cache _gc_sum _gc_kwinrc _gc_applets

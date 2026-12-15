@@ -983,6 +983,13 @@ Ord: utseende, tema, färg, accent, accentfärg, låsskärm, inloggning, sddm, i
   ~/.config/goblincakes/glas (en siffra, ingen fil = 62 = som förut), `look.glass` i accent.py; fönstren räknar om sina
   mörka toner med qml/Goblin/glass.js och följer direkt. Popuperna är alltid täta. Glaset för genomskinligt/mörkt →
   kolla filen: `cat ~/.config/goblincakes/glas`.
+- Dolphin (15 dec): markering = accent.dim med accentkant och tunn accentlinje som tangentbordsfokus, ritat av
+  Kvantum-temat (/usr/share/Kvantum/GoblinCakes, delarna itemview-* och focus-*; accentkopian
+  ~/.config/Kvantum/GoblinCakes-Accent görs om av goblincakes-accent) – gäller alla Qt-program med temat. Större ikoner:
+  /etc/xdg/dolphinrc [IconsMode] PreviewSize=80. Platserna (Nätverk, Senaste platser, systemets rot och /boot dolda,
+  Projekt och Spel tillagda) en gång av /usr/libexec/goblincakes-dolphin-places från goblincakes-refresh.sh (flaggan
+  ~/.local/state/goblincakes/dolphin-places) i ~/.local/share/user-places.xbel – dolt syns igen med högerklick →
+  Visa alla poster. Kolla: `/usr/libexec/goblincakes-dolphin-places --dry-run`.
 - GOBLINCAKES egna fönster delar knappar, kryssrutor, reglage, textfält, rullister och ramar:
   /usr/share/goblincakes/qml/Goblin/ (FlatButton.qml m.fl.). Ser alla fönstrens knappar fel ut → där.
 - Fönsterramarna: Aurorae-temat /usr/share/aurorae/themes/goblincakes, ritat av Aurorae v2 (kwinrc
