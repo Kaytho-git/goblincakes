@@ -423,7 +423,7 @@ def stream_request(provider, path, body, on_text):
                 return
     if stop is not None:
         threading.Thread(target=watch, daemon=True).start()
-    content, calls, finish, usage, last = [], {}, None, {}, 0.0
+    content, calls, finish, usage, last, thinking = [], {}, None, {}, 0.0, []
     on_text("")
     try:
         conn.request("POST", url.path, body=json.dumps({**body, "stream": True, "stream_options": {"include_usage": True}}).encode(),
@@ -442,6 +442,9 @@ def stream_request(provider, path, body, on_text):
             usage = chunk.get("usage") or usage
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
+                thought = delta.get("reasoning_content") or delta.get("reasoning")
+                if isinstance(thought, str) and thought:
+                    thinking.append(thought)  # kept only for the runaway log (RUNAWAY_LOG, 16 Dec)
                 if delta.get("content"):
                     content.append(delta["content"])
                     now = time.monotonic()
@@ -472,6 +475,8 @@ def stream_request(provider, path, body, on_text):
     text = "".join(content)
     on_text(text)
     message = {"content": text}
+    if thinking:
+        message["reasoning"] = "".join(thinking)
     if calls:
         message["tool_calls"] = [calls[k] for k in sorted(calls)]
     return {"choices": [{"message": message, "finish_reason": finish}], "usage": usage}
@@ -2390,6 +2395,38 @@ def small_talk(messages, project=None, choice=""):
     return local_answerer(messages, project, choice)
 
 
+SORTED_SERVICE = {"kalender_visa": "Kalendern · läst direkt", "paminnelser": "Påminnelserna · lästa direkt",
+                  "kalender_lagg": "Kalendern · {model} läste orden", "paminn": "Påminnelse · {model} läste orden"}
+
+
+def sorted_answer(messages, project=None, choice=""):
+    """Steg 1 of Kakan's rebuild (16 Dec 2026, sortera.py; the user: "gå samma väg" as Home Assistant/Rasa): the
+    calendar and reminders are sorted out first and done by the code – it reads the calendar and writes the answer
+    itself, a new event is a card (Tillåt adds it, then it is read back), a reminder is added at once with Ångra.
+    The model only reads what the user means, in a locked answer form. {answer, service, kind, tools, done} or
+    None = the old way (anything else, a project with its own instruction, /commands, pictures)."""
+    last = messages[-1] if messages else {}
+    text = last.get("content") if last.get("role") == "user" else None
+    if (not isinstance(text, str) or not text.strip() or text.lstrip().startswith("/") or text.startswith(OWN_TURNS)
+            or any(last.get(k) for k in ("search", "rewrite", "laga", "plan", "images")) or has_images(messages)
+            or (project and project_prompt(project).strip()) or only_tools(messages)):
+        return None
+    before = next((m.get("content") for m in reversed(messages[:-1]) if m["role"] == "assistant"), "")
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import sortera  # noqa: PLC0415
+        model = (local_models(messages, project) or [""])[0] if not LOCAL_PAUSED.exists() else ""
+        found = sortera.handle(text, model or None, before=before if isinstance(before, str) else "")
+    except Exception:  # noqa: BLE001 – the old way
+        return None
+    if not found:
+        return None
+    kind = found["kind"]
+    line = {"kalender_visa": "kalender visa", "paminnelser": "påminnelser"}.get(kind, "")
+    return {**found, "service": SORTED_SERVICE[kind].format(model=model or "AI:n"),
+            "tools": [("skrivbord", line)] if line else [], "done": [("skrivbord", line, found["answer"])] if line else []}
+
+
 def local_answerer(messages, project=None, choice=""):
     """The local model that answers this question, or "" when a cloud service does (picked, or first in the order)."""
     if LOCAL_PAUSED.exists():
@@ -2580,6 +2617,12 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
             return answer, f"{LOCAL['name']} · {chat_model}"
         except ServiceError:
             pass  # the usual way below
+    found = sorted_answer(messages, project, choice)
+    if found:  # steg 1 of the rebuild (16 Dec): the calendar and reminders – the code answered, not the model
+        LAST.tools, LAST.done = found["tools"], found["done"]
+        kakan_log("answer", sorterat=found["kind"])
+        activity_done()
+        return found["answer"], found["service"]
     messages = [{**m, "content": m["content"].replace("\n\n" + FROM_MEMORY, "")}
                 if m["role"] == "assistant" and isinstance(m.get("content"), str) else m for m in messages]
     try:
@@ -4354,6 +4397,9 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             # Warcraft Logs dog <namn>" without reading anything (25 Oct) – once more, told to use one
             nudged = True
             own = [w for w in ("warcraftlogs", "wowstats", "cs2", "sport", "lagg", "systemfel", "leta") if w in tools]
+            if re.search(r"kalender\w*|påminn\w*|inbokat|bokat|planer", str(question), re.I):
+                # 16 Dec: "har jag något i morgon i min kalender?" was sent back towards warcraftlogs/cs2 – and made up
+                own = [w for w in ("skrivbord", "kalender") if w in tools] or own
             messages.append({"role": "assistant", "content": answer})
             messages.append({"role": "user", "content":
                              "[Goblin AI] Du svarade utan att hämta något. Frågan gäller användarens egen data – använd "
@@ -5312,6 +5358,31 @@ def local_sampling(model, no_thinking):
     return dict(QWEN_SAMPLING[no_thinking]) if re.match(r"qwen3\.[5-9]", str(model)) else {}
 
 
+RUNAWAY_LOG = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "goblincakes/ai/skenande.jsonl"
+
+
+def log_runaway(model, body, reply):
+    """An answer the local AI wrote to the ceiling (16 Dec: twice 3000 tokens, 46 s, before both made-up calendar
+    answers – what she wrote wasn't kept anywhere). The question, her thinking and text, start and end – only on this
+    computer, the last 20. Never stops the answer."""
+    try:
+        msg = reply["choices"][0]["message"]
+        asked = next((m.get("content") for m in reversed(body.get("messages", [])) if m.get("role") == "user"), "")
+
+        def ends(text, n=1500):
+            text = text or ""
+            return text if len(text) <= 2 * n else text[:n] + "\n…\n" + text[-n:]
+        entry = {"t": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "model": str(model),
+                 "fraga": asked_text(asked)[:400] if not isinstance(asked, str) else asked[:400],
+                 "tokens": (reply.get("usage") or {}).get("completion_tokens"),
+                 "tankande": ends(msg.get("reasoning")), "text": ends(msg.get("content")),
+                 "verktygsanrop": json.dumps(msg.get("tool_calls") or [], ensure_ascii=False)[:1500]}
+        lines = RUNAWAY_LOG.read_text().splitlines()[-19:] if RUNAWAY_LOG.exists() else []
+        RUNAWAY_LOG.write_text("\n".join(lines + [json.dumps(entry, ensure_ascii=False)]) + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def chat(provider, key, model, messages, tools=None):
     """One question to one model; returns the answer's text.
 
@@ -5386,6 +5457,7 @@ def chat(provider, key, model, messages, tools=None):
             count_tokens(body["messages"], reply, body.get("tools"))
         text = reply["choices"][0]["message"].get("content") or ""
         if provider.get("local") and reply["choices"][0].get("finish_reason") == "length":  # empty or cut off
+            log_runaway(model, body, reply)
             if native and not text.strip() and not reply["choices"][0]["message"].get("tool_calls"):
                 # gemma4 sometimes writes a broken tool call to the ceiling and Ollama shows nothing (25 Oct,
                 # "vem dog först på Kith'ix", twice) – once more with the code blocks instead
@@ -7763,6 +7835,14 @@ def segments(text):
             found = kunskap_mod().parse_card(code)
             if found:
                 parts.append({"type": "knowledge", **found, "state": "new"})
+        elif lang.lower() == "kalenderkort":  # a new event, made by sortera.py – Lägg in adds it (16 Dec)
+            try:
+                card = json.loads(code)
+                parts.append({"type": "calendar", "title": str(card["title"]), "day": str(card["day"]),
+                              "time": str(card.get("time", "")), "before": int(card.get("before") or 0),
+                              "when": str(card.get("when", "")), "state": "new"})
+            except (ValueError, KeyError, TypeError):
+                pass
         elif lang.lower() in ("skärmbild", "skarmbild", "screenshot"):
             both = bool(re.search(r"båda|alla|both|all", code, re.I))
             parts.append({"type": "shot", "scope": "all" if both else "screen", "state": "new"})

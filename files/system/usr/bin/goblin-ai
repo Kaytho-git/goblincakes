@@ -2038,6 +2038,61 @@ class Backend(QObject):
     # The user: "hon ger källor, jag kollar, jag godkänner eller nekar" – nothing is saved without Tillåt, a Nej is
     # remembered so she doesn't offer it again. Neither asks her anything afterwards (no new answer).
 
+    # ── A new calendar event from sortera.py (16 Dec, steg 1 of Kakan's rebuild): nothing is added before Lägg in,
+    # then the calendar is read back – the card says it is there only when it is. Ångra takes it (and Kakan's
+    # reminder for it) away again.
+
+    @Slot(int, int)
+    def allowCalendar(self, index, seg):
+        part = self._display[index]["segments"][seg]
+        if part.get("type") != "calendar" or part.get("state") not in ("new", "error", "undone"):
+            return
+        import desktop  # noqa: PLC0415 – in the ai folder, next to goblinai
+        try:
+            ok, said = desktop.clock_add(part["day"], part["time"], part["title"], int(part.get("before") or 0))
+            there = ok and desktop._find_event(part["title"], f"{part['day']} {part['time']}".strip())
+            if there:
+                part.update(state="saved", said=said + " Kontrollerat: det står i kalendern.")
+            else:
+                part.update(state="error", error=said if not ok else
+                            "Det står inte i kalendern efteråt – inget är säkert inlagt. Prova igen eller lägg in det i Merkuro.")
+        except Exception as e:  # noqa: BLE001 – the card says what happened
+            part.update(state="error", error=f"Det gick inte: {e}")
+        self._update(index)
+        self._save()
+
+    @Slot(int, int)
+    def denyCalendar(self, index, seg):
+        part = self._display[index]["segments"][seg]
+        if part.get("type") != "calendar" or part.get("state") not in ("new", "error", "undone"):
+            return
+        part["state"] = "denied"
+        self._update(index)
+        self._save()
+
+    @Slot(int, int)
+    def undoCalendar(self, index, seg):
+        part = self._display[index]["segments"][seg]
+        if part.get("type") != "calendar" or part.get("state") not in ("saved", "denied"):
+            return
+        if part["state"] == "saved":
+            import desktop  # noqa: PLC0415
+            try:
+                ok, said = desktop.clock_edit(part["title"], f"{part['day']} {part['time']}".strip(), delete=True)
+            except Exception as e:  # noqa: BLE001
+                ok, said = False, f"Det gick inte: {e}"
+            if not ok:
+                part.update(state="error", error=said)
+                self._update(index)
+                self._save()
+                return
+            part["said"] = said
+            part["state"] = "undone"
+        else:  # Nej taken back: the card can be answered again
+            part["state"] = "new"
+        self._update(index)
+        self._save()
+
     @Slot(int, int)
     def allowKnowledge(self, index, seg):
         part = self._display[index]["segments"][seg]

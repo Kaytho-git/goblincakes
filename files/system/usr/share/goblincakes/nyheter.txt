@@ -1,3 +1,4 @@
+2026-12-16  Kakan och kalendern: frågar du vad du har i dag, i morgon eller i veckan läser Goblin AI kalendern själv och svarar direkt – på en sekund, och bara det som står där. Vill du lägga in något visas ett kort med titel, dag, tid och påminnelse, och inget läggs in förrän du trycker Lägg in (Ångra finns). "Påminn mig om …" och "vilka påminnelser har jag?" går lika snabbt.
 2026-12-16  Scrollhjulet går fort igen i GOBLINCAKES egna program (Config, barnläget, Goblin AI, Dashboard m.fl.) – ett klick flyttar en hel bit igen, inte bara några punkter.
 2026-12-16  Goblin AI: när du startar Claude Code eller Codex i Terminal hämtas en ny version först, medan loggan rullar in. Då startar alltid den nyaste – inget mer "gäller vid nästa start".
 2026-12-16  Dashboard v2: texten "Inga program är öppna" hamnade under Byggen-knappen. Nu står raden bara tom när inga program är öppna, som förut.

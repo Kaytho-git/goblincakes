@@ -1033,6 +1033,31 @@ def cal_list(days_text=""):
     return f"I kalendern de närmaste {days} dagarna:\n" + "\n".join(line for _, line in sorted(found))
 
 
+def cal_between(first, last):
+    """[(start, all_day, title, minutes before or None, repeats)] for the days first..last (dates), sorted – for
+    sortera.py, which writes the answer itself (16 Dec: Kakan read the calendar and still said "fredag den 18" for
+    tomorrow). Kakan's own reminder for an event counts before the calendar's alarm. A repeating event (RRULE) is
+    listed when it started on or before `last` – its dates aren't worked out. Raises OSError without a calendar."""
+    import datetime as dt  # noqa: PLC0415
+    text = _unfold(cal_file().read_text())
+    found = []
+    for block in re.findall(r"BEGIN:VEVENT.*?END:VEVENT", text, re.S):
+        start, all_day = _event_start(block)
+        name = re.search(r"^SUMMARY[^:\r\n]*:(.*?)\r?$", block, re.M)
+        if start is None or not name:
+            continue
+        repeats = "RRULE" in block
+        if not (first <= start.date() <= last or (repeats and start.date() <= last)):
+            continue
+        title = _ics_value(name.group(1)).strip()
+        item, before = _kakan_reminder(title, start, all_day)
+        if not item:
+            alarm = re.search(r"TRIGGER[^:]*:-?P(?:T)?(\d+)([MHDW])", block)
+            before = int(alarm.group(1)) * {"M": 1, "H": 60, "D": 1440, "W": 10080}[alarm.group(2)] if alarm else None
+        found.append((start, all_day, title, before, repeats))
+    return sorted(found, key=lambda e: (e[0].date(), not e[1], e[0]))
+
+
 def clock_add(day, time_text, title, before):
     """The clock box's Lägg in (30 Nov, the user's wish): the event in the calendar like Kakan's; with Påminn mig
     (before = minutes) Kakan reminds – her service shows it at the time without the AI, also mid-game or while OBS

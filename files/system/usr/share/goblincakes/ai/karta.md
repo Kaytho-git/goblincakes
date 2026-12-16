@@ -358,6 +358,15 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   till alla delar (notiser, dashboarden, klockrutan, rösten); väckordet är namnet (eller "goblin ai"), och röstens
   tjänst startas om när namnet byts. Provmappen för kopior och widgetar: ~/kakan-prov där den redan fanns, annars
   ~/goblin-prov (ainame.prov()). Kolla: `python3 -c "import sys; sys.path.insert(0, '/usr/share/goblincakes/ai'); import ainame; print(ainame.name())"`.
+- Kalendern och påminnelser sorteras först (16 dec, ai/sortera.py): "har jag något i morgon/i veckan/på fredag",
+  "lägg in …", "påminn mig om … om 20 min" och "vilka påminnelser har jag" sköts av koden, inte av dig. Visa: koden läser
+  kalendern (desktop.cal_between) och skriver svaret (tjänsten "Kalendern · läst direkt"). Lägg in: modellen läser bara
+  orden i en låst form (titel, när, påminnelse), koden tolkar dagen och visar kortet LÄGGA IN I KALENDERN? – Lägg in
+  (goblin-ai allowCalendar → desktop.clock_add) lägger in och läser tillbaka; Ångra tar bort händelsen och påminnelsen.
+  Påminn: läggs in direkt (reminders.remind, Ångra under Körda kommandon). Allt annat går till dig som vanligt.
+  Kolla vad en fråga blir: `python3 /usr/share/goblincakes/ai/sortera.py sort <fråga>`; loggen (sort, tid, väg):
+  ~/.local/share/goblincakes/ai/sortering.jsonl. Fel svar om kalendern: står det i Merkuro? (Personlig kalender –
+  Google/Outlook-konton läses inte.) Ett svar som skenade till taket sparas i ai/skenande.jsonl (de 20 senaste).
 - Skrivna kommandon utan AI (20 nov): ett kort meddelande som är ett kommando rakt av ("pausa", "nästa låt",
   "höj volymen", "starta wow", "spela <album> med <artist>", "vad är klockan", "visa senaste pullen") görs direkt
   med röstens kommandon (voicecmd.typed) – svaret märks "Direkt – utan AI" och fungerar även när AI:n vilar under
