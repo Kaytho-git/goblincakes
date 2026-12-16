@@ -123,6 +123,17 @@ def when(stamp):
         return stamp
 
 
+OLD = 24 * 3600  # seconds: a failure that finished longer ago gives no notice (the user 16 Dec: one from the 12th came)
+
+
+def fresh(run):
+    """Finished within a day (GitHub's updated_at); a stamp that can't be read counts as fresh."""
+    try:
+        return time.time() - calendar.timegm(time.strptime(run.get("updated_at") or "", "%Y-%m-%dT%H:%M:%SZ")) < OLD
+    except (TypeError, ValueError):
+        return True
+
+
 RESULT = {"success": "lyckades", "failure": "MISSLYCKADES", "cancelled": "avbröts (ett nyare bygge tog över)",
           "skipped": "hoppades över", "timed_out": "tog för lång tid"}
 
@@ -237,7 +248,8 @@ def check(notify=True):
             looked.add(r["id"])
             if r["id"] in seen:
                 continue
-            if r.get("conclusion") == "failure" and not first and r.get("head_sha") not in watched:  # `bevaka bygge` tells
+            if (r.get("conclusion") == "failure" and not first and r.get("head_sha") not in watched  # `bevaka bygge` tells
+                    and fresh(r)):  # an old one GitHub lists again (16 Dec: the 12th's) is no news
                 new.append((title, r))
     # (until 9 Dec: the 50 highest ids – the daily image builds pushed a weeks-old ISO failure out, and it was told again)
     save({"seen": sorted(looked), "at": time.time()})
@@ -293,6 +305,8 @@ def tell_watched(item, notice):
 
 
 def tell(title, run, fails):
+    if not fresh(run):
+        return  # older than a day: no notice (the user 16 Dec) – byggstatus still tells when asked
     import reminders  # noqa: PLC0415
     names = ", ".join(f["variant"] for f in fails) or "?"
     first = next((line for f in fails for line in f["reason"].splitlines()

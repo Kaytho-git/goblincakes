@@ -88,7 +88,7 @@ Ord: bygget, bygge, build, github actions, misslyckades bygget, byggloggen, ny i
 - "Vad har bygget med sig?": byggstatus visar commitsen i det senaste bygget sedan förra lyckade (en fråga till
   GitHub). Ett äldre bygge: ge dess commit-id (`byggstatus dac736b`). Leta inte commit för commit med GitHub-servern.
 - Vakt-tjänsten tittar var 10:e minut (bara på en dator med repot, inte under spel) och ger en notis när ett bygge
-  misslyckats – inget när det lyckas.
+  misslyckats – inget när det lyckas, och inget för ett misslyckande som är äldre än ett dygn.
 - "Säg till när bygget är klart": `bevaka bygge [commit]` – säger till både lyckat och misslyckat. Avbryts bygget av
   ett nyare (samma kö) följs det nyare; flera bevakningar som hamnar på samma bygge blir en (`_same_build`). Claude lämnar också sådana bevakningar efter en push.
 - Basvarianten (goblincakes) styckas om efter innehåll i slutet av bygget (chunkah, 11 nov) – steget "Running Chunkah"
