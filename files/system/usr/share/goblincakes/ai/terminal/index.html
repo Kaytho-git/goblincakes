@@ -327,6 +327,7 @@ new QWebChannel(qt.webChannelTransport, ch => {
   terms.wanted.connect((folder, command) => make(folder, command));
   document.fonts.load(fontSize + "px 'IBM Plex Mono'").finally(() => terms.ready(list => {
     list = JSON.parse(list);
+    if (list === null) return;   // Goblin AI updates Claude Code/Codex first: its tab comes after (16 Dec)
     if (!list.length) make("", "");
     list.forEach(w => make(w[0], w[1]));
   }));

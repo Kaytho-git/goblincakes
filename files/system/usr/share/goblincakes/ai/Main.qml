@@ -728,13 +728,48 @@ Window {
     // TerminalView rolls the logo in (~2 s) while the page loads – every first load (the user 5 Dec: "starta direkt
     // när man startar terminal … det ser hela tiden ut som att något händer"); the text says what starts
     property string termIntro: "Startar terminalen …"
+    // 16 Dec (the user: Claude Code's update always counted "at the next start"): behind the first loading box
+    // Claude Code/Codex is updated before it starts (backend.prepareAi, once per program while Goblin AI runs);
+    // termHold keeps the box up and the tab waits in termWaiting. Later tabs (no box) start at once.
+    property bool termHold: false
+    property var termWaiting: null
     function openTerminal(folder, command) {
         view = "terminal";
-        terminals.request(folder || "", command || "");
-        if (!termLoader.active)
+        const helper = !command ? "" : command === backend.aiCommand("codex") ? "codex"
+                                     : command === backend.aiCommand("claude") ? "claude" : "";
+        if (!termLoader.active) {
             termIntro = /codex/i.test(command || "") ? "Startar Codex …" : /claude/i.test(command || "") ? "Startar Claude Code …"
                                                                                                 : "Startar terminalen …";
+            if (helper && !termHold && backend.prepareAi(helper)) {
+                termHold = true;
+                terminals.hold(true);
+                termWaiting = { "folder": folder || "", "command": command };
+                termLoader.active = true;
+                return;
+            }
+        }
+        if (termHold) {   // another tab asked for while the box waits: after it
+            termWaiting = { "folder": termWaiting.folder, "command": termWaiting.command, "next": termWaiting.next || [] };
+            termWaiting.next.push({ "folder": folder || "", "command": command || "" });
+            return;
+        }
+        terminals.request(folder || "", command || "");
         termLoader.active = true;
+    }
+    Connections {
+        target: backend
+        function onAiUpdateText(text) { win.termIntro = text; }
+        function onAiUpdateDone() {
+            const w = win.termWaiting;
+            win.termWaiting = null;
+            win.termHold = false;
+            terminals.hold(false);
+            if (!w)
+                return;
+            terminals.request(w.folder, w.command);
+            for (const n of (w.next || []))
+                terminals.request(n.folder, n.command);
+        }
     }
     // INSTÄLLNINGAR at a section (the avatar in KAKAN → "kakan", Hantera … in MODELLER → "lokal")
     function openSettings(section) {

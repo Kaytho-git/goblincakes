@@ -1,3 +1,4 @@
+2026-12-16  Goblin AI: när du startar Claude Code eller Codex i Terminal hämtas en ny version först, medan loggan rullar in. Då startar alltid den nyaste – inget mer "gäller vid nästa start".
 2026-12-16  Dashboard v2: texten "Inga program är öppna" hamnade under Byggen-knappen. Nu står raden bara tom när inga program är öppna, som förut.
 2026-12-15  Dolphin har fått ett renare utseende: det du markerar får accentfärgen med en tunn kant i stället för en streckad ram, ikonerna är lite större, och sidopanelen är städad – Nätverk, Senaste platser och systemets egna diskar är borta, och Projekt och Spel finns med om du har de mapparna.
 2026-12-15  Har du många program öppna går raden med öppna program i Dashboard att bläddra i: pilar i kanterna, eller snurra på mushjulet över raden.

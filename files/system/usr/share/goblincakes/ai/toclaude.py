@@ -56,6 +56,55 @@ def codex_path():
     return found if Path(found).is_file() else None
 
 
+UPDATE_SECONDS = 60
+
+
+def _version(path):
+    """The version a ~/.local/bin link points at (…/versions/2.1.348, …/releases/0.178.0-x86_64-…), "" = unknown."""
+    m = re.search(r"/(\d+\.\d+\.\d+)[^/]*(?:/bin/[^/]+)?$", os.path.realpath(path or ""))
+    return m.group(1) if m else ""
+
+
+def update_helper(helper, report=lambda text: None):
+    """Goblin AI's terminal (16 Dec, the user: Claude Code always said its update counts "at the next start"):
+    `claude update` / `codex update` before the program starts, behind the loading box. report(text) gets
+    "Uppdaterar Claude Code till X …" when there is a newer one. No net, an error or UPDATE_SECONDS → the version
+    there is starts. Returns the new version, or "" when nothing changed."""
+    path = codex_path() if helper == "codex" else claude_path() if helper == "claude" else None
+    if not path:
+        return ""
+    before = _version(path)
+    try:
+        proc = subprocess.Popen([path, "update"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
+    except OSError:
+        return ""
+    import signal
+    import threading
+
+    def stop():  # the whole group: a child left behind would keep the pipe open
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    timer = threading.Timer(UPDATE_SECONDS, stop)
+    timer.start()
+    told = False
+    try:
+        for line in proc.stdout:
+            # Claude: "Updating to 2.1.348…"; Codex: "Installing standalone package to …/releases/0.178.0-…"
+            # (Codex installs again even when it is the same version – then nothing is said)
+            m = re.search(r"Updating to (\d+\.\d+\.\d+)", line) or re.search(r"/releases/(\d+\.\d+\.\d+)", line)
+            if m and m.group(1) != before and not told:
+                told = True
+                report(f"Uppdaterar {PROGRAMS.get(helper, helper)} till {m.group(1)} …")
+        proc.wait()
+    finally:
+        timer.cancel()
+    after = _version(path)
+    return after if after and after != before else ""
+
+
 def settings():
     try:
         data = json.loads(SETTINGS.read_text())

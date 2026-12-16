@@ -1510,3 +1510,9 @@ versionen oförändrad), `PHOENIX`-regex + json.loads, `joined` = logg:inode:tim
 in, brus, byte till okänd server, lämna, annan pid, halvskriven rad) och på riktigt i repot (`running: true`, in/ut i kanal).
 Inte ändrat: Vencord (lägger in sig i `app-*/resources/app.asar`, finns inte i phoenix) och `--ozone-platform=x11`
 (syns inte i phoenix-processens kommandorad).
+
+## Uppdatering före start i Goblin AI:s terminal (16 dec)
+Användaren: Claude Code sa alltid att uppdateringen gäller "vid nästa start" (egna autouppdateringen hämtar under sessionen). Valt: kollen bakom laddningsrutan, vänta och starta den nya direkt (a), senare flikar hoppas över, bara Goblin AI:s terminal (inte eget fönster, inte reserven/Skicka till Claude – de har andra kommandon än `aiCommand`).
+- `toclaude.update_helper(helper, report)`: kör `<bin> update` (Claude: "Updating to X…" ~5 s, "up to date" <1 s; Codex installerar om samma version varje gång ~1,5 s, "/releases/X-…" jämförs med länkens version), 60 s gräns som dödar hela processgruppen (en kvarlämnad barnprocess höll röret öppet). `_version()` ur symlänken.
+- goblin-ai `prepareAi(helper)` (en gång per program och körning, `_aiUpdated`), signaler `aiUpdateText`/`aiUpdateDone`. Main.qml `openTerminal`: bara när laddningsrutan visas (termLoader inte aktiv) och kommandot är exakt `aiCommand(...)` → `termHold` + `termWaiting` (fler flikar under väntan köas). TerminalView `showTerm` väntar på `!win.termHold`. ptyterm `hold(bool)`: `ready()` svarar "null" → index.html öppnar inget tomt skal under väntan.
+- Provat: update_helper med låtsasprogram (ny/ingen/fel/hänger 2 s); offscreen v2 med låtsas-claude först i PATH via `sock:claude:<mapp>` (rutan "Uppdaterar Claude Code till 9.9.9 …", sedan bara Claude-fliken; utan ny version direkt). Ej provat: vanlig terminal offscreen (koden oförändrad), Codex-vägen i fönstret, riktiga datorn.

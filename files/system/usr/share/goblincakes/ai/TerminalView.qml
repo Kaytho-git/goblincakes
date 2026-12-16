@@ -22,7 +22,8 @@ Item {
     readonly property string introText: typeof win !== "undefined" && !!win ? (win.termIntro || "") : ""
     property bool pageReady: false
     property bool introDone: introText === ""
-    readonly property bool showTerm: pageReady && introDone
+    // termHold (16 Dec): Claude Code/Codex is being updated first – the box stays up with its text
+    readonly property bool showTerm: pageReady && introDone && !(typeof win !== "undefined" && !!win && win.termHold)
     function show(sid) { web.runJavaScript("show(" + sid + ")"); web.forceActiveFocus(); }
     function focusWeb() { web.forceActiveFocus(); }
     function focusTerminal() { web.forceActiveFocus(); web.runJavaScript("focusCurrent()"); }

@@ -44,6 +44,7 @@ class Terminals(QObject):
         self._next = 1
         self._ready = False
         self._waiting = []  # asked for before the page had loaded (the first click on "Claude Code här")
+        self._held = False  # 16 Dec: Claude Code/Codex is updated first – the page opens no plain shell meanwhile
 
     @Slot(str, str)
     def request(self, folder, command):
@@ -52,6 +53,11 @@ class Terminals(QObject):
             self.wanted.emit(folder, command)
         else:
             self._waiting.append([folder, command])
+
+    @Slot(bool)
+    def hold(self, on):
+        """Main.qml while the loading box waits for an update (prepareAi): the tab comes with request() after."""
+        self._held = on
 
     @Slot(int)
     def requestNear(self, sid):
@@ -138,6 +144,8 @@ class Terminals(QObject):
         """The page has loaded: what to open first ([] = one plain shell in the home folder)."""
         self._ready = True
         waiting, self._waiting = self._waiting, []
+        if not waiting and self._held:
+            return "null"   # nothing yet – no plain shell either (the page)
         return json.dumps(waiting)
 
     @Slot(str, str, int, int, result=int)

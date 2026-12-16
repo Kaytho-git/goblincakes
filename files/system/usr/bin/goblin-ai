@@ -383,6 +383,8 @@ class Backend(QObject):
     _claudeDone = Signal(str, str, str, bool)  # conversation id, report path, answer or error, ok
     claudeTerminal = Signal(str, str)  # folder, command: Claude Code with Kakan's report in a TERMINAL tab (2 Nov)
     helperChanged = Signal()  # Inställningar → Skicka vidare (Claude Code, Codex, own program)
+    aiUpdateText = Signal(str)  # TERMINAL's loading box: "Uppdaterar Claude Code till X …" (16 Dec)
+    aiUpdateDone = Signal()     # the check before Claude Code/Codex is done: the terminal may start
     reserveChanged = Signal()  # Kakans reserv (punkt 17): Ja/Nej, the program
     _testJudged = Signal(str, str)  # verdict, why (Kakan's judgement of a test point)
     _planPrepared = Signal(str)  # /planering: the steps with a time made into lines (JSON)
@@ -2611,6 +2613,25 @@ class Backend(QObject):
     def claudeCommand(self):
         """Claude Code for a TERMINAL tab (a folder's menu → Claude Code här)."""
         return self.aiCommand("claude")
+
+    @Slot(str, result=bool)
+    def prepareAi(self, helper):
+        """TERMINAL (16 Dec, the user: Claude Code's update always counted "at the next start"): `claude update` /
+        `codex update` behind the loading box before the program starts – once per program while Goblin AI runs.
+        True = checking now (aiUpdateDone comes), False = start at once."""
+        done = self.__dict__.setdefault("_aiUpdated", set())
+        if helper in done or not toclaude.installed(helper):
+            return False
+        done.add(helper)
+
+        def work():
+            try:
+                toclaude.update_helper(helper, self.aiUpdateText.emit)
+            except Exception as e:  # never in the way: the version there is starts
+                print("goblin-ai: update check:", e, file=sys.stderr)
+            self.aiUpdateDone.emit()
+        threading.Thread(target=work, daemon=True).start()
+        return True
 
     @Slot(str, result=str)
     def aiCommand(self, helper):
