@@ -161,7 +161,18 @@ def save(data):
     tmp.replace(STATE)
 
 
+def phoenix():
+    """Discord's new version (phoenix) is chosen – Vencord only works in the usual one, so its service has nothing to do."""
+    try:
+        text = (Path.home() / ".config/discord/launcher_settings.toml").read_text()
+    except OSError:
+        return False
+    return bool(re.search(r'^\s*distribution\s*=\s*"phoenix"', text, re.M))
+
+
 def harmless(key):
+    if "goblincakes-vencord" in key and phoenix():  # 16 Dec: "trasig" in every health answer, though phoenix runs
+        return True
     note = systools.known(key.split(":", 1)[-1].replace("\\x2d", "-"))
     return "ofarlig" in note.lower()
 

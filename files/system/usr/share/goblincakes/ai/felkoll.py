@@ -216,9 +216,9 @@ def health(model=None):
         lines.append("**Tjänster som misslyckats:**\n" + "\n".join(f"- ✘ {u.replace(chr(92) + 'x2d', '-')}" for u in other_units))
         todo += other_units
     elif harmless_units:
-        lines.append(f"**Tjänster:** inga trasiga ({len(harmless_units)} kända ofarliga fel, de är alltid där).")
+        lines.append(f"**Tjänster:** inga trasiga ({len(harmless_units)} kända ofarliga fel).")
     elif safe:
-        lines.append(f"**Tjänster:** inga trasiga ({safe} kända ofarliga fel, de är alltid där).")
+        lines.append(f"**Tjänster:** inga trasiga ({safe} kända ofarliga fel).")
     else:
         lines.append("**Tjänster:** inga trasiga.")
     explained = explain(unknown, model)

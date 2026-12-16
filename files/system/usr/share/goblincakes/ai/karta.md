@@ -920,6 +920,8 @@ Ord: discord, röstkanal, vencord, discord-tema
 - GOBLINCAKES-utseendet (Vencord) är ett eget val i Config; tjänsten goblincakes-vencord lägger in det igen efter
   Discord-uppdateringar (/usr/libexec/goblincakes-vencord status/ensure). Bevakaren goblincakes-vencord.path
   vaknar när Discords uppdaterare skriver ~/.config/discord/installer.db (och tjänsten körs vid inloggning).
+- goblincakes-vencord.path inaktiv när Discords nya version (phoenix) används = ofarligt (Vencord gäller bara den vanliga
+  versionen) – efterkontrollen och hälsosvaret räknar den som känd ofarlig (aftercheck.phoenix, 16 dec).
 - Krasch i Discord under skärmdelning/stream (trådarna Voice/VideoEncoderQue/DiscordNvReadTh, signal 5) = Discords
   egen videokodning på Nvidia – inte Vencord. Prova: streama hela skärmen i stället för ett fönster, eller stäng av
   H.264-hårdvaruacceleration i Discord (Röst och video → Avancerat).
