@@ -1377,12 +1377,12 @@ BUILD_NOTE = ("(Ett bygge visar bara vilken commit som byggdes och om det gick �
 UPDATE_OFF = re.compile(r"(?:uppdater|update|bygge).{0,120}(?:st[äa]ng\w*\s+av|shut\s*down|power\s*off)"
                         r"|st[äa]ng\w*\s+av.{0,120}(?:uppdater|update|bygge)", re.I | re.S)
 
-def log_check(check, question="", model=""):
-    """A round back to her, in omtag.py's log – never stops the answer."""
+def log_check(check, question="", model="", answer=""):
+    """A round back to her, in omtag.py's log – never stops the answer. answer: the start of what was sent back."""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import omtag  # noqa: PLC0415
-        omtag.add(check, asked_text(question) if not isinstance(question, str) else question, model)
+        omtag.add(check, asked_text(question) if not isinstance(question, str) else question, model, answer)
     except Exception:  # noqa: BLE001
         pass
 
@@ -3118,6 +3118,10 @@ def own_game_question(question, tools):
     system prompt, and the nudge made "vart hamnar grejer jag laddar ner" start with an apology)."""
     if isinstance(question, str) and WRITE_SOMETHING.search(question[:600]):
         return False
+    if isinstance(question, str) and question.startswith("Så här gick det:"):
+        # the output of her own command is what she fetched (26 Nov: "Du svarade utan att hämta något" twice on
+        # "Så här gick det: $ cat ~/.config/autostart/discord.desktop") – steg 5
+        return False
     return own_data_question(question, {k: v for k, v in tools.items() if k not in ("leta", "systemfel")})
 
 
@@ -4367,7 +4371,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             # The answer before was sent back by a check: in the omtag log (25 Nov) – the step's note, else the nudge
             new = [st for st in steps.items[mark:] if st.get("text") == "Kontrollerar svaret" and st.get("state") == "fel"]
             log_check(new[-1].get("note") if new and new[-1].get("note") else re.sub(r"^\[Goblin AI[^\]]*\]\s*", "", sent)[:70],
-                      question, service)
+                      question, service, messages[-2].get("content", "") if len(messages) > 1 else "")
         with live_answer():
             answer, service = ask_once(messages, keys, status, notice, project, choice, tools)
         steps.check()
@@ -4379,7 +4383,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
         if not request_:
             rewrites += 1
             if rewrites > CHECK_ROUNDS:
-                log_check(f"högst {CHECK_ROUNDS} kontrollrundor", question, service)
+                log_check(f"högst {CHECK_ROUNDS} kontrollrundor", question, service, answer)
                 # Sent back four times already: this answer as it is, said under it, not a fifth round (25 Nov)
                 steps.start("Kontrollerar svaret")
                 steps.done("fel", f"högst {CHECK_ROUNDS} kontrollrundor – svaret kontrollerades inte färdigt")
@@ -4465,9 +4469,6 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             # Warcraft Logs dog <namn>" without reading anything (25 Oct) – once more, told to use one
             nudged = True
             own = [w for w in ("warcraftlogs", "wowstats", "cs2", "sport", "lagg", "systemfel", "leta") if w in tools]
-            if re.search(r"kalender\w*|påminn\w*|inbokat|bokat|planer", str(question), re.I):
-                # 16 Dec: "har jag något i morgon i min kalender?" was sent back towards warcraftlogs/cs2 – and made up
-                own = [w for w in ("skrivbord", "kalender") if w in tools] or own
             messages.append({"role": "assistant", "content": answer})
             messages.append({"role": "user", "content":
                              "[Goblin AI] Du svarade utan att hämta något. Frågan gäller användarens egen data – använd "

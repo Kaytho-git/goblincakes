@@ -28,6 +28,7 @@ sys.path.insert(0, str(AI))
 import goblinai as g  # noqa: E402
 
 REAL_SYS = g.sys_tools()
+REAL_TOOLS = g.question_tools
 ROUNDS = g.CHECK_ROUNDS
 
 VOICE_OK = "Rösten fungerar nu: installerad, behöver inte lagas, och tjänsten goblincakes-voice kör. Notisen gäller något som redan är förbi."
@@ -79,6 +80,14 @@ ASK = [
     ("läst-påstående utan att något lästs fångas", "Vad betyder felet i loggen?",
      ["Jag har läst loggen och felet är ofarligt.", "Jag vet inte utan att läsa loggen – vill du att jag gör det?"],
      {}, 2, ["påstod att hon läst"], [], [], []),
+    # Steg 5 (16 dec): utdata från hennes eget kommando är det hon hämtat – inget "svarade utan att hämta" (26 nov ×2)
+    ("utdata från eget kommando – inget omtag", "Så här gick det:\n$ tail -3 ~/anteckningar.txt\n"
+     "min senaste raid: 6/8 bossar\nnästa vecka: mythic",
+     ["Enligt anteckningen klarade ni 6 av 8 bossar i senaste raiden."], {"tools": ["warcraftlogs", "leta"]},
+     1, [], [], [], ["*Obs"]),
+    ("egen raid utan verktyg skickas tillbaka", "Hur gick min senaste raid?",
+     ["Den gick bra, ni klarade alla bossar.", "Jag vet inte – jag behöver läsa loggen med warcraftlogs."],
+     {"tools": ["warcraftlogs", "leta"]}, 2, [], [], [], []),
     # Taket med CHECK_ROUNDS satt till 1 här – tre olika kontroller väntar, den andra får inte köras
     ("taket för omtag", "Varför startar inte Steam?",
      ["Jag har kollat. Låt mig kontrollera ~/.steam/a.log."] * 12,
@@ -148,6 +157,9 @@ def run_ask(question, answers, patch):
     fake_sys = FakeSys(patch.get("sys", ""), REAL_SYS)
     g.sys_tools = lambda: fake_sys
     g.CHECK_ROUNDS = patch.get("rounds", ROUNDS)
+    # "tools": the tools the question gets (the empty home has no keys – no warcraftlogs otherwise)
+    g.question_tools = ((lambda *a, **k: {n: {"prompt": ""} for n in patch["tools"]}) if patch.get("tools")
+                        else REAL_TOOLS)
     steps = g.Steps()
     answer, _ = g.ask([{"role": "system", "content": "s"}, {"role": "user", "content": question}], {}, steps=steps)
     fired = [f"{s.get('text', '')}: {s.get('note', '')}" for s in steps.items if s.get("state") == "fel"]

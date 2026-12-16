@@ -18,13 +18,15 @@ LOG = Path.home() / ".local/share/goblincakes/ai/omtag.jsonl"
 KEEP = 2000
 
 
-def add(check, question="", model=""):
-    """One round back. Never raises – the log must not stop an answer."""
+def add(check, question="", model="", answer=""):
+    """One round back. Never raises – the log must not stop an answer. answer: the start of the answer that was sent
+    back (steg 5, 16 Dec: without it a check that stopped a right answer couldn't be told from one that stopped a lie)."""
     try:
         LOG.parent.mkdir(parents=True, exist_ok=True)
         lines = LOG.read_text(encoding="utf-8").splitlines() if LOG.exists() else []
         lines.append(json.dumps({"t": time.strftime("%Y-%m-%d %H:%M"), "check": " ".join(str(check).split())[:120],
-                                 "q": " ".join(str(question).split())[:160], "model": str(model)[:60]},
+                                 "q": " ".join(str(question).split())[:160], "model": str(model)[:60],
+                                 **({"a": " ".join(str(answer).split())[:300]} if answer else {})},
                                 ensure_ascii=False))
         LOG.write_text("\n".join(lines[-KEEP:]) + "\n", encoding="utf-8")
     except OSError:
@@ -62,7 +64,8 @@ def summary(days=7):
                                                             + ")" if models else "") + ":"]
     for check, n in count.most_common():
         last = next(r for r in reversed(rs) if name(r["check"]) == check)
-        lines.append(f"- {n} × {check} – senast {last['t']}: \"{last['q'][:90]}\"")
+        lines.append(f"- {n} × {check} – senast {last['t']}: \"{last['q'][:90]}\""
+                     + (f"\n  hennes svar: \"{last['a'][:200]}\"" if last.get("a") else ""))
     return "\n".join(lines)
 
 
