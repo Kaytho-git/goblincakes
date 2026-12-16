@@ -12,6 +12,8 @@
     goblincakes-ollama rm <model>
     goblincakes-ollama role <role> <model>    use a downloaded model for a role
     goblincakes-ollama order <local-first|cloud-first|local-only|cloud-only>
+    goblincakes-ollama auto <on|off>          switch model by the question (code → kod, a picture → bild); off
+                                              (the default, 16 Dec) = always the everyday model unless you pick one
     goblincakes-ollama recommend              JSON: suggested models for this computer's graphics memory
     goblincakes-ollama unload                 empty the graphics memory now
     goblincakes-ollama wake                   (the clock box's Kakan) Goblin AI opens, the everyday model is
@@ -21,7 +23,7 @@
 Nothing goes into the image: Ollama's package (the program and its CUDA/Vulkan parts, ~2 GB)
 and the models (3–25 GB each) live where the user chose – the home folder or another disk
 (OLLAMA_MODELS). Nvidia uses CUDA (the Nvidia variants), AMD and Intel Vulkan (built in).
-Settings: ~/.config/goblincakes/ollama.json {"dir", "version", "order", "roles"}.
+Settings: ~/.config/goblincakes/ollama.json {"dir", "version", "order", "roles", "auto"}.
 Lines starting with "@@ " (and JSON progress lines "@@progress {…}") are for the window.
 """
 import json
@@ -320,7 +322,7 @@ def cmd_status():
     up = running()
     out = {"installed": installed(data), "dir": data.get("dir", ""), "version": data.get("version", ""),
            "latest": data.get("latest", ""), "running": up, "order": data["order"], "roles": data["roles"],
-           "models": (models() or []) if up else [], "loaded": loaded() if up else [],
+           "auto": bool(data.get("auto")), "models": (models() or []) if up else [], "loaded": loaded() if up else [],
            "waiting": bool(data.get("dir")) and not Path(data["dir"]).exists(), "paused": PAUSED.exists()}
     print(json.dumps(out, ensure_ascii=False))
     return 0
@@ -578,6 +580,18 @@ def cmd_role(args):
     return 0
 
 
+def cmd_auto(args):
+    """Switch model by the question, or always the everyday model (16 Dec, the user: "alltid gemma4:12b, jag väljer
+    själv en annan för stunden" – every switch threw the everyday model out of the graphics card, 10–30 s each way)."""
+    if not args or args[0] not in ("on", "off"):
+        print("Använd: goblincakes-ollama auto on|off", file=sys.stderr)
+        return 2
+    data = load()
+    data["auto"] = args[0] == "on"
+    save(data)
+    return 0
+
+
 def cmd_order(args):
     if not args or args[0] not in ORDERS:
         print("Använd: goblincakes-ollama order " + "|".join(ORDERS), file=sys.stderr)
@@ -758,6 +772,7 @@ def main(argv):
         "pull": lambda: cmd_pull(rest),
         "rm": lambda: cmd_rm(rest),
         "order": lambda: cmd_order(rest),
+        "auto": lambda: cmd_auto(rest),
         "role": lambda: cmd_role(rest),
         "recommend": lambda: print(json.dumps(recommend(), ensure_ascii=False)) or 0,
         "unload": lambda: unload() or 0,

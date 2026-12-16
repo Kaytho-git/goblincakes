@@ -202,9 +202,10 @@ def local_settings():
     try:
         data = json.loads(OLLAMA_FILE.read_text())
     except (OSError, ValueError):
-        return {"installed": False, "order": "cloud-only", "roles": {}}
+        return {"installed": False, "order": "cloud-only", "roles": {}, "auto": False}
     installed = bool(data.get("dir")) and (Path(data["dir"]) / "bin/ollama").is_file()
-    return {"installed": installed, "order": data.get("order") or "local-first", "roles": data.get("roles") or {}}
+    return {"installed": installed, "order": data.get("order") or "local-first", "roles": data.get("roles") or {},
+            "auto": bool(data.get("auto"))}
 
 
 def providers_in_order(keys, order=None):
@@ -324,8 +325,13 @@ def local_models(messages, project=None):
         return local_models(messages, project)
     if not ids:
         raise ServiceError("ingen modell hämtad än (Inställningar → Lokal AI)")
-    roles = dict(local_settings()["roles"])
+    settings = local_settings()
+    roles = dict(settings["roles"])
     roles.update({r: m for r, m in ((project or {}).get("models") or {}).items() if m})
+    auto = settings["auto"] or bool((project or {}).get("models"))  # a project's own models: its choice
+    if has_images(messages) and not auto and roles.get("vardag") in ids and local_sees(roles["vardag"]):
+        # Always the everyday model (16 Dec, the user): it sees pictures itself – no switch, no 10–30 s load
+        return [roles["vardag"]] + [m for m in ids if m != roles["vardag"]]
     if has_images(messages):
         # A picture: only the models that see pictures, the one for pictures first
         seeing = [m for m in ids if local_sees(m)]
@@ -333,7 +339,7 @@ def local_models(messages, project=None):
             raise ServiceError("ingen hämtad modell kan se bilder – hämta t.ex. qwen3-vl:8b under Inställningar → Lokal AI")
         first = [m for m in (roles.get("bild"), roles.get("vardag")) if m in seeing]
         return list(dict.fromkeys(first + seeing))
-    want = [roles.get("kod")] if CODE_WORDS.search(typed_question(messages)) else []
+    want = [roles.get("kod")] if auto and CODE_WORDS.search(typed_question(messages)) else []
     if project and project.get("prefer") in roles:
         want.append(roles.get(project["prefer"]))
     want += [roles.get("vardag"), roles.get("kod"), roles.get("bild")]
@@ -2415,13 +2421,18 @@ def sorted_answer(messages, project=None, choice=""):
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import sortera  # noqa: PLC0415
-        model = (local_models(messages, project) or [""])[0] if not LOCAL_PAUSED.exists() else ""
+        # the everyday model, not the question's (a build log or a path looks like code → the code model, 33 s)
+        model = (local_models([{"role": "user", "content": "Hej"}], project) or [""])[0] if not LOCAL_PAUSED.exists() else ""
         found = sortera.handle(text, model or None, before=before if isinstance(before, str) else "")
     except Exception:  # noqa: BLE001 – the old way
         return None
     if not found:
         return None
     kind = found["kind"]
+    if kind == "notis":  # steg 2: a dashboard notice – checked by the code (notiser.py)
+        service = "Notisen · kollad direkt" + (f", {model} förklarade byggloggen" if found.get("explained") else "")
+        return {**found, "service": service, "tools": [("notis", found["notice"])],
+                "done": [("notis", found["notice"], found["answer"])]}
     line = {"kalender_visa": "kalender visa", "paminnelser": "påminnelser"}.get(kind, "")
     return {**found, "service": SORTED_SERVICE[kind].format(model=model or "AI:n"),
             "tools": [("skrivbord", line)] if line else [], "done": [("skrivbord", line, found["answer"])] if line else []}

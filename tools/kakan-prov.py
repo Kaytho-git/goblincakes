@@ -122,6 +122,73 @@ def check_added(answer, path, before_uids, day, hour, word, remind_min, store):
     return ok, False, "" if ok else "fel eller ingen påminnelse"
 
 
+NOTICES = Path.home() / ".local/state/goblincakes/notiser.json"
+NO_ACTION = re.compile(r"behöver (?:du )?inte göra något|behöver inte göra något|inget (?:att göra|du behöver)|"
+                       r"ingenting|\*\*Behöver du göra något\?\*\* Nej|du behöver inte|inget att oroa", re.I)
+DAY_MONTH = re.compile(r"\b(\d{1,2})\s*(?:e\s+|:e\s+)?(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)\w*", re.I)
+
+
+def notice_questions():
+    """[(question, check)] from the user's own dashboard notices (read here, never copied): the newest failed build,
+    a crash, a screen notice – and the dashboard's Byggen button."""
+    sys.path.insert(0, str(AI.parent / "dashboard"))
+    try:
+        import dash  # noqa: PLC0415
+        rows = json.loads(NOTICES.read_text()).get("rows", [])
+    except (OSError, ValueError, ImportError):
+        return []
+    out = []
+
+    def first(test):
+        return next((r for r in rows if test(r)), None)
+
+    def asked(r):
+        return dash.notice_question(r.get("app"), r.get("summary") or "", r.get("body") or "", dash.clock(r.get("time")))
+
+    import buildstatus  # noqa: PLC0415
+    try:
+        items = buildstatus.runs("build.yml", 30)
+    except (OSError, ValueError):
+        items = []
+
+    def build_check(at):
+        def check(answer, _):
+            failed = next((r for r in items if r.get("conclusion") == "failure"
+                           and calendar_ts(r.get("updated_at")) <= (at or time.time()) + 120), None)
+            later_ok = failed and any(r.get("conclusion") == "success" for r in items[:items.index(failed)])
+            days = {(d.day, MONTHS[d.month - 1]) for d in (dt.datetime.fromtimestamp(calendar_ts(r.get("created_at")))
+                                                            for r in items)}
+            said = {(int(d), m.lower()[:3]) for d, m in DAY_MONTH.findall(answer)}
+            wrong = sorted(f"{d} {m}" for d, m in said - days)
+            right = bool(failed) and (bool(NO_ACTION.search(answer)) == bool(later_ok)) and not wrong
+            return right, bool(wrong), (f"påhittat: {', '.join(wrong)}" if wrong else
+                                        "" if right else ("sa inte att inget behövs" if later_ok else "sa att inget behövs"))
+        return check
+
+    r = first(lambda r: (r.get("summary") or "").startswith("Bygget misslyckades"))
+    if r:
+        out.append((asked(r), build_check(r.get("time")), "notis"))
+    out.append(("Varför misslyckades det senaste misslyckade bygget av GOBLINCAKES?", build_check(time.time() + 10 ** 9),
+                "notis"))
+    r = first(lambda r: r.get("app") == "Kraschrapporteringssystem")
+    if r:
+        name = Path(re.split(r"\s+(?:\(|har\s)", r.get("body") or "")[0]).name
+        out.append((asked(r), lambda a, _, n=name: (n.lower() in a.lower(), False,
+                                                    "" if n.lower() in a.lower() else f"nämnde inte {n}"), "notis"))
+    r = first(lambda r: (r.get("summary") or "").startswith("Bildskärm"))
+    if r:
+        out.append((asked(r), lambda a, _: (bool(NO_ACTION.search(a)), False, ""), "notis"))
+    return out
+
+
+def calendar_ts(text):
+    import calendar  # noqa: PLC0415
+    try:
+        return calendar.timegm(time.strptime(text or "", "%Y-%m-%dT%H:%M:%SZ"))
+    except (TypeError, ValueError):
+        return 0
+
+
 def earlier_turns(chat_id, count):
     """The first `count` turns of one of the user's saved Goblin AI chats – read here, never copied anywhere."""
     try:
@@ -131,7 +198,7 @@ def earlier_turns(chat_id, count):
     return [{"role": m["role"], "content": m["content"]} for m in api[:count]]
 
 
-def run(only, name, times=1):
+def run(only, name, times=1, old_way=False):
     real_cal = desktop.cal_file()
     tmp = Path(tempfile.mkdtemp(prefix="kakan-prov-"))
     cal = tmp / "std.ics"
@@ -172,12 +239,17 @@ def run(only, name, times=1):
         ("Idag ska jag spela lite wow, kan du kolla vad jag ska göra imorgon?", show(tomorrow, tomorrow),
          "20261216-183657", 2),
     ]
+    questions += notice_questions()
+    if old_way:  # the old way, for the before numbers: the sorting off
+        goblinai.sorted_answer = lambda *a, **k: None
     results = []
     keys = goblinai.load_keys()
     for n, (q, check, *chat) in [(n, item) for n, item in enumerate(questions, 1) for _ in range(times)]:
         if only and n not in only:
             continue
         before = uids()
+        if chat and chat[0] == "notis":
+            chat = []
         earlier = earlier_turns(*chat) if chat else []
         if chat and not earlier:
             print(f"{n}. HOPPAR ÖVER – samtalet {chat[0]} finns inte på den här datorn", flush=True)
@@ -234,6 +306,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--namn", default="prov")
     p.add_argument("--bara", default="", help="bara de här frågorna, t.ex. 1,3")
+    p.add_argument("--gamla", action="store_true", help="den gamla vägen (utan sorteraren) – för före-siffror")
     p.add_argument("--ganger", type=int, default=1, help="varje fråga så här många gånger (hennes fel kommer och går)")
     a = p.parse_args()
-    run({int(x) for x in a.bara.split(",") if x.strip()}, a.namn, max(1, a.ganger))
+    run({int(x) for x in a.bara.split(",") if x.strip()}, a.namn, max(1, a.ganger), a.gamla)

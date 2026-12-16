@@ -8417,6 +8417,34 @@ Window {
                                 font.pixelSize: G.Type.small
                             }
 
+                            // 16 Dec (the user: "alltid gemma4:12b, jag väljer själv en annan för stunden"): every switch took the
+                            // everyday model out of the graphics card – 10–30 s each way
+                            Label { text: "BYTA MODELL AV SIG SJÄLV?" }
+                            Flow {
+                                width: parent.width
+                                spacing: 8
+                                Repeater {
+                                    model: [{ "on": false, "name": "Alltid vardagsmodellen" }, { "on": true, "name": "Byt efter frågan" }]
+                                    FlatButton {
+                                        required property var modelData
+                                        small: true
+                                        primary: !!win.localStatus.auto === modelData.on
+                                        text: modelData.name
+                                        onClicked: backend.setLocalAuto(modelData.on)
+                                    }
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: win.localStatus.auto
+                                      ? "Byt efter frågan: kod går till kodmodellen och bilder till bildmodellen – varje byte laddar om grafikkortet (10–30 s)."
+                                      : "Alltid vardagsmodellen (även för bilder, om den ser bilder). Vill du ha en annan: välj den under MODELLER – den gäller tills du byter tillbaka."
+                                color: "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+
                             Label { text: "VAD VILL DU ANVÄNDA DEN TILL?" }
                             Text {
                                 width: parent.width

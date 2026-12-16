@@ -367,6 +367,17 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   Kolla vad en fråga blir: `python3 /usr/share/goblincakes/ai/sortera.py sort <fråga>`; loggen (sort, tid, väg):
   ~/.local/share/goblincakes/ai/sortering.jsonl. Fel svar om kalendern: står det i Merkuro? (Personlig kalender –
   Google/Outlook-konton läses inte.) Ett svar som skenade till taket sparas i ai/skenande.jsonl (de 20 senaste).
+- Modellbyte (16 dec): standard = alltid vardagsmodellen (roles.vardag, t.ex. gemma4:12b), även med bild om den ser bilder.
+  "Byt efter frågan" (Inställningar → AI-tjänster → Lokal AI; ollama.json "auto", `goblincakes-ollama auto on|off`)
+  = kodord → kodmodellen, bild → bildmodellen. Ett eget val under MODELLER gäller tills det byts (ai-modell-filen).
+  Ett projekt med egna modeller byter som förut. Svarar fel modell: kolla `goblincakes-ollama status` ("auto").
+- Notiser från Dashboarden (16 dec, ai/notiser.py, steg 2): en tryckt notis ("Jag tryckte på en notis i dashboarden …")
+  och Byggen-knappen "Varför misslyckades det senaste misslyckade bygget …" kollas av koden: bygget (rätt körning hos
+  GitHub efter notisens tid i ~/.local/state/goblincakes/notiser.json, hur gammalt, om senare byggen lyckades),
+  bygget klart, efter uppdateringen (kontrollen körs igen), rösten, krasch (coredumpctl 7 dagar, kör den nu),
+  ny version hämtad (nyhetsraderna som är nya i den väntande versionen), påminnelse, bildskärm, Flatpak. "Behöver du göra
+  något?" skrivs av koden. Du förklarar bara byggloggens rader (högst två meningar, utan tider/datum/commits – annars
+  visas raderna). Andra notiser går till dig som förut. Kolla: `python3 /usr/share/goblincakes/ai/notiser.py "<frågan>"`.
 - Skrivna kommandon utan AI (20 nov): ett kort meddelande som är ett kommando rakt av ("pausa", "nästa låt",
   "höj volymen", "starta wow", "spela <album> med <artist>", "vad är klockan", "visa senaste pullen") görs direkt
   med röstens kommandon (voicecmd.typed) – svaret märks "Direkt – utan AI" och fungerar även när AI:n vilar under

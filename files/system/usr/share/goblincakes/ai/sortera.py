@@ -93,7 +93,8 @@ def ask_json(system, user, schema, model=None):
     if goblinai.LOCAL_PAUSED.exists():
         return None
     try:
-        model = model or goblinai.local_models([{"role": "user", "content": user}])[0]
+        # the everyday model always – a build log looks like code and loaded qwen2.5-coder (33 s, gemma out; 16 Dec)
+        model = model or goblinai.local_models([{"role": "user", "content": "Hej"}])[0]
         body = {"model": model, "temperature": 0, "reasoning_effort": "none", "max_tokens": 300,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user[:800]}],
                 "response_format": {"type": "json_schema", "json_schema": {"name": "svar", "schema": schema}}}
@@ -365,6 +366,15 @@ def handle(question, model=None, conversation="", before=""):
     """The answer for the four kinds, or None = the old way. before = her last answer in the chat (a follow-up to
     her own question back). Never raises."""
     started = time.time()
+    import notiser  # noqa: PLC0415 – steg 2: a notice pressed in the dashboard (or its Byggen button)
+    if notiser.NOTICE.match(question) or notiser.BUILD_BUTTON.match(question.strip()):
+        got = notiser.handle(question, model)
+        secs = round(time.time() - started, 2)
+        log({"t": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "q": question[:200],
+             "sort": f"notis_{got['kind']}" if got else "notis", "hur": "mönster", "väg": "ny" if got else "gamla",
+             "sek": secs})
+        return {"answer": got["answer"], "kind": "notis", "notice": got["kind"], "explained": got["explained"],
+                "secs": secs} if got else None
     try:
         again = follow_up(question, before)
         if again:
