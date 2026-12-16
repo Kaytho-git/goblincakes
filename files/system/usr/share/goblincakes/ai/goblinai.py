@@ -2545,6 +2545,8 @@ def day_refresh():
 
 
 WARMED = {}  # (model, hash of the start) -> when it was read in by warm_up
+WARM_AREAS = ["sport", "natet"]  # steg 5: the areas warmed after the whole instruction – small ones only (wow and datorn
+# are 9–11k tokens and seldom asked; Ollama's memory of earlier starts dropped the whole instruction when too many were kept)
 WARM_FOR = 45 * 60  # Ollama keeps the model an hour from each question (keep_alive 1h) – warm again after this
 
 
@@ -2552,27 +2554,36 @@ def warm_up(messages, keys, project, model):
     """Steg 3 (30 Nov): while you small-talk, the whole instruction (~15 600 tokens, ~15 s to read) is read in in the
     background – one request with exactly the start a real question gets (system prompt, tools) and a one-token
     answer. Ollama keeps what it read, so the first task after "hej" doesn't wait for it. Not during a game (the
-    model is stopped then), once per start and model."""
+    model is stopped then), once per start and model. Steg 5 (16 Dec): then the areas in WARM_AREAS the same way."""
+    def one(area):
+        LAST.area = area  # question_tools: the area's tools (LAST is this thread's own)
+        first = {**messages[0], "content": omraden().prompt(area)} if area else messages[0]
+        tools = question_tools(keys, project, messages)
+        native = bool(tools) and native_tools(LOCAL, model)
+        extra = TOOLS_PROMPT if native else "".join(t["prompt"] for t in tools.values())
+        start = with_system([first, {"role": "user", "content": "Hej"}], extra)
+        body = {"model": model, "messages": wire_messages(start), "keep_alive": "1h",
+                "reasoning_effort": "none", "max_tokens": 1}
+        if native:
+            body["tools"] = tool_schemas(tools)
+        key = (model, hashlib.sha1(json.dumps([start[0]["content"], body.get("tools")], ensure_ascii=False)
+                                   .encode()).hexdigest())
+        if time.time() - WARMED.get(key, 0) < WARM_FOR:
+            return
+        WARMED[key] = time.time()
+        request(LOCAL, "", "/chat/completions", body)
+
     def run():
-        try:
-            if LOCAL_PAUSED.exists():
-                return
-            tools = question_tools(keys, project, messages)
-            native = bool(tools) and native_tools(LOCAL, model)
-            extra = TOOLS_PROMPT if native else "".join(t["prompt"] for t in tools.values())
-            start = with_system([messages[0], {"role": "user", "content": "Hej"}], extra)
-            body = {"model": model, "messages": wire_messages(start), "keep_alive": "1h",
-                    "reasoning_effort": "none", "max_tokens": 1}
-            if native:
-                body["tools"] = tool_schemas(tools)
-            key = (model, hashlib.sha1(json.dumps([start[0]["content"], body.get("tools")], ensure_ascii=False)
-                                       .encode()).hexdigest())
-            if time.time() - WARMED.get(key, 0) < WARM_FOR:
-                return
-            WARMED[key] = time.time()
-            request(LOCAL, "", "/chat/completions", body)
-        except Exception:  # noqa: BLE001 – only a head start: the question reads it itself otherwise
-            pass
+        # The whole instruction first (most questions), then the small areas (steg 5, 16 Dec: sport 2.5 s and nätet
+        # 3 s on their first question otherwise; Ollama keeps each start, the small calls in between don't push it out)
+        areas = [""] + ([] if project and project_prompt(project).strip() else WARM_AREAS)
+        for area in areas:
+            try:
+                if LOCAL_PAUSED.exists():
+                    return
+                one(area)
+            except Exception:  # noqa: BLE001 – only a head start: the question reads it itself otherwise
+                pass
     threading.Thread(target=run, daemon=True).start()
 
 
