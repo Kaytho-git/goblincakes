@@ -2614,6 +2614,7 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
     LAST.live, LAST.live_on = live, False
     LAST.tools, LAST.steps, LAST.done, LAST.cards, LAST.card_spans, LAST.cut_short = [], None, [], [], [], False
     LAST.sources, LAST.knowledge_card, LAST.remembered, LAST.earlier_sources = [], "", [], []  # kunskapsminnet (18 Nov)
+    LAST.remembered_text = ""
     LAST.memory_moved = LAST.kunskap_on = False  # sent from ```minne to the kunskap card; the card offered (24 Nov)
     LAST.area = ""  # steg 4 (16 Dec): the question's area – a short instruction and only its tools (omraden.py)
     messages = plan_chat(laga_chat(messages))  # /laga: she sees only the repair, not the hunt before it; /planering: the step
@@ -3573,6 +3574,16 @@ SOURCE_NAMES = {"sport": "ESPN (lagens tabeller)", "wowstats": "dina WoW-siffror
                 "notis": "Goblin AI:s kontroll just nu (rösten / efter uppdateringen)"}
 
 
+def memory_in_answer(answer, memory, question):
+    """The answer says something from the kunskapsminne: a word of 5+ letters from the memory's facts – not one from
+    the question or the section's head line – is in the answer (the same test as used_web_sources)."""
+    words = lambda t: {w.casefold() for w in re.findall(r"[^\W\d_]{5,}", t or "")}  # noqa: E731
+    facts = "\n".join(line for line in str(memory).splitlines()
+                      if not line.startswith(("## ", "(sparad", "(skrivet")))
+    said = words(re.sub(r"\]\([^)]*\)", "]", str(answer).split("**Hämtat från:**", 1)[0]))
+    return bool((words(facts) - words(question)) & said)
+
+
 def used_web_sources(sources, answer, question):
     """The web pages, unless the answer came from the user's own numbers and says nothing from them (30 Nov: five
     Reddit/FZ links under "När spelade jag wow senast?", answered from WoW Stats). A page counts as used when a
@@ -4189,6 +4200,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
         first = any(strong for _, strong in remembered) and not forced and not fresh_question(asked.get("content"))
         # "Hämtat från" names the memory only when its subject was the question's – a loose match is just along
         LAST.remembered = [s["title"] for s, strong in remembered if strong]
+        LAST.remembered_text = "\n".join(kunskap_mod().as_text(s) for s, strong in remembered if strong)
         steps.start("Läser i kunskapsminnet: " + ", ".join(s["title"] for s, _ in remembered)[:80])
         steps.done(note="läser minnet först" if first else "")
         messages.append({"role": "user", "content":
@@ -4740,6 +4752,12 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             and not re.search(r"(?:ur|från|i) (?:mitt|ditt) kunskapsminne", answer, re.I)):
         # Read the memory, then searched the web and answered from that: the memory isn't where the answer came from
         # ("Minnet innehöll fel information" … "Hämtat från: ditt kunskapsminne", 24 Nov)
+        local = [x for x in local if not x.startswith("ditt kunskapsminne")]
+    elif getattr(LAST, "remembered", []) and not memory_in_answer(answer, getattr(LAST, "remembered_text", ""),
+                                                                   asked_text(asked.get("content"))):
+        # The memory was along but nothing from it is in the answer (16 Dec: "Vem vann herrarnas 100 meter vid OS i
+        # Paris 2024?" matched "Bågskytte dam individuellt OS Paris 2024" on OS/Paris/2024 – "Noah Lyles" came from
+        # her own knowledge, under "Hämtat från: ditt kunskapsminne")
         local = [x for x in local if not x.startswith("ditt kunskapsminne")]
     if local:
         answer = answer.rstrip() + ("\n\n" if not sources else "\n") + "**Hämtat från:** " + " · ".join(local)
