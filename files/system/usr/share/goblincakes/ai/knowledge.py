@@ -2,20 +2,32 @@
 AI troubleshoots from facts instead of guessing (the first test: the mouse battery was gone from the top bar and
 it looked for a service that never existed, never reading the widget). The user's choice: the map shipped with
 the image (karta.md, written for the AI) – and on a computer with the repo also its notes (docs/anteckningar.md),
-CLAUDE.md, plus the news. Only reads."""
+CLAUDE.md, plus the news. Only reads.
+
+Steg 3 of Kakan's rebuild (16 Dec 2026): the lookup always gave ~10 000 characters, cut in the middle – "GoblinRecorder
+spelar inte in" got the 29 KB Goblin AI part ("goblinrecorder" and "goblinai" were both the stem "goblin"), "ljudet är
+borta" the dashboard ("ljudet" never met "ljud"). Now: whole words with Swedish endings taken off, met by prefix
+(`norm`, `hits`); the big parts in pieces of whole bullets (`pieces`); a piece wins on its title/Ord words, ties on
+size, not on where it stands in the file; nothing is cut in the middle (a part that doesn't fit is left out); the known
+solutions that fit come first; the troubleshooting part only for a fault question. Tried: tools/karta-prov.py (in
+tools/check.py)."""
 
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KARTA = HERE / "karta.md"
 NEWS = HERE.parent / "nyheter.txt"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "goblincakes/repo-path"
-GENERAL = "Allmänt"  # the map's troubleshooting part: always along
+GENERAL = "Allmänt"  # the map's troubleshooting part: along with fault questions
 REPO_CHUNK = 1800  # characters per piece of the notes (their lines are long)
-LIMIT = 10000
+LIMIT = 6000  # characters to the AI – whole parts only (10 000 cut in the middle before 16 Dec)
+PIECE = 3000  # a part bigger than this is looked up in pieces of whole bullets
+ENDINGS = ("arnas", "ernas", "ornas", "arna", "erna", "orna", "ande", "ende", "heten", "ens", "ets", "het", "are", "ast",
+           "en", "et", "er", "ar", "or", "na", "an", "de", "te", "s", "a", "e")
 
 STOP = {"och", "att", "det", "som", "för", "med", "har", "inte", "den", "jag", "min", "mitt", "mina", "kan", "du",
         "är", "på", "en", "ett", "av", "till", "om", "vad", "hur", "var", "när", "nu", "längre", "syns", "funkar",
@@ -69,10 +81,87 @@ def run_checks(body):
     return out
 
 
-def score(query, title, keywords, body):
-    q = stems(query)
-    t, k, b = stems(title), stems(keywords), stems(body)
-    return sum(3 if s in t or s in k else 1 if s in b else 0 for s in q)
+def norm(word):
+    """A word without its Swedish ending ("ljudet" → "ljud", "inspelningar" → "inspelning") – one ending, ≥ 4 left."""
+    for end in ENDINGS:
+        if word.endswith(end) and len(word) - len(end) >= 4:
+            return word[:-len(end)]
+    return word
+
+
+# Fault words say that something is wrong, not where – the lookup leaves them out (felkoll.FAULT decides the
+# troubleshooting part)
+FAULT_WORDS = {"fel", "felet", "felen", "startar", "startade", "öppnas", "visar", "problem", "problemet", "trasig",
+               "trasigt", "borta", "slutat", "längre", "igen", "några", "något", "idag", "kraschar", "strular", "hänger"}
+
+
+def words_of(text):
+    return {norm(w.strip(".-'")) for w in re.findall(r"[a-zåäöé0-9+#'.-]{3,}", text.lower())
+            if len(w.strip(".-'")) >= 3 and w.strip(".-'") not in STOP and w.strip(".-'") not in FAULT_WORDS}
+
+
+def phrase_bonus(query, title, keywords):
+    """6 for each phrase of two or more words from Ord (or the title after its colon) that is in the question:
+    "spelas nu", "spel startar inte"."""
+    q = " ".join(re.findall(r"[a-zåäöé0-9+#]+", query.lower()))
+    phrases = [k.strip().lower() for k in keywords.split(",")] + [title.split(":", 1)[-1].strip().lower()]
+    return sum(6 for k in set(phrases) if " " in k and re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", q))
+
+
+def hits(word, words):
+    """The word is among the words – the same, a longer form of it ("spel" meets "spelläget"), or it with a few more
+    letters ("ljudet" meets "ljud"); "goblinrecorder" never meets "goblin" or "goblinamp", "uppdateringspil" not
+    "uppdatera"."""
+    if word in words:
+        return True
+    return len(word) >= 4 and any(len(w) >= 4 and (w.startswith(word) or (word.startswith(w) and len(word) - len(w) <= 2))
+                                  for w in words)
+
+
+def ranked(query, items):
+    """[((points, title points), piece)] best first. A word in the title/Ord gives 3, in the text 1 – times how rare
+    it is among the pieces (16 Dec: "spel" is in many, "discord" in few), +2 when it is a word of the title itself.
+    Ties: more title points, then the earlier piece of a big part (del 1 has its basics), then the smaller."""
+    import math  # noqa: PLC0415
+    q = words_of(query)
+    seen = [(words_of(p[0]), words_of(p[0]) | words_of(p[1]), words_of(p[2])) for p in items]
+    n = max(1, len(items))
+    out = []
+    weight = {}
+    for w in q:
+        df_head = sum(1 for _, head, _ in seen if hits(w, head)) or n
+        df_text = sum(1 for _, head, text in seen if hits(w, head) or hits(w, text)) or n
+        weight[w] = (1 + math.log(n / df_head), 1 + math.log(n / df_text))
+    for (title, head, text), p in zip(seen, items):
+        top = sum(3 * weight[w][0] + (2 if hits(w, title) else 0) for w in q if hits(w, head)) + phrase_bonus(query, p[0], p[1])
+        rest = sum(weight[w][1] for w in q if not hits(w, head) and hits(w, text))
+        out.append(((round(top + rest, 2), round(top, 2)), p))
+    def nr(p):
+        m = re.search(r"\(del (\d+) av \d+\)$", p[0])
+        return int(m.group(1)) if m else 1
+    return sorted(out, key=lambda r: (-r[0][0], -r[0][1], nr(r[1]), len(r[1][2])))
+
+
+def pieces(parts):
+    """The parts to rank: a small one whole, a big one in pieces of whole bullets ("- " lines with what follows them),
+    each piece with the part's title and Ord. [(title, keywords, body, part's title, part's body)]"""
+    out = []
+    for title, keywords, body in parts:
+        text = re.sub(r"^(?:Ord|Kontroll):.*\n?", "", body, flags=re.M).strip()
+        if len(text) <= PIECE:
+            out.append((title, keywords, text, title, body))
+            continue
+        chunks, current = [], ""
+        for bullet in re.split(r"\n(?=- )", text):
+            if current and len(current) + len(bullet) > PIECE:
+                chunks.append(current)
+                current = ""
+            current = (current + "\n" + bullet).strip()
+        if current:
+            chunks.append(current)
+        for n, chunk in enumerate(chunks, 1):
+            out.append((f"{title} (del {n} av {len(chunks)})", keywords, chunk, title, body))
+    return out
 
 
 def find_repo():
@@ -150,36 +239,60 @@ def news_lines(query, count=4):
 
 
 def lookup(query):
-    """The tool's answer: the map's best parts (+ the general troubleshooting part), the repo's notes, the news."""
+    """The tool's answer: the known solutions that fit, the map's best piece (+ the next if nearly as good, + the
+    troubleshooting part for a fault), the repo's notes, the news – whole parts, at most LIMIT characters."""
     query = (query or "").strip()
     try:
         parts = sections(KARTA.read_text())
     except OSError:
         return "Kartan över GOBLINCAKES finns inte här (" + str(KARTA) + ")."
-    ranked = sorted(((score(query, *p), p) for p in parts), key=lambda r: -r[0])
-    best = [p for s, p in ranked[:2] if s > 0]
-    general = next((p for p in parts if p[0].startswith(GENERAL)), None)
-    if general and general not in best:
-        best.append(general)
+    good = [(s, p) for s, p in ranked(query, pieces(parts)) if s[0] > 0]
     out = ["Kartan över GOBLINCAKES (fakta om systemet – följ den):"]
-    if not any(s > 0 for s, _ in ranked):
+    if not good:
         out.append("Ingen del passade orden \"" + query + "\". Delarna: " + ", ".join(p[0] for p in parts) + ".")
-    for n, (title, _, body) in enumerate(best):
-        out.append(f"## {title}\n" + re.sub(r"^Kontroll:.*\n?", "", body, flags=re.M).strip())
-        checks = run_checks(body) if n == 0 and any(s > 0 for s, _ in ranked) else []  # the best part only
-        if checks:
-            out.append(f"Kontrollerat nu ({title}):\n" + "\n\n".join(checks))
+    try:
+        sys.path.insert(0, str(HERE))
+        import felkoll  # noqa: PLC0415
+        fault = bool(felkoll.FAULT.search(query))
+        known = felkoll.known_before(query)
+    except Exception:  # noqa: BLE001
+        fault, known = False, ""
+    wanted = []
+    if good:
+        (best_score, _), best = good[0]
+        checks = run_checks(best[4])
+        wanted.append(f"## {best[0]}\n{best[2]}" + (f"\n\nKontrollerat nu ({best[3]}):\n" + "\n\n".join(checks)
+                                                    if checks else ""))
+        if known:
+            wanted.append(known)
+        for (points, _), p in good[1:3]:
+            if points * 10 >= best_score * 6 and p[0] != best[0]:
+                wanted.append(f"## {p[0]}\n{p[2]}")
+    elif known:
+        wanted.append(known)
+    general = next((p for p in parts if p[0].startswith(GENERAL)), None)
+    if general and (fault or not good) and not (good and good[0][1][3] == general[0]):
+        wanted.append(f"## {general[0]}\n" + re.sub(r"^(?:Ord|Kontroll):.*\n?", "", general[2], flags=re.M).strip())
     repo = find_repo()
     if repo:
-        pieces = repo_pieces(repo, query)
-        if pieces:
-            out.append(f"Ur projektets egna anteckningar i {repo} (detaljer om hur det byggdes – koden kan ha ändrats "
-                       "sedan, kontrollera mot filerna):\n\n" + "\n\n".join(pieces))
+        for piece in repo_pieces(repo, query):
+            wanted.append(f"Ur projektets egna anteckningar i {repo} (detaljer om hur det byggdes – koden kan ha ändrats "
+                          "sedan, kontrollera mot filerna):\n" + piece)
     news = news_lines(query)
     if news:
-        out.append("Ur nyheterna (vad som ändrats och när):\n" + "\n".join(news))
-    text = "\n\n".join(out)
-    return text if len(text) <= LIMIT else text[:LIMIT] + "\n…(avkortat)"
+        wanted.append("Ur nyheterna (vad som ändrats och när):\n" + "\n".join(news))
+    size = len("\n\n".join(out))
+    left_out = 0
+    for part in wanted:
+        if size + 2 + len(part) <= LIMIT - 120:  # room for the line about what was left out
+            out.append(part)
+            size += 2 + len(part)
+        else:
+            left_out += 1
+    if left_out:
+        out.append(f"({left_out} del{'ar' if left_out > 1 else ''} till passade men fick inte plats – fråga mer exakt "
+                   "för dem.)")
+    return "\n\n".join(out)
 
 
 if __name__ == "__main__":

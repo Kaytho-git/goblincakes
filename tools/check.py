@@ -10,6 +10,7 @@ Errors (exit code 1):
      Chrome/Brave/Chromium policy files, fitTileToWindow in the KWin script and tile/apply.js
   4. tools/learn-validate.py – only when the course files changed and php/node/lua5.1 exist
   4b. tools/kontroll-prov.py – Kakans kontroller with a fake model (known right answers must pass, wrong ones be caught)
+  4c. tools/karta-prov.py – the map lookup finds the right part, felkoll sorts the computer questions right
 Warnings (never stop anything):
   5. the layout changed without a new LAYOUT_VERSION, systray.js without SYSTRAY_VERSION,
      the Chrome theme without a new version in its manifest
@@ -286,6 +287,15 @@ def check_kakan():
     print("  kakans kontroller: " + (out[-1] if out else "inget svar"))
 
 
+def check_karta():
+    """The map lookup and felkoll's sorting (tools/karta-prov.py): known questions → the right part, no model."""
+    r = subprocess.run([sys.executable, str(ROOT / "tools/karta-prov.py")], capture_output=True, text=True, timeout=120)
+    out = (r.stdout + r.stderr).strip().splitlines()
+    if r.returncode:
+        errors.append("Kartuppslaget (tools/karta-prov.py): " + " | ".join(out[-6:]))
+    print("  kartuppslaget: " + (out[-1] if out else "inget svar"))
+
+
 # 5. Warnings: versions to bump -------------------------------------------------------------------
 def value_at(ref, path, pattern):
     text = git("show", f"{ref}:{path}") if ref else (ROOT / path).read_text() if (ROOT / path).exists() else None
@@ -322,6 +332,7 @@ def main():
     check_copies()
     check_learn(changed)
     check_kakan()
+    check_karta()
     check_versions(base, changed)
     for w in warnings:
         print(("::warning::" if GH else "VARNING: ") + w)

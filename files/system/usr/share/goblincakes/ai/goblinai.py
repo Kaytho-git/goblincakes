@@ -2433,6 +2433,12 @@ def sorted_answer(messages, project=None, choice=""):
         service = "Notisen · kollad direkt" + (f", {model} förklarade byggloggen" if found.get("explained") else "")
         return {**found, "service": service, "tools": [("notis", found["notice"])],
                 "done": [("notis", found["notice"], found["answer"])]}
+    if kind == "dator":  # steg 3: the computer's health, a fault card – checked by the code (felkoll.py)
+        what = "Datorn" if found["check"] == "halsa" else found["check"].replace("kort_", "Felkortet ").replace(
+            "recorder", "GoblinRecorder").replace("discord", "Discord")
+        service = f"{what} · kollat direkt" + (f", {model} förklarade programmen" if found.get("explained") else "")
+        return {**found, "service": service, "tools": [("felkoll", found["check"])],
+                "done": [("felkoll", found["check"], found["answer"])]}
     line = {"kalender_visa": "kalender visa", "paminnelser": "påminnelser"}.get(kind, "")
     return {**found, "service": SORTED_SERVICE[kind].format(model=model or "AI:n"),
             "tools": [("skrivbord", line)] if line else [], "done": [("skrivbord", line, found["answer"])] if line else []}
@@ -2745,6 +2751,15 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
     question = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
     # gemma4 wrote "~/ .config/goblincakes/recorder.json" (25 Oct) – a path with a space isn't a link
     answer = re.sub(r"(?<![\w/])~/[ \t]+(?=\.?[\w-]+/)", "~/", answer)
+    if isinstance(question, str) and not question.startswith(OWN_TURNS) and not laga_on(messages):
+        try:  # steg 3 (16 Dec): a fault question's known solutions on top, written by the code (felkoll.py)
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import felkoll  # noqa: PLC0415
+            known = felkoll.known_before(question)
+            if known:
+                answer = known + "\n\n" + answer
+        except Exception:  # noqa: BLE001
+            pass
     return no_unasked_report(answer, question), service
 
 

@@ -11,7 +11,8 @@ itself, and Kakan never writes a fact about them.
                               the local model, with a locked answer form (JSON schema, ~700 tokens, ~1 s)
     handle(question, …)     → {"answer", "service", "kind", "secs"} or None = the old way (ask() as before)
 
-Everything that isn't one of the four kinds goes the old way, unchanged. Each sorting is logged on this computer
+Before the sorting: a dashboard notice (steg 2, notiser.py) and the computer's health or a fault with a card (steg 3,
+felkoll.py). Everything that isn't one of the kinds goes the old way, unchanged. Each sorting is logged on this computer
 only (sortering.jsonl, the last KEEP lines) – what kind, how long, which way – to measure the rebuild.
 Tried: tools/kakan-prov.py (the fixed everyday questions, before/after) and `python3 sortera.py prov` (the patterns
 on the user's old questions, no model).
@@ -374,6 +375,15 @@ def handle(question, model=None, conversation="", before=""):
              "sort": f"notis_{got['kind']}" if got else "notis", "hur": "mönster", "väg": "ny" if got else "gamla",
              "sek": secs})
         return {"answer": got["answer"], "kind": "notis", "notice": got["kind"], "explained": got["explained"],
+                "secs": secs} if got else None
+    import felkoll  # noqa: PLC0415 – steg 3: the computer's health and the fault cards (Discord, GoblinRecorder)
+    check = felkoll.kind(question)
+    if check:
+        got = felkoll.handle(question, model)
+        secs = round(time.time() - started, 2)
+        log({"t": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "q": question[:200], "sort": check, "hur": "mönster",
+             "väg": "ny" if got else "gamla", "sek": secs})
+        return {"answer": got["answer"], "kind": "dator", "check": got["kind"], "explained": got["explained"],
                 "secs": secs} if got else None
     try:
         again = follow_up(question, before)

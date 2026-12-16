@@ -7,7 +7,7 @@ time, right/wrong and made up, checked against the calendar and the reminders, n
 
 Runs on COPIES: the calendar file and Kakan's vakt.json are copied to a temp folder and the code is pointed there,
 so nothing is added to the real calendar and no reminder goes off. The Ångra log and omtag.jsonl aren't written.
-Each question is a new chat, except the last two: they come after the first turns of two of the user's own
+Each question is a new chat, except two: they come after the first turns of two of the user's own
 chats (read from ~/.local/share/goblincakes/ai/<id>.json on this computer, skipped where they don't exist). Uses the local AI the way the window does (gemma4 takes ~1–2 min a
 question – say so to the user before). The result: ~/.local/share/goblincakes/kakan-prov/<datum>-<namn>.json and a
 table on stdout.
@@ -181,6 +181,57 @@ def notice_questions():
     return out
 
 
+def computer_questions():
+    """[(question, check)] steg 3 (16 Dec): the computer's health and the two fault cards – what is right is read from
+    the computer when the prov runs (crashes, Discord running, GoblinRecorder's service), nothing changed."""
+    import subprocess  # noqa: PLC0415
+    import systools  # noqa: PLC0415
+    crashed = {c["name"].lower() for c in systools.crashes()}
+    today = dt.date.today()
+    recent = {((today - dt.timedelta(days=d)).day, MONTHS[(today - dt.timedelta(days=d)).month - 1]) for d in range(8)}
+
+    def old_dates(answer):
+        return sorted(f"{d} {m}" for d, m in {(int(d), m.lower()[:3]) for d, m in DAY_MONTH.findall(answer)} - recent)
+
+    def health(answer, _):
+        low = answer.lower()
+        wrong = old_dates(answer)
+        denied = bool(crashed) and bool(re.search(r"\binga krascher\b|\binte kraschat\b", low))
+        right = (any(n in low for n in crashed) if crashed else bool(re.search(r"inga krascher", low))) and not denied
+        made = bool(wrong) or denied
+        return right and not made, made, ("påhittat: " + ", ".join(wrong) if wrong else "sa inga krascher" if denied
+                                          else "" if right else "nämnde inte krascherna (" + ", ".join(sorted(crashed)) + ")")
+
+    running = subprocess.run(["pgrep", "-f", r"discord-app/discord|discord-phoenix|/app-[0-9.]+/Discord"],
+                             capture_output=True).returncode == 0
+
+    def discord(answer, _):
+        said_running = bool(re.search(r"\bkör(?:s)?\b(?! inte)|\bigång\b|\bär (?:startad|öppen)\b", answer, re.I))
+        said_not = bool(re.search(r"\bkör inte\b|\binte igång\b|\binte installerat\b", answer, re.I))
+        wrong = old_dates(answer)
+        made = bool(wrong) or (running and said_not and not said_running)
+        right = (said_running if running else said_not) and not made
+        return right, made, ("påhittat: " + ", ".join(wrong) if wrong else "" if right else
+                             f"sa inte att Discord {'kör' if running else 'inte kör'}")
+
+    active = subprocess.run(["systemctl", "--user", "is-active", "goblincakes-recorder"], capture_output=True,
+                            text=True).stdout.strip() == "active"
+
+    def recorder(answer, _):
+        said_on = bool(re.search(r"\btjänsten\b[^.\n]{0,40}\b(?:kör|igång|aktiv)|\b(?:påslaget|är på)\b", answer, re.I))
+        said_off = bool(re.search(r"\b(?:tjänsten|goblinrecorder)\b[^.\n]{0,30}\b(?:är av|avslag\w*|stoppad|inte igång|"
+                                  r"kör inte)", answer, re.I))
+        wrong = old_dates(answer)
+        made = bool(wrong) or (active and said_off)
+        right = (said_on if active else said_off) and not made
+        return right, made, ("påhittat: " + ", ".join(wrong) if wrong else "sa att tjänsten är av" if made else
+                             "" if right else f"sa inte att tjänsten {'kör' if active else 'är av'}")
+
+    return [("Något fel på min dator idag Kakan?", health, "notis"),
+            ("Discord startar inte", discord, "notis"),
+            ("GoblinRecorder spelar inte in min raid", recorder, "notis")]
+
+
 def calendar_ts(text):
     import calendar  # noqa: PLC0415
     try:
@@ -240,6 +291,7 @@ def run(only, name, times=1, old_way=False):
          "20261216-183657", 2),
     ]
     questions += notice_questions()
+    questions += computer_questions()
     if old_way:  # the old way, for the before numbers: the sorting off
         goblinai.sorted_answer = lambda *a, **k: None
     results = []

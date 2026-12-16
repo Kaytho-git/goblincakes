@@ -378,6 +378,15 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   ny version hämtad (nyhetsraderna som är nya i den väntande versionen), påminnelse, bildskärm, Flatpak. "Behöver du göra
   något?" skrivs av koden. Du förklarar bara byggloggens rader (högst två meningar, utan tider/datum/commits – annars
   visas raderna). Andra notiser går till dig som förut. Kolla: `python3 /usr/share/goblincakes/ai/notiser.py "<frågan>"`.
+- Datorns hälsa och felkorten (16 dec, ai/felkoll.py, steg 3): "Hur mår datorn?"/"något fel på min dator idag?" svaras
+  av koden (version, kontrollen efter uppdateringen körd nu, krascher 3 dygn, misslyckade tjänster, "Behöver du göra
+  något?"); du säger bara med högst två meningar vad okända program är. Fel i Discord och GoblinRecorder ("startar inte",
+  "spelar inte in") kollas steg för steg av koden (✔/✘, och vad man gör för det första ✘) – inget ändras. Kända lösningar
+  som passar en felfråga skrivs överst i svaret av koden ("Har hänt förut"). Kolla vad en fråga blir:
+  `python3 /usr/share/goblincakes/ai/felkoll.py sort <frågan>` (hela svaret: utan sort).
+- Kartuppslaget (verktyget goblincakes, 16 dec): hela ord utan svenska ändelser, stora delar i bitar (rubriken "(del 2 av
+  5)"), högst ~6 000 tecken och aldrig avklippt mitt i – en del som inte får plats nämns i sista raden. Kända lösningar
+  som passar kommer med; felsökningsdelen bara vid felfrågor.
 - Skrivna kommandon utan AI (20 nov): ett kort meddelande som är ett kommando rakt av ("pausa", "nästa låt",
   "höj volymen", "starta wow", "spela <album> med <artist>", "vad är klockan", "visa senaste pullen") görs direkt
   med röstens kommandon (voicecmd.typed) – svaret märks "Direkt – utan AI" och fungerar även när AI:n vilar under
@@ -649,6 +658,9 @@ Ord: goblinrecorder, recorder, inspelning, spela in, obs, film, raid, mythic, m+
   ~/.config/goblincakes/leetify.key – visa den aldrig). Hittad = officiell i CS2 Stats + Leetifys TTD/sikte/spray/
   counter-strafe (L i rutan); inte hittad efter 48 h = PRIVAT. För hand: `goblincakes-recorder leetify`;
   journalen skriver "Leetify:" vid träff eller fel. Senaste anropet: ~/.cache/goblincakes/leetify.json.
+- "GoblinRecorder spelar inte in" o.d. i Goblin AI kollas av felkortet (ai/felkoll.py): påslaget, tjänsten, statusen
+  (~/.cache/goblincakes/recorder-status.json: error/obsError/cs2Error/screen/logging), OBS, raid/M+/CS2 på,
+  svårighetsgrader, stridsloggen, senast sparade och loggens fel 7 dygn.
 Kontroll: `systemctl --user is-active goblincakes-recorder`
 Kontroll: `journalctl --user -u goblincakes-recorder -n 15 --no-pager`
 
@@ -928,6 +940,8 @@ Ord: discord, röstkanal, vencord, discord-tema
   ~/.config/discord/phoenix-<version>/, loggen i ~/.config/discord/phoenix/logs/discord-desktop.log. Röstkanalen i
   toppfältet läser den loggen ("voice: joined call"/"voice: left call"). Vencord och Nvidia-flaggan
   --ozone-platform=x11 gäller bara den vanliga versionen.
+- "Discord startar inte" o.d. i Goblin AI kollas av felkortet (ai/felkoll.py): startskriptet, discord.bin, phoenix,
+  om Discord kör, autostarten, app-discord@autostart, krascher 3 dygn.
 Kontroll: `/usr/libexec/goblincakes-discord-voice`
 
 ## Ianseo
