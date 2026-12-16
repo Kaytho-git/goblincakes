@@ -12,6 +12,9 @@ Item {
     // Klassisk: a sideways swipe that the row cannot take (at its end) changes the view, as over the rest of the
     // window – its WheelHandler does not get the wheel once the row's handler has had it
     property bool passSideways: false
+    // "Inga program är öppna" when the row is empty – v2 sets false: its row is as wide as its chips (0 when
+    // empty), so the text ran in under Byggen (16 Dec, the user chose no text in v2, as before the arrows)
+    property bool showEmpty: true
     readonly property real contentWidth: list.contentWidth   // MainV2 sizes the row after it
     readonly property bool overflow: list.contentWidth > openList.width + 1
     readonly property int arrowW: 28
@@ -145,7 +148,7 @@ Item {
     }
     Text {
         anchors.verticalCenter: parent.verticalCenter
-        visible: openList.win.windows.length === 0
+        visible: openList.showEmpty && openList.win.windows.length === 0
         text: "Inga program är öppna"
         color: "#5C6880"
         font.family: "IBM Plex Sans"

@@ -330,6 +330,7 @@ DashWindow {
             id: openList
             win: dash
             menuLayer: zoomer.layer
+            showEmpty: false
             anchors { right: buildButton.left; rightMargin: buildButton.visible ? 16 : 0; verticalCenter: parent.verticalCenter }
             width: Math.min(contentWidth, topBar.width * 0.5)
             height: 44
