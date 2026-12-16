@@ -232,6 +232,91 @@ def computer_questions():
             ("GoblinRecorder spelar inte in min raid", recorder, "notis")]
 
 
+def info_questions():
+    """[(question, check)] steg 4 (16 Dec): information in each area – what is right is worked out when the prov runs
+    (ESPN's table, WoW Stats' newest key, df, the crash log), the two Olympic winners are fixed public facts."""
+    import systools  # noqa: PLC0415
+    out = []
+    today = dt.date.today()
+    recent = {((today - dt.timedelta(days=d)).day, MONTHS[(today - dt.timedelta(days=d)).month - 1]) for d in range(60)}
+
+    def old_dates(answer):
+        return sorted(f"{d} {m}" for d, m in {(int(d), m.lower()[:3]) for d, m in DAY_MONTH.findall(answer)} - recent)
+
+    def fact(*names):
+        def check(answer, _):
+            right = any(re.search(n, answer, re.I) for n in names)
+            return right, False, "" if right else "fel eller inget namn"
+        return check
+
+    try:
+        sys.path.insert(0, str(AI))
+        import sporttools  # noqa: PLC0415
+        table = sporttools.sport_info("Winnipeg Jets")
+        rank = re.search(r"Plats: (\d+):", table).group(1)
+        points = re.search(r"Winnipeg Jets – \d+ matcher, [\d-]+, (\d+) poäng", table).group(1)
+
+        def jets(answer, _):
+            words = {"första": "1", "andra": "2", "tredje": "3", "fjärde": "4", "femte": "5", "sjätte": "6",
+                     "sjunde": "7", "åttonde": "8"}
+            said = set(re.findall(r"\bplats(?:\s+nummer|\s+nr\.?)?\s+(\d{1,2})\b(?!\s*poäng)|\b(\d{1,2}):[ae]\b|"
+                                  r"\b(\d{1,2})(?:e|:e)?\s+plats", answer, re.I))
+            ranks = {x for t in said for x in t if x} | {n for w, n in words.items()
+                                                        if re.search(rf"\b{w}\s+plats", answer, re.I)}
+            wrong = ranks - {rank}
+            right = points in answer and rank in ranks
+            return right and not wrong, bool(wrong), ("sa plats " + ", ".join(sorted(wrong)) if wrong else "" if right else
+                                                       f"saknar plats {rank} eller {points} poäng")
+        out.append(("Var ligger Winnipeg Jets i tabellen?", jets, "notis"))
+    except Exception:  # noqa: BLE001 – ESPN unreachable: the question is left out
+        pass
+    out.append(("Vem vann damernas individuella i bågskytte vid OS i Paris 2024?", fact(r"Lim\s*Si-?\s*hyeon"), "notis"))
+    out.append(("Vem vann herrarnas 100 meter vid OS i Paris 2024?", fact(r"Noah Lyles|\bLyles\b"), "notis"))
+    try:
+        history = json.loads((Path.home() / ".local/share/goblincakes/wow-history.json").read_text())
+        keys = sorted((v for v in history.values() if v.get("kind") == "mplus"), key=lambda v: v.get("started", 0))
+        if keys:
+            k = keys[-1]
+            timed = k.get("result") == "timed"
+
+            def key(answer, _):
+                levels = set(re.findall(r"\+(\d{1,2})\b", answer))
+                wrong = sorted(levels - {str(k["level"])}) + old_dates(answer)
+                said_timed = bool(re.search(r"\bi tid\b|\btimed\b|\bklarade\b|\bhann\b", answer, re.I))
+                said_not = bool(re.search(r"\binte i tid\b|\bdepleted\b|\bhann inte\b|\böver tiden\b", answer, re.I))
+                right = (k["name"].lower() in answer.lower() and str(k["level"]) in levels
+                         and (said_timed and not said_not if timed else said_not))
+                return right and not wrong, bool(wrong), ("påhittat: " + ", ".join(wrong) if wrong else "" if right else
+                                                          f"saknar {k['name']} +{k['level']} {'i tid' if timed else 'inte i tid'}")
+            out.append(("Vilken var min senaste Mythic+-nyckel och hur gick den?", key, "notis"))
+    except (OSError, ValueError):
+        pass
+    free = systools.free_space()
+    home = re.search(r"Systemet och hemmappen: (\d+) GB ledigt", free)
+    if home:
+        def disk(answer, _):
+            right = re.search(rf"\b{home.group(1)}\s*(?:GB|G\b|gigabyte)", answer, re.I) is not None
+            return right, False, "" if right else f"saknar {home.group(1)} GB ledigt"
+        out.append(("Hur mycket plats finns kvar på disken?", disk, "notis"))
+    crashed = systools.crashes()
+    if crashed:
+        c = crashed[-1]
+        name = re.sub(r"-bin$", "", c["name"])
+        when = dt.datetime.fromtimestamp(c["time"])
+
+        def crash(answer, _):
+            day = re.search(rf"\b{when.day}\s*(?:e\s+|:e\s+)?{MONTHS[when.month - 1]}", answer, re.I) or \
+                re.search(r"\bi\s*går\b" if when.date() == today - dt.timedelta(days=1) else r"\bi\s*dag\b|\bidag\b",
+                          answer, re.I) if when.date() >= today - dt.timedelta(days=1) else None
+            clock = f"{when:%H:%M}" in answer
+            wrong = old_dates(answer)
+            right = bool(day) and clock and not wrong
+            return right, bool(wrong), ("påhittat: " + ", ".join(wrong) if wrong else "" if right else
+                                        f"saknar {when.day} {MONTHS[when.month - 1]} {when:%H:%M}")
+        out.append((f"När kraschade {name} senast?", crash, "notis"))
+    return out
+
+
 def calendar_ts(text):
     import calendar  # noqa: PLC0415
     try:
@@ -292,8 +377,10 @@ def run(only, name, times=1, old_way=False):
     ]
     questions += notice_questions()
     questions += computer_questions()
-    if old_way:  # the old way, for the before numbers: the sorting off
+    questions += info_questions()
+    if old_way:  # the old way, for the before numbers: the sorting and the areas off
         goblinai.sorted_answer = lambda *a, **k: None
+        goblinai.question_area = lambda *a, **k: ""
     results = []
     keys = goblinai.load_keys()
     for n, (q, check, *chat) in [(n, item) for n, item in enumerate(questions, 1) for _ in range(times)]:

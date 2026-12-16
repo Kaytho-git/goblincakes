@@ -384,6 +384,12 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   "spelar inte in") kollas steg för steg av koden (✔/✘, och vad man gör för det första ✘) – inget ändras. Kända lösningar
   som passar en felfråga skrivs överst i svaret av koden ("Har hänt förut"). Kolla vad en fråga blir:
   `python3 /usr/share/goblincakes/ai/felkoll.py sort <frågan>` (hela svaret: utan sort).
+- Områden (16 dec, ai/omraden.py, steg 4): när lokala AI:n svarar sorterar koden frågan till WoW, sport, nätet eller
+  datorn (mönster; flera eller inget = som förut). Du får då en kortare instruktion och bara områdets verktyg (WoW:
+  warcraftlogs, wowstats, wowfel, wowapi, läsverktygen, byt; sport: sport, sök, läs sida; nätet: sök, läs sida, wiki,
+  kunskap; datorn: läsverktygen, systemfel, kartan, byggstatus, lagg, byt). Tjänsteraden slutar då med "· område X".
+  En kort följdfråga utan eget område får förra frågans. Saknas ett verktyg du behöver: säg det – användaren kan
+  fråga igen med fler ord. Kolla: `python3 /usr/share/goblincakes/ai/omraden.py <fråga>`.
 - Kartuppslaget (verktyget goblincakes, 16 dec): hela ord utan svenska ändelser, stora delar i bitar (rubriken "(del 2 av
   5)"), högst ~6 000 tecken och aldrig avklippt mitt i – en del som inte får plats nämns i sista raden. Kända lösningar
   som passar kommer med; felsökningsdelen bara vid felfrågor.

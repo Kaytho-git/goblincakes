@@ -2,7 +2,8 @@
 """Kartuppslagets prov (steg 3 av Kakans ombyggnad, 16 dec 2026) – no model, nothing run: does a question find the
 right part of karta.md (knowledge.ranked/pieces), and does felkoll sort the computer questions right? Before 16 Dec
 "GoblinRecorder spelar inte in" found the Goblin AI part and "ljudet är borta" the dashboard. Runs in tools/check.py
-(and first in the build). A new question the lookup missed = a new line here.
+(and first in the build). A new question the lookup missed = a new line here. Steg 4: omraden.area on the user's kinds
+of questions (AREAS), follow-ups included.
 
     python3 tools/karta-prov.py
 """
@@ -14,6 +15,7 @@ sys.path.insert(0, str(AI))
 
 import felkoll  # noqa: E402
 import knowledge  # noqa: E402
+import omraden  # noqa: E402
 
 # question → the part (title start) that must come first
 LOOKUP = [
@@ -56,6 +58,33 @@ SORTING = [
 ]
 
 
+# questions (a follow-up: the questions before it, oldest first) → omraden.area ("" = the whole package as before)
+AREAS = [
+    (["Hur gick det för Frölunda igår?"], "sport"),
+    (["Winnipeg Jets blir svåra att slå, kan du kolla upp vart dom ligger i tabbelen?"], "sport"),
+    (["Kan jag få den totala ställningen, inte uppdelat i divisions?"], "sport"),
+    (["Varför dog vi på Ula'tek?"], "wow"),
+    (["Varför dog vi på Ula'tek?", "Vem tog mest skada?"], "wow"),
+    (["Kan du ge mig analys på Altar of Fangs +17?"], "wow"),
+    (["Laga mitt WoW-tillägg gear"], "wow"),
+    (["Vilken var min senaste Mythic+-nyckel och hur gick den?"], "wow"),
+    (["Vem vann damernas individuella i bågskytte vid OS i Paris 2024?"], "natet"),
+    (["Är Leo Carlsson skadad?"], "natet"),
+    (["vad blir det för väder imorgon i Mjölby?"], "natet"),
+    (["Kan du kolla upp när norges huvudstad Oslo grundades åt mig?"], "natet"),
+    (["läs hela journalen från igår kväll – när kraschade Discord?"], "datorn"),
+    (["Hur mycket plats finns kvar på disken?"], "datorn"),
+    (["Vad finns i mappen Bilder?"], "datorn"),
+    (["Hej Kakan!"], ""),
+    (["spela lite musik"], ""),
+    (["Rita en katt"], ""),
+    (["uppdatera tilläggen"], ""),
+    (["Kom ihåg att jag gillar kaffe"], ""),
+    (["Hur funkar en Linux Kernel?"], ""),
+    (["/laga"], ""),
+]
+
+
 def main():
     parts = knowledge.sections((AI / "karta.md").read_text())
     pieces = knowledge.pieces(parts)
@@ -68,10 +97,18 @@ def main():
         got = felkoll.kind(question)
         if got != want:
             wrong.append(f"\"{question}\" sorteras som {got or 'gamla vägen'} (ska vara {want or 'gamla vägen'})")
+    for said, want in AREAS:
+        msgs = []
+        for q in said:
+            msgs += [{"role": "user", "content": q}, {"role": "assistant", "content": "…"}]
+        got = omraden.area(msgs[:-1])
+        if got != want:
+            wrong.append(f"\"{said[-1]}\" får området {got or 'som förut'} (ska vara {want or 'som förut'})")
     for line in wrong:
         print("FEL: " + line)
     print(f"kartuppslaget {len(LOOKUP) - sum('→' in w for w in wrong)}/{len(LOOKUP)}, "
-          f"sorteringen {len(SORTING) - sum('sorteras' in w for w in wrong)}/{len(SORTING)}")
+          f"sorteringen {len(SORTING) - sum('sorteras' in w for w in wrong)}/{len(SORTING)}, "
+          f"områdena {len(AREAS) - sum('området' in w for w in wrong)}/{len(AREAS)}")
     return 1 if wrong else 0
 
 

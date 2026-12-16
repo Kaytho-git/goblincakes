@@ -2615,6 +2615,7 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
     LAST.tools, LAST.steps, LAST.done, LAST.cards, LAST.card_spans, LAST.cut_short = [], None, [], [], [], False
     LAST.sources, LAST.knowledge_card, LAST.remembered, LAST.earlier_sources = [], "", [], []  # kunskapsminnet (18 Nov)
     LAST.memory_moved = LAST.kunskap_on = False  # sent from ```minne to the kunskap card; the card offered (24 Nov)
+    LAST.area = ""  # steg 4 (16 Dec): the question's area – a short instruction and only its tools (omraden.py)
     messages = plan_chat(laga_chat(messages))  # /laga: she sees only the repair, not the hunt before it; /planering: the step
     LAST.laga = laga_on(messages)
     LAST.stop = steps.stop if steps else None  # request() closes the local AI's connection on STOPP
@@ -2642,6 +2643,10 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
         return found["answer"], found["service"]
     messages = [{**m, "content": m["content"].replace("\n\n" + FROM_MEMORY, "")}
                 if m["role"] == "assistant" and isinstance(m.get("content"), str) else m for m in messages]
+    area = question_area(messages, project, choice)
+    if area:  # steg 4: the area's instruction instead of the whole one (the window keeps the whole in the chat)
+        LAST.area = area
+        messages = [{**messages[0], "content": omraden().prompt(area)}] + messages[1:]
     try:
         # Before the tool notes are added: they move with the latest answers, and the summary's key is the old messages
         messages = with_summary(messages, keys, project, choice, steps)
@@ -2760,6 +2765,8 @@ def ask(messages, keys, status=None, notice=None, project=None, choice="", steps
                 answer = known + "\n\n" + answer
         except Exception:  # noqa: BLE001
             pass
+    if getattr(LAST, "area", ""):
+        service += f" · område {omraden().NAMES[LAST.area]}"
     return no_unasked_report(answer, question), service
 
 
@@ -3926,7 +3933,30 @@ def question_tools(keys, project, messages):
     tools = tools_for(keys, project, messages)
     if "byt" in tools and (not change_allowed(messages) or failed_card(messages)):
         tools.pop("byt")  # A: no change asked for (or the last one failed) – no change cards to make
+    area = getattr(LAST, "area", "")
+    if area:  # steg 4: only the area's tools (LAST is per thread – warm_up's own thread keeps them all)
+        tools = {w: t for w, t in tools.items() if w in omraden().TOOLS[area]}
     return tools
+
+
+def omraden():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import omraden as module  # noqa: PLC0415
+    return module
+
+
+def question_area(messages, project=None, choice=""):
+    """Steg 4 (16 Dec): the area of a question the local AI answers – "" = the whole instruction and every tool, as
+    before (unsure, a cloud service, a project with its own instruction, pictures, /laga, the buttons under an answer)."""
+    last = messages[-1] if messages else {}
+    if (not messages or messages[0].get("role") != "system" or has_images(messages) or only_tools(messages)
+            or any(last.get(k) for k in ("search", "rewrite", "laga", "plan", "images"))
+            or (project and project_prompt(project).strip()) or not local_answerer(messages, project, choice)):
+        return ""
+    try:
+        return omraden().area(messages)
+    except Exception:  # noqa: BLE001 – as before
+        return ""
 
 
 def _ask(messages, keys, status=None, notice=None, project=None, choice="", steps=None, ack=None):
