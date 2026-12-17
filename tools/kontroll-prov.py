@@ -50,6 +50,17 @@ def fake_request(provider, key, path, body=None, timeout=90):
 g.local_models = fake_local_models
 g.start_local = lambda: False
 g.request = fake_request
+
+
+
+# ESPN as if it answered nothing (17 Dec, the user: "kör ESPN också"): own_data_question looks for team names in every
+# question (sporttools.find_teams → teams() asks ESPN for 13 leagues) – the check must not use the net. No teams =
+# what the cases expect (none of them names a team).
+def fake_espn(path):
+    raise OSError("provet: inget nät")
+
+
+g.sport_tools().get = fake_espn
 REAL_TOOLS = g.question_tools
 ROUNDS = g.CHECK_ROUNDS
 
