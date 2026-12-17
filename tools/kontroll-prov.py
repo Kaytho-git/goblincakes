@@ -28,6 +28,28 @@ sys.path.insert(0, str(AI))
 import goblinai as g  # noqa: E402
 
 REAL_SYS = g.sys_tools()
+REAL_REQUEST = g.request
+
+
+# Ollama as if it were there (17 Dec): the sorter (sortera.py, via sorted_answer) asks for the local models and the
+# everyday model first – without Ollama (GitHub's build, a cloud session) start_local waited 30 s per question
+# (4 min 40 s of the check's 5), and on the user's computer the real model was asked and Ollama started if stopped.
+# A model is there and sorts every question as "annat" (no calendar/reminder) – the old way, as the cases expect.
+def fake_local_models(messages, project=None):
+    return ["provmodell"]
+
+
+def fake_request(provider, key, path, body=None, timeout=90):
+    if provider.get("local"):
+        if (body or {}).get("response_format"):
+            return {"choices": [{"message": {"content": '{"sort": "annat"}'}}]}
+        raise g.ServiceError("provet: ingen riktig modell")
+    return REAL_REQUEST(provider, key, path, body, timeout)
+
+
+g.local_models = fake_local_models
+g.start_local = lambda: False
+g.request = fake_request
 REAL_TOOLS = g.question_tools
 ROUNDS = g.CHECK_ROUNDS
 
