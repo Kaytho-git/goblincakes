@@ -63,6 +63,11 @@ DashWindow {
     readonly property bool localPage: page === "oversikt" || page === "spelas" || page === "wow" || page.indexOf("guide:") === 0
     readonly property bool hasAi: !!installed.ai
     property bool buildsOpen: false    // the box behind the build button
+    // The search as a button (17 Dec, the user: "en search expand knapp istället för att få mer yta"): folded in
+    // to the magnifier until it is pressed or something is typed; Esc or an emptied field folds it again. The room
+    // goes to the open programs.
+    property bool searchOpen: false
+    readonly property bool searchShown: searchOpen || search.text !== ""
     query: search.text
     claudeWanted: visible && (page === "oversikt" ? hasAi : !localPage && mid === "claude")
 
@@ -90,6 +95,8 @@ DashWindow {
             buildsOpen = false;
         else if (search.text !== "")
             search.text = "";
+        else if (searchOpen)
+            searchOpen = false;
         else if (page !== "oversikt")
             page = "oversikt";
         else
@@ -102,6 +109,7 @@ DashWindow {
         if (visible) {
             page = "oversikt";
             search.text = "";
+            searchOpen = false;
             search.forceActiveFocus();
         }
     }
@@ -285,44 +293,81 @@ DashWindow {
             height: 26
             sourceSize: Qt.size(64, 64)
         }
-        Text {
-            id: prompt
-            anchors { left: topLogo.right; leftMargin: 16 }
-            anchors.verticalCenter: parent.verticalCenter
-            text: "❯"
-            color: accent.text
-            font.family: "IBM Plex Mono"
-            font.pixelSize: 18
-        }
-        TextInput {
-            id: search
-            anchors { left: prompt.right; leftMargin: 12; right: openList.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
-            focus: true
+        // The search: the magnifier as a button (as Byggen: a faint fill, the accent line under the mouse); pressed
+        // or typed into it folds out to the field. The field always has the focus, so typing anywhere still searches.
+        Item {
+            id: searchBox
+            readonly property bool moving: typeof look !== "undefined" && !!look && look.motion === true
+            anchors { left: topLogo.right; leftMargin: 16; verticalCenter: parent.verticalCenter }
+            width: win.searchShown ? Math.round(Math.min(420, Math.max(280, topBar.width * 0.3))) : 36
+            height: 36
             clip: true
-            color: "#E6ECF5"
-            selectionColor: accent.color
-            selectedTextColor: accent.on
-            font.family: "IBM Plex Sans"
-            font.pixelSize: 18
-            onTextChanged: if (text !== "" && win.page !== "apps") win.go("apps")
-            Keys.onEscapePressed: win.back()
-            Keys.onReturnPressed: if (win.page === "apps" && win.shown.length > 0) backend.launch(win.shown[win.sel].path)
-            Keys.onEnterPressed: if (win.page === "apps" && win.shown.length > 0) backend.launch(win.shown[win.sel].path)
-            Keys.onDownPressed: if (win.page === "apps") appsView.grid.step(appsView.grid.columns)
-            Keys.onUpPressed: if (win.page === "apps") appsView.grid.step(-appsView.grid.columns)
-            Keys.onRightPressed: event => {
-                if (win.page === "apps" && cursorPosition === text.length) appsView.grid.step(1);
-                else event.accepted = false;
+            Behavior on width { enabled: searchBox.moving; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Rectangle {
+                anchors.fill: parent
+                visible: !win.searchShown
+                color: Qt.rgba(0.9, 0.93, 0.96, searchArea.containsMouse ? 0.14 : 0.06)
+                Rectangle {
+                    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                    width: searchArea.containsMouse ? parent.width : 0
+                    height: 2
+                    visible: width > 0
+                    color: accent.color
+                }
             }
-            Keys.onLeftPressed: event => {
-                if (win.page === "apps" && text === "") appsView.grid.step(-1);
-                else event.accepted = false;
+            MouseArea {
+                id: searchArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: win.searchShown ? Qt.IBeamCursor : Qt.PointingHandCursor
+                onClicked: {
+                    win.searchOpen = true;
+                    search.forceActiveFocus();
+                }
             }
-            Text {
-                visible: search.text === ""
-                text: "Skriv för att söka bland programmen"
-                color: "#5C6880"
-                font: search.font
+            Glyph {
+                id: searchGlyph
+                x: 6
+                anchors.verticalCenter: parent.verticalCenter
+                path: "M10 3.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13 M15 15 L20.5 20.5"
+                stroke: win.searchShown ? accent.text : (searchArea.containsMouse ? "#E6ECF5" : "#C3CCDA")
+            }
+            TextInput {
+                id: search
+                anchors { left: searchGlyph.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
+                // folded in it is clipped away but keeps the focus (it stays visible: a hidden item cannot have it)
+                focus: true
+                clip: true
+                color: "#E6ECF5"
+                selectionColor: accent.color
+                selectedTextColor: accent.on
+                font.family: "IBM Plex Sans"
+                font.pixelSize: 18
+                onTextChanged: {
+                    if (text !== "" && win.page !== "apps")
+                        win.go("apps");
+                    if (text === "")
+                        win.searchOpen = false;   // an emptied field folds in again
+                }
+                Keys.onEscapePressed: win.back()
+                Keys.onReturnPressed: if (win.page === "apps" && win.shown.length > 0) backend.launch(win.shown[win.sel].path)
+                Keys.onEnterPressed: if (win.page === "apps" && win.shown.length > 0) backend.launch(win.shown[win.sel].path)
+                Keys.onDownPressed: if (win.page === "apps") appsView.grid.step(appsView.grid.columns)
+                Keys.onUpPressed: if (win.page === "apps") appsView.grid.step(-appsView.grid.columns)
+                Keys.onRightPressed: event => {
+                    if (win.page === "apps" && cursorPosition === text.length) appsView.grid.step(1);
+                    else event.accepted = false;
+                }
+                Keys.onLeftPressed: event => {
+                    if (win.page === "apps" && text === "") appsView.grid.step(-1);
+                    else event.accepted = false;
+                }
+                Text {
+                    visible: search.text === ""
+                    text: "Skriv för att söka bland programmen"
+                    color: "#5C6880"
+                    font: search.font
+                }
             }
         }
         // The open programs (parts/OpenList.qml, as Klassisk): press = to it, right-click = Växla till / Stäng
@@ -331,8 +376,9 @@ DashWindow {
             win: dash
             menuLayer: zoomer.layer
             showEmpty: false
-            anchors { right: buildButton.left; rightMargin: buildButton.visible ? 16 : 0; verticalCenter: parent.verticalCenter }
-            width: Math.min(contentWidth, topBar.width * 0.5)
+            anchors { right: buildButton.left; rightMargin: buildButton.visible ? 16 : 24; verticalCenter: parent.verticalCenter }
+            // all the room from the search button to Byggen (the search folds in to give it – 17 Dec)
+            width: Math.max(0, Math.min(contentWidth, buildButton.x - anchors.rightMargin - (searchBox.x + searchBox.width + 24)))
             height: 44
         }
         // BYGGEN (only with GitHub): the latest build's colour – green, yellow while it runs, red – press = the box
