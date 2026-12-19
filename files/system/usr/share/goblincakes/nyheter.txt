@@ -1,3 +1,4 @@
+2026-12-19  Barnläget: ett spel från RetroDECK stängs nu med ett enda tryck på Esc, och man kommer direkt tillbaka till barnläget. På handkontrollen räcker det nu att trycka Start+Select en gång.
 2026-12-17  Dashboard (v2): sökraden högst upp är nu en liten sökknapp med ett förstoringsglas, så de öppna programmen får mer plats. Klicka på den eller börja bara skriva så fälls sökrutan ut; Esc eller en tom ruta fäller ihop den igen.
 2026-12-16  Säger du hej till Kakan förbereder hon sig nu också för frågor om sport och saker i världen, så den första sådana frågan går fortare. Och hon blir inte längre ombedd att göra om ett svar när hon bara berättar vad hennes eget kommando visade.
 2026-12-16  Kakan svarar snabbare på frågor om WoW, sport, saker i världen och datorn när hon inte nyss har jobbat: hon får bara med sig det som hör till frågan i stället för allt hon kan, så hon kommer igång på ungefär halva tiden. Under svaret står vilket område det blev.

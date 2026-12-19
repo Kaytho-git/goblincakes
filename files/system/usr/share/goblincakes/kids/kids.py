@@ -283,7 +283,20 @@ ES_SYSTEMS = "retrodeck/components/es-de/share/es-de/resources/systems/linux/es_
 # Barnläge, the whole screen, and nothing saved into the parent's RetroArch settings
 RETRO_SETTINGS = {"kiosk_mode_enable": "true", "config_save_on_exit": "false", "video_fullscreen": "true",
                   "input_menu_toggle_gamepad_combo": "0", "input_menu_toggle": "nul",
-                  "input_quit_gamepad_combo": "4", "quit_press_twice": "true",
+                  "input_quit_gamepad_combo": "4", "quit_press_twice": "false",
+                  # 19 Dec (the user: hard for the son to leave a game): Esc alone quits, one press. Hotkeys then work
+                  # without Ctrl, so every other keyboard hotkey is off – RetroDECK has a, s, x on them, the same keys
+                  # as player 1's buttons (save/load state, screenshot would fire mid-game)
+                  "input_exit_emulator": "escape", "input_enable_hotkey": "nul",
+                  **{f"input_{k}": "nul" for k in (
+                      "ai_service", "cheat_index_minus", "cheat_index_plus", "cheat_toggle", "disk_next",
+                      "disk_prev", "disk_eject_toggle", "hold_fast_forward", "toggle_fast_forward", "load_state",
+                      "save_state", "movie_record_toggle", "netplay_host_toggle", "osk_toggle", "pause_toggle",
+                      "frame_advance", "recording_toggle", "streaming_toggle", "reset", "rewind", "screenshot",
+                      "send_debug_info", "state_slot_decrease", "state_slot_increase", "fps_toggle",
+                      "toggle_fullscreen", "audio_mute", "volume_up", "volume_down", "shader_next", "shader_prev",
+                      "shader_toggle", "grab_mouse_toggle", "game_focus_toggle", "overlay_next",
+                      "hold_slowmotion", "toggle_slowmotion", "close_content", "toggle_statistics")},
                   # 14 Nov: none of RetroArch's corner messages ("X-Box pad not configured …"). Its small first
                   # window (the user: "you have time to see RetroDECK's window") is hidden by kwin-on.js ("late") –
                   # video_window_show_decorations false did nothing on Wayland (tried)
