@@ -484,6 +484,12 @@ class Backend(QObject):
         self.job("quota", (lambda: self.test["quota"]) if "quota" in self.test
                  else lambda: dash.quota(refresh_after=fresh, wait=True))
 
+    @Slot()
+    def quotaNow(self):
+        """KVOT pressed (21 Dec): a fresh number at once, also while the background reading runs."""
+        if "quota" not in self.test:
+            self.job("quotaNow", lambda: dash.quota(wait=True, now=True), into="quota")
+
     def read_projects(self):
         self.job("projects", dash.projects)
         self.job("tools", dash.project_tools)

@@ -2708,7 +2708,12 @@ class Backend(QObject):
         return self._quota
 
     @Slot()
-    def refreshQuota(self):
+    def refreshQuotaNow(self):
+        """KVOT pressed (21 Dec, the user: "so I know if I can go on or not"): Claude's number at most a minute old."""
+        self.refreshQuota(now=True)
+
+    @Slot()
+    def refreshQuota(self, now=False):
         try:
             text = QUOTA_CACHE.read_text()
             data = json.loads(text)
@@ -2723,7 +2728,9 @@ class Backend(QObject):
             age = time.time() - float(data.get("updated") or 0)
         except (TypeError, ValueError, AttributeError):
             age = 1e9
-        if age > 120 and QUOTA_HELPER.exists() and getattr(self, "_quota_proc", None) is None:
+        if now and getattr(self, "_quota_proc", None) is not None:
+            self._quota_again = True   # a background reading is on its way: the fresh one after it
+        elif (now or age > 120) and QUOTA_HELPER.exists() and getattr(self, "_quota_proc", None) is None:
             proc = QProcess(self)
             proc.setStandardOutputFile(QProcess.nullDevice())
             proc.setStandardErrorFile(QProcess.nullDevice())
@@ -2732,10 +2739,13 @@ class Backend(QObject):
                 self._quota_proc = None
                 proc.deleteLater()
                 self.refreshQuota_read()
+                if getattr(self, "_quota_again", False):
+                    self._quota_again = False
+                    self.refreshQuota(now=True)
             proc.finished.connect(done)
             proc.errorOccurred.connect(lambda err: done() if err == QProcess.FailedToStart else None)
             self._quota_proc = proc
-            proc.start(str(QUOTA_HELPER), [])
+            proc.start(str(QUOTA_HELPER), ["--now"] if now else [])
             QTimer.singleShot(45000, lambda: proc.kill() if self._quota_proc is proc else None)
 
     def refreshQuota_read(self):

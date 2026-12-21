@@ -485,7 +485,7 @@ DashWindow {
                     MouseArea {   // the ring = KVOT's box with every window (parts/QuotaPanel.qml)
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: { backend.closeTray(); win.box = win.box === "kvot" ? "" : "kvot"; }
+                        onClicked: { backend.closeTray(); win.box = win.box === "kvot" ? "" : "kvot"; if (win.box === "kvot") backend.quotaNow(); }
                     }
                 }
                 Column {

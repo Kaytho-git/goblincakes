@@ -2330,7 +2330,7 @@ Window {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: { backend.refreshQuota(); quotaBox.visible = !quotaBox.visible; }
+                            onClicked: { if (!quotaBox.visible) backend.refreshQuotaNow(); quotaBox.visible = !quotaBox.visible; }
                         }
                     }
                 }
@@ -2495,7 +2495,7 @@ Window {
                     MouseArea {   // KVOT's box with every window
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: { backend.refreshQuota(); quotaBox.visible = !quotaBox.visible; }
+                        onClicked: { if (!quotaBox.visible) backend.refreshQuotaNow(); quotaBox.visible = !quotaBox.visible; }
                     }
                 }
                 Item { width: 6; height: 1 }

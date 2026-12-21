@@ -3,6 +3,7 @@
 quota widget in the top bar (org.goblincakes.quota).
 
     goblincakes-quota           fetch now, print one JSON line and save it in ~/.cache/goblincakes/quota.json
+    goblincakes-quota --now     the user pressed KVOT: Claude asked if the last question is over a minute old
     goblincakes-quota --cached  only print the saved file (nothing fetched)
 
 {"updated": epoch, "services": [{"id": "claude"|"codex", "name", "plan", "error", "source",
@@ -39,6 +40,7 @@ CODEX_HOME = Path(os.environ.get("CODEX_HOME", HOME / ".codex"))
 TIMEOUT = 10
 LOCK = CACHE.with_suffix(".lock")
 CLAUDE_EVERY = 290        # just under the top bar's 5 minutes
+CLAUDE_NOW = 60           # --now; a pause (429) is kept all the same
 PAUSE_DEFAULT = 30 * 60   # 429 without a readable Retry-After
 PAUSE_MAX = 24 * 3600
 LOGIN_REFUSED = "inloggningen godtogs inte"
@@ -139,7 +141,7 @@ def claude(previous=None):
     # A pause that is over is asked again at once; a new login too (the old answer was about the old one)
     asked = previous.get("asked") or 0
     new_login = previous.get("error") == LOGIN_REFUSED and CLAUDE_CREDENTIALS.stat().st_mtime > asked
-    if not pause and 0 <= now - asked < CLAUDE_EVERY and not new_login:
+    if not pause and 0 <= now - asked < (CLAUDE_NOW if "--now" in sys.argv else CLAUDE_EVERY) and not new_login:
         return dict(previous, reused=True)
     service["asked"] = int(now)
     try:

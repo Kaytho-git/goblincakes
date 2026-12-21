@@ -61,7 +61,7 @@ Row {
         on: win.box === "kvot"
         path: "M3 17a9 9 0 0 1 18 0M12 17l4-6M6 13l1 1M18 13l-1 1M12 8v1"
         warn: (win.quota.services || []).some(sv => (sv.windows || []).some(w => w.percent >= 90))
-        onClicked: { backend.closeTray(); win.box = win.box === "kvot" ? "" : "kvot"; }
+        onClicked: { backend.closeTray(); win.box = win.box === "kvot" ? "" : "kvot"; if (win.box === "kvot") backend.quotaNow(); }
     }
     // The power button (11 Nov – the dashboard layout has no top bar): the logout screen
     TopIcon {

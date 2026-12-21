@@ -682,20 +682,21 @@ def control(name, what):
 
 # ── The quota ─────────────────────────────────────────────────
 
-def quota(refresh_after=600, wait=False):
+def quota(refresh_after=600, wait=False, now=False):
     """The quota widget's file as it is; older than `refresh_after` s (the widget is not running – the dashboard
     layout has no top bar) → the helper fetches anew. `wait` (the dashboard, which reads in a thread): wait for it
-    and return the new values at once; otherwise it runs in the background and the next reading has them."""
+    and return the new values at once; otherwise it runs in the background and the next reading has them.
+    `now` = KVOT was pressed: the helper's --now (Claude's number at most a minute old)."""
     def load():
         try:
             return json.loads(QUOTA.read_text())
         except (OSError, ValueError):
             return {}
     data = load()
-    if time.time() - float(data.get("updated") or 0) > refresh_after and QUOTA_HELPER.exists():
+    if (now or time.time() - float(data.get("updated") or 0) > refresh_after) and QUOTA_HELPER.exists():
         try:
             if wait:
-                subprocess.run([str(QUOTA_HELPER)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
+                subprocess.run([str(QUOTA_HELPER)] + (["--now"] if now else []), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
                 data = load()
             else:
                 subprocess.Popen([str(QUOTA_HELPER)], start_new_session=True,

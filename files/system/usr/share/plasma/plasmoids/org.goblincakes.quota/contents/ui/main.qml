@@ -26,6 +26,7 @@ PlasmoidItem {
 
     readonly property string helper: "/usr/libexec/goblincakes-quota"
     readonly property string fetchCommand: helper
+    readonly property string nowCommand: helper + " --now"   // the box opened: Claude's number at most a minute old
     readonly property string cachedCommand: helper + " --cached"
 
     property var services: []
@@ -76,17 +77,17 @@ PlasmoidItem {
                 }
             } catch (e) {
             }
-            if (source === root.fetchCommand)
+            if (source === root.fetchCommand || source === root.nowCommand)
                 root.fetching = false;
             disconnectSource(source);
         }
     }
 
-    function fetch() {
+    function fetch(now) {
         if (fetching)
             return;
         fetching = true;
-        exec.connectSource(fetchCommand);
+        exec.connectSource(now ? nowCommand : fetchCommand);
     }
 
     Component.onCompleted: {
@@ -108,7 +109,7 @@ PlasmoidItem {
         triggeredOnStart: true
         onTriggered: root.now = Date.now() / 1000
     }
-    onExpandedChanged: if (expanded) fetch()
+    onExpandedChanged: if (expanded) fetch(true)
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     toolTipMainText: "Kvot (5 h)"
