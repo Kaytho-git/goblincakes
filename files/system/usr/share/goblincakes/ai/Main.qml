@@ -2425,8 +2425,10 @@ Window {
         Rectangle {
             id: v2Top
             visible: win.v2
-            // KVOT: the first subscription that answers with a window (5 h) – the ring as Dashboard v2's
-            readonly property var quotaService: win.quotaServices.find(q => !q.error && (q.windows || []).length > 0) || null
+            // KVOT: the first subscription with a window (5 h) – the ring as Dashboard v2's. Not read just now (21 Dec,
+            // Anthropic's 429): its last number stays, dimmed, for a day – not ChatGPT's 0 % in its place
+            readonly property var quotaService: win.quotaServices.find(q => (q.windows || []).length > 0
+                                                                       && (!q.error || (q.stale || 0) > Date.now() / 1000 - 86400)) || null
             readonly property real quotaPct: quotaService ? quotaService.windows[0].percent : 0
             readonly property var titles: ({ "chat": "Svar", "chats": "Historia", "learn": "Lär dig koda", "terminal": "Terminal",
                                              "commands": "Kommandon", "models": "Modeller", "settings": "Inställningar",
@@ -2473,6 +2475,7 @@ Window {
                         spacing: 10
                         G.Ring {
                             side: 38
+                            opacity: v2Top.quotaService && v2Top.quotaService.error ? 0.5 : 1
                             value: v2Top.quotaPct / 100
                             text: Math.round(v2Top.quotaPct) + "%"
                             color: v2Top.quotaPct >= 90 ? "#F06B6B" : v2Top.quotaPct >= 75 ? "#F0B232" : accent.color
@@ -2481,7 +2484,8 @@ Window {
                             anchors.verticalCenter: parent.verticalCenter
                             Text { text: "Kvot"; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.small }
                             Text {
-                                text: v2Top.quotaService ? v2Top.quotaService.name + " · " + v2Top.quotaService.windows[0].label : ""
+                                text: v2Top.quotaService ? v2Top.quotaService.name + " · " + v2Top.quotaService.windows[0].label
+                                                           + (v2Top.quotaService.error ? " · från " + quotaBox.clock(v2Top.quotaService.stale) : "") : ""
                                 color: "#8B98AD"
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.meta
@@ -9243,6 +9247,11 @@ Window {
             color: "#B007090D"
             onVisibleChanged: if (visible) quotaFocus.forceActiveFocus()
             MouseArea { anchors.fill: parent; onClicked: quotaBox.visible = false }
+            function clock(t) {   // 18:26, or "mån 18:26" another day
+                const d = new Date(t * 1000);
+                return (d.toDateString() === new Date().toDateString() ? "" : ["sön", "mån", "tis", "ons", "tor", "fre", "lör"][d.getDay()] + " ")
+                     + Qt.formatTime(d, "HH:mm");
+            }
             function resetText(t) {
                 if (!t) return "";
                 const d = new Date(t * 1000), now = new Date();
@@ -9325,14 +9334,18 @@ Window {
                                     font.family: "IBM Plex Sans"
                                     font.pixelSize: G.Type.small
                                 }
-                                Text {
-                                    anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
-                                    visible: !!quotaItem.modelData.error
-                                    text: quotaItem.modelData.error || ""
-                                    color: "#8B98AD"
-                                    font.family: "IBM Plex Mono"
-                                    font.pixelSize: G.Type.meta
-                                }
+                            }
+                            Text {   // could not be read: why, and from when the numbers are
+                                x: 20
+                                width: parent.width - 40
+                                visible: !!quotaItem.modelData.error
+                                wrapMode: Text.WordWrap
+                                text: (quotaItem.modelData.error || "")
+                                      + (quotaItem.modelData.stale && (quotaItem.modelData.windows || []).length > 0
+                                         ? " – siffrorna är från " + quotaBox.clock(quotaItem.modelData.stale) : "")
+                                color: "#F0B232"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.meta
                             }
                             Repeater {
                                 model: quotaItem.modelData.windows || []

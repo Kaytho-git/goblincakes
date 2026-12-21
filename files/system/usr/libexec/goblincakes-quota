@@ -232,6 +232,13 @@ def load_cache():
         return {}
 
 
+def still_running(service):
+    """Old values: a window that has been reset since then says nothing any more – left out."""
+    if service.get("stale"):
+        service["windows"] = [w for w in service["windows"] if not w.get("resets") or w["resets"] > time.time()]
+    return service
+
+
 def main():
     if "--cached" in sys.argv:
         print(json.dumps(load_cache(), ensure_ascii=False))
@@ -245,7 +252,7 @@ def main():
         # Could not be read this time: keep the last good values, marked as old
         previous = old.get(service["id"])
         if service.pop("reused", False):   # not asked this time: the last answer as it was
-            services.append(service)
+            services.append(still_running(service))
             continue
         if service["error"] and not service["windows"] and previous and previous.get("windows"):
             service["windows"] = previous["windows"]
@@ -254,7 +261,7 @@ def main():
             service["updated"] = int(time.time())
         if service.get("freeReset") and not (previous or {}).get("freeReset"):
             tell_free_reset()   # once, when it appears
-        services.append(service)
+        services.append(still_running(service))
     result = {"updated": int(time.time()), "services": services}
     tmp = CACHE.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False))

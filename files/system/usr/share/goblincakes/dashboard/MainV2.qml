@@ -463,8 +463,10 @@ DashWindow {
         y: topBar.height
         width: parent.width - win.sideW
         height: 88
-        // KVOT: Claude/ChatGPT's first window (5 h) of the first service that answers – only when signed in
-        readonly property var quotaService: (win.quota.services || []).find(q => !q.error && (q.windows || []).length > 0) || null
+        // KVOT: Claude/ChatGPT's first window (5 h) of the first service that has one – only when signed in.
+        // Not read just now (21 Dec, Anthropic's 429): its last number stays, dimmed, for a day – not the next one's 0 %
+        readonly property var quotaService: (win.quota.services || []).find(q => (q.windows || []).length > 0
+                                                                       && (!q.error || (q.stale || 0) > Date.now() / 1000 - 86400)) || null
         readonly property real quotaPct: quotaService ? quotaService.windows[0].percent : 0
         readonly property int upTotal: win.upClients.reduce((n, c) => n + (c.rows || []).length, 0)
         Row {
@@ -476,6 +478,7 @@ DashWindow {
                 visible: !!strip.quotaService
                 spacing: 12
                 Ring {
+                    opacity: strip.quotaService && strip.quotaService.error ? 0.5 : 1
                     value: strip.quotaPct / 100
                     text: Math.round(strip.quotaPct) + "%"
                     color: strip.quotaPct >= 90 ? "#F06B6B" : strip.quotaPct >= 75 ? "#F0B232" : accent.color
@@ -489,7 +492,8 @@ DashWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     Text { text: "Kvot"; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.body }
                     Text {
-                        text: strip.quotaService ? strip.quotaService.name + " · " + strip.quotaService.windows[0].label : ""
+                        text: strip.quotaService ? strip.quotaService.name + " · " + strip.quotaService.windows[0].label
+                                                    + (strip.quotaService.error ? " · från " + win.resetText(strip.quotaService.stale) : "") : ""
                         color: "#8B98AD"
                         font.family: "IBM Plex Sans"
                         font.pixelSize: G.Type.meta

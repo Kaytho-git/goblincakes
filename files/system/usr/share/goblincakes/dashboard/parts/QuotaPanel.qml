@@ -91,7 +91,9 @@ Frame {
                     visible: !!service.modelData.error
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: service.modelData.error || ""
+                    text: (service.modelData.error || "")
+                          + (service.modelData.stale && (service.modelData.windows || []).length > 0
+                             ? " – siffrorna är från " + win.resetText(service.modelData.stale) : "")
                     color: "#F0B232"
                     font.family: "IBM Plex Sans"
                     font.pixelSize: G.Type.meta
