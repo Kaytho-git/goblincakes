@@ -114,10 +114,10 @@ def pixelate(big):
     return out.crop(out.getbbox())
 
 
-def main():
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("platroboten.png")
+def main(draw=robot, default=Path(__file__).with_name("platroboten.png")):
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else default
     svg = (f'<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-           f'viewBox="0 0 {W} {H}" shape-rendering="crispEdges" style="display:block;padding-top:{H}px">{"".join(robot().o)}</svg>')
+           f'viewBox="0 0 {W} {H}" shape-rendering="crispEdges" style="display:block;padding-top:{H}px">{"".join(draw().o)}</svg>')
     with tempfile.TemporaryDirectory() as tmp:
         page, js, big = (Path(tmp) / n for n in ("f.html", "r.js", "big.png"))
         page.write_text(svg)
