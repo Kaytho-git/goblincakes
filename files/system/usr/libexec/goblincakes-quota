@@ -15,8 +15,12 @@ service gets an "error" ("kunde inte läsas …") and the last good values are k
 - Codex: the login in ~/.codex/auth.json, the same request as Codex's /status. If that fails, the
   newest session log's rate_limits (~/.codex/sessions/**/*.jsonl), source "log"; a window whose
   reset time has passed since then shows 0 %.
+- Claude's answer 429 ("Rate limited", 21 Dec): its Retry-After is kept as "pauseUntil" and nothing is asked before
+  then; otherwise at most once every CLAUDE_EVERY s ("asked"), however many programs want to know (the top bar,
+  Goblin AI, the dashboard – one at a time, LOCK). In between the last answer is given as it was.
 Tokens are only sent to the services they belong to and never printed.
 """
+import fcntl
 import json
 import os
 import subprocess
@@ -25,6 +29,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 HOME = Path.home()
@@ -32,6 +37,11 @@ CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "goblincakes" 
 CLAUDE_CREDENTIALS = HOME / ".claude" / ".credentials.json"
 CODEX_HOME = Path(os.environ.get("CODEX_HOME", HOME / ".codex"))
 TIMEOUT = 10
+LOCK = CACHE.with_suffix(".lock")
+CLAUDE_EVERY = 290        # just under the top bar's 5 minutes
+PAUSE_DEFAULT = 30 * 60   # 429 without a readable Retry-After
+PAUSE_MAX = 24 * 3600
+LOGIN_REFUSED = "inloggningen godtogs inte"
 
 
 def get_json(url, headers):
@@ -44,9 +54,29 @@ def window(label, percent, resets):
     return {"label": label, "percent": round(float(percent or 0)), "resets": int(resets or 0)}
 
 
+def retry_after(error):
+    """Seconds to wait after a 429: Retry-After as seconds or as a date."""
+    text = ((error.headers.get("Retry-After") if error.headers else "") or "").strip()
+    try:
+        wait = float(text)
+    except ValueError:
+        try:
+            wait = parsedate_to_datetime(text).timestamp() - time.time()
+        except (ValueError, TypeError, OverflowError):
+            wait = 0
+    return min(wait, PAUSE_MAX) if wait > 0 else PAUSE_DEFAULT   # nan > 0 is False too
+
+
+def pause_text(until):
+    day = "" if time.strftime("%F", time.localtime(until)) == time.strftime("%F") else "i morgon "
+    return "Anthropic vill ha paus till " + day + time.strftime("%H:%M", time.localtime(until))
+
+
 def http_error(error):
     if isinstance(error, urllib.error.HTTPError) and error.code in (401, 403):
-        return "inloggningen godtogs inte"
+        return LOGIN_REFUSED
+    if isinstance(error, urllib.error.HTTPError):   # an answer came, so it is not the network
+        return f"fel {error.code} från tjänsten"
     if isinstance(error, (urllib.error.URLError, TimeoutError, OSError)):
         return "inget svar (nätverket?)"
     return "svaret gick inte att läsa"
@@ -89,7 +119,8 @@ def tell_free_reset():
         pass
 
 
-def claude():
+def claude(previous=None):
+    previous = previous or {}
     service = {"id": "claude", "name": "Claude", "plan": "", "error": "", "source": "live", "windows": []}
     try:
         login = json.loads(CLAUDE_CREDENTIALS.read_text())["claudeAiOauth"]
@@ -100,6 +131,17 @@ def claude():
     if login.get("expiresAt", 0) / 1000 < time.time():
         service["error"] = "inloggningen har gått ut – starta Claude Code"
         return service
+    now = time.time()
+    pause = previous.get("pauseUntil") or 0
+    if now < pause <= now + PAUSE_MAX + 60:
+        service.update(error=pause_text(pause), pauseUntil=pause, asked=previous.get("asked") or 0)
+        return service
+    # A pause that is over is asked again at once; a new login too (the old answer was about the old one)
+    asked = previous.get("asked") or 0
+    new_login = previous.get("error") == LOGIN_REFUSED and CLAUDE_CREDENTIALS.stat().st_mtime > asked
+    if not pause and 0 <= now - asked < CLAUDE_EVERY and not new_login:
+        return dict(previous, reused=True)
+    service["asked"] = int(now)
     try:
         # cedar_ember=1 (12 Nov, seen in claude.ai's own usage page): the "Reset for free" button's data
         data = get_json("https://api.anthropic.com/api/oauth/usage?cedar_ember=1",
@@ -114,6 +156,11 @@ def claude():
             service["error"] = "svaret gick inte att läsa"
         service["offers"] = offers(data)
         service["freeReset"] = free_reset(data)
+    except urllib.error.HTTPError as error:
+        service["error"] = http_error(error)
+        if error.code == 429:
+            service["pauseUntil"] = int(time.time() + retry_after(error)) + 60   # a minute more than asked for
+            service["error"] = pause_text(service["pauseUntil"])
     except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as error:
         service["error"] = http_error(error)
     return service
@@ -189,11 +236,17 @@ def main():
     if "--cached" in sys.argv:
         print(json.dumps(load_cache(), ensure_ascii=False))
         return
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(LOCK, "w")                 # held until this process ends; the file is read after it is ours
+    fcntl.flock(lock, fcntl.LOCK_EX)
     old = {s.get("id"): s for s in load_cache().get("services", [])}
     services = []
-    for service in (claude(), codex()):
+    for service in (claude(old.get("claude")), codex()):
         # Could not be read this time: keep the last good values, marked as old
         previous = old.get(service["id"])
+        if service.pop("reused", False):   # not asked this time: the last answer as it was
+            services.append(service)
+            continue
         if service["error"] and not service["windows"] and previous and previous.get("windows"):
             service["windows"] = previous["windows"]
             service["stale"] = previous.get("stale") or previous.get("updated") or 0
@@ -203,7 +256,6 @@ def main():
             tell_free_reset()   # once, when it appears
         services.append(service)
     result = {"updated": int(time.time()), "services": services}
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
     tmp = CACHE.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, ensure_ascii=False))
     tmp.replace(CACHE)
