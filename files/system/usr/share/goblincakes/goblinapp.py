@@ -91,7 +91,7 @@ def restart_self(args=None):
     argv = [sys.executable, os.path.abspath(sys.argv[0])] + list(sys.argv[1:] if args is None else args)
     wait = 'i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; shift; exec "$@"'
     subprocess.Popen(["sh", "-c", wait, "sh", str(os.getpid()), *argv], start_new_session=True,
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     stdin=subprocess.DEVNULL)   # the output where this one's goes (the journal – the glass log)
     QCoreApplication.quit()
 
 
@@ -116,7 +116,17 @@ def _kwin_effects():
     return _KWIN_FX or None
 
 
-def blur_behind(window, on=True, done=None, tries=20):
+def _glass_stale(window, ask):
+    """A waiting retry that no longer counts (21 Dec): a newer ask came, or the window has gone to Platt/Klassisk
+    meanwhile (glassWanted in the v2 windows, living in the dashboard; a window without them: still wanted)."""
+    try:
+        return (window.property("goblincakesGlassAsk") != ask or window.property("glassWanted") is False
+                or window.property("living") is False)
+    except RuntimeError:   # the window is gone
+        return True
+
+
+def blur_behind(window, on=True, done=None, tries=20, ask=None):
     """v2's real glass (6 Dec, the user: "lite av själva poängen med v2"): KWin blurs what really lies behind the
     window – on the screen it is on. The window must be see-through (QQuickWindow.setDefaultAlphaBuffer(True) before
     it is made, a transparent colour). done(True) when asked for; done(False) without KWin's blur (the effect off, a
@@ -126,13 +136,15 @@ def blur_behind(window, on=True, done=None, tries=20):
     from PySide6.QtCore import QTimer  # noqa: PLC0415
     from PySide6.QtGui import QGuiApplication, QRegion  # noqa: PLC0415
 
-    if tries == 20:
+    if ask is None:
+        ask = (window.property("goblincakesGlassAsk") or 0) + 1
+        window.setProperty("goblincakesGlassAsk", ask)
         _glass_watch(window)
         _glass_log(window, "ber om glas" if on else "stänger av glaset")
 
     def answer(ok, why=""):
         if on or why:
-            _glass_log(window, "fick glas" if ok else f"inget glas ({why or 'avstängt'})")
+            _glass_log(window, "KWin ombedd (svarar inte om glaset syns)" if ok else f"inget glas ({why or 'avstängt'})")
         if done:
             done(ok)
     fx = _kwin_effects()
@@ -142,7 +154,8 @@ def blur_behind(window, on=True, done=None, tries=20):
     avail, blur = fx
     if on and not avail(7):   # KWindowEffects::BlurBehind
         if tries > 0:
-            QTimer.singleShot(150, lambda: blur_behind(window, on, done, tries - 1))
+            QTimer.singleShot(150, lambda: None if _glass_stale(window, ask)
+                              else blur_behind(window, on, done, tries - 1, ask))
         else:
             answer(False, "KWin erbjöd inget sudd på 3 s")
         return
@@ -159,12 +172,16 @@ def blur_behind(window, on=True, done=None, tries=20):
 
 def _glass_log(window, text):
     """The glass's log (12 Dec, the user: v2 windows lose KWin's glass when the screen acts up – find out why): one
-    line in the journal per ask, answer, show/hide and screen change, e.g. "glas: Goblin AI: fick glas"."""
+    line in the journal per ask, answer, show/hide and screen change, e.g. "glas: Goblin AI: ber om glas".
+    KWin gives no answer: "KWin ombedd" = we asked, not that the glass is seen (it said "fick glas" until 21 Dec)."""
     try:
         name = window.title() or "fönster"
     except Exception:  # noqa: BLE001 – a window already gone
         name = "fönster"
-    print(f"glas: {name}: {text}", file=sys.stderr, flush=True)
+    try:
+        print(f"glas: {name}: {text}", file=sys.stderr, flush=True)
+    except (OSError, ValueError, AttributeError):   # nowhere to write – only the log
+        pass
 
 
 def _glass_watch(window):

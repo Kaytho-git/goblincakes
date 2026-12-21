@@ -197,9 +197,9 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
   org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects` ska ha "blur") – då skrivbordsbilden för skärmen fönstret står
   på, suddad till ~/.cache/goblincakes/dashboard/glass-*.png (dash.wallpaper(n)/glass_picture; ta bort filen så görs den
   om). Inget glas alls = reserven utan bild (bildspel eller färg som bakgrund). Prova utan äkta glas: GOBLINCAKES_NO_BLUR=1.
-  Glasets logg (12 dec): varje v2-fönster skriver "glas: <fönster>: ber om glas / fick glas / inget glas (orsak) / stänger
-  av glaset / visas / göms / bytte skärm till …" i journalen – `journalctl --user -b | grep 'glas: '`. Står det "fick glas" men
-  fönstret är tätt eller flimrar = KWin har tappat glaset för fönstret (starta om programmet ger det tillbaka).
+  Glasets logg (12 dec): varje v2-fönster skriver "glas: <fönster>: ber om glas / KWin ombedd / inget glas (orsak) / stänger
+  av glaset / visas / göms / bytte skärm till …" i journalen – `journalctl --user -b | grep 'glas: '`. "KWin ombedd" = vi har
+  bett om glaset, inte att det syns (hette "fick glas" till 21 dec). Är fönstret ändå tätt eller flimrar = KWin har tappat glaset för fönstret (starta om programmet ger det tillbaka).
   Genomskinlighet (KWin-effekten translucency, genomskinliga fönster vid drag) ska vara AV (12 dec, KDE-bugg 505775: flimrande
   fönsterkanter på Nvidia och fönster som fastnar mellan Platt/Levande utan glas). Kolla: `kreadconfig6 --file kwinrc --group
   Plugins --key translucencyEnabled` = false; engångsfixen i goblincakes-refresh.sh (flaggan ~/.local/state/goblincakes/translucency-off).

@@ -84,9 +84,10 @@ Item {
         repeat: true
         onTriggered: { map.now = Date.now() / 1000; canvas.requestPaint(); }
     }
-    Timer {   // frames while something flies (Levande)
+    Timer {   // frames only while something moves (Levande): a pulse flies or subagents circle. Not all the time
+              // Claude works (21 Dec): each frame also makes KWin redo v2's glass behind the window
         interval: 33
-        running: map.visible && map.moving && (map.pulses.length > 0 || !!map.info.busy)
+        running: map.visible && map.moving && (map.pulses.length > 0 || (map.info.agents || 0) > 0)
         repeat: true
         onTriggered: {
             const t = Date.now();

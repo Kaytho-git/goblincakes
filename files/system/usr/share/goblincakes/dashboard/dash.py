@@ -121,7 +121,10 @@ def start(cmd, name, cwd=None):
     """Starts a program detached in a systemd unit of its own (P8, 13 Nov): started straight from the dashboard it
     stayed in the dashboard's unit (dbus-…-org.goblincakes.dashboard@0.service) – Goblin AI, GoblinAmp, terminals
     counted as the dashboard in CPU/memory, and the memory guard (systemd-oomd) saw them as one. A scope keeps the
-    dashboard's environment (as before); app-<name>-<random>.scope like KDE's own. OSError as before."""
+    dashboard's environment (as before); app-<name>-<random>.scope like KDE's own. OSError as before.
+    Our own programs' output goes to the journal (21 Dec: Goblin AI's glass log was lost in /dev/null)."""
+    if name.startswith("goblin") and shutil.which("systemd-cat"):
+        cmd = ["systemd-cat", f"--identifier={name}", *cmd]
     if shutil.which("systemd-run"):
         unit = "app-goblincakes-" + re.sub(r"[^A-Za-z0-9_.-]", "_", name)[:60] + "-" + os.urandom(4).hex()
         cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice",
