@@ -9,6 +9,7 @@
     goblincakes-accent refresh         at login: remake the theme copies when GOBLINCAKES changed
     goblincakes-accent gtk             remake the GTK theme copy (after Config/goblin update copied it)
     goblincakes-accent kitty           write Kitty's accent file (goblincakes-terminal, at its install)
+    goblincakes-accent yazi            write Yazi's GOBLINCAKES flavor (goblincakes-yazi config, at its install)
 
 Where it goes (all in the home folder, the standard blue = the copies are removed):
   - Plasma and KDE programs: kdeglobals [General] AccentColor + plasma-apply-colorscheme
@@ -20,6 +21,7 @@ Where it goes (all in the home folder, the standard blue = the copies are remove
     goblincakes-dk in ~/.local/share/aurorae, chosen in kwinrc)
   - Firefox: a marked block in userChrome.css of every profile (the signed theme stays)
   - Discord: the Vencord theme, only when switched on (goblincakes-vencord theme)
+  - Yazi: its GOBLINCAKES flavor ~/.config/yazi/flavors/goblincakes.yazi/flavor.toml
   - the terminals: the cursor (and Kitty's tabs) – Kitty ~/.config/kitty/goblincakes-accent.conf
     (reloaded live), Ghostty ~/.config/ghostty/themes/GoblinCakes (a copy of the theme, read when
     Ghostty starts), Konsole ~/.local/share/konsole/GoblinCakes.profile (new windows)
@@ -342,6 +344,33 @@ def apply_kitty(pal):
         run(["pkill", "-USR1", "-x", "kitty"])
 
 
+YAZI_MARK = "# GOBLINCAKES flavor – written by goblincakes-accent"
+
+
+def apply_yazi(pal):
+    """Yazi's flavor ~/.config/yazi/flavors/goblincakes.yazi/flavor.toml (theme.toml picks it) from
+    /usr/share/goblincakes/yazi/flavor.toml with the accent filled in. Written while Yazi is installed,
+    the standard blue too; a flavor.toml of one's own there (no mark) is left alone. A running Yazi
+    reads it at its next start."""
+    if not (DATA_HOME / "yazi-app/yazi").exists():
+        return
+    target = CONFIG_HOME / "yazi/flavors/goblincakes.yazi/flavor.toml"
+    try:
+        if not target.read_text().startswith(YAZI_MARK):
+            return
+    except OSError:
+        pass
+    try:
+        text = sys_path("/usr/share/goblincakes/yazi/flavor.toml").read_text()
+    except OSError:
+        return
+    for key, value in (("@ACCENT@", pal["color"]), ("@ON@", pal["on"]), ("@TEXT@", pal["text"]),
+                       ("@DIM@", pal["dim"])):
+        text = text.replace(key, value)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    write_if_changed(target, YAZI_MARK + "\n" + text)
+
+
 # ── Ghostty and Konsole (29 Oct, the user's wish: the terminals follow the colour too) ──
 
 GHOSTTY_MARK = "# GOBLINCAKES accent – written by goblincakes-accent"
@@ -434,6 +463,7 @@ def apply_files(pal):
     apply_firefox(pal)
     apply_discord()
     apply_kitty(pal)
+    apply_yazi(pal)
     apply_ghostty(pal)
     apply_konsole(pal)
     STAMP.parent.mkdir(parents=True, exist_ok=True)
@@ -486,6 +516,8 @@ def main():
         apply_gtk(A.palette())
     elif cmd == "kitty":
         apply_kitty(A.palette())
+    elif cmd == "yazi":
+        apply_yazi(A.palette())
     else:
         print(__doc__.strip(), file=sys.stderr)
         return 2

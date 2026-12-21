@@ -1,0 +1,7 @@
+# GOBLINCAKES: Yazi in the GOBLINCAKES look (follows the accent colour in GOBLINCAKES Config).
+# Copied to ~/.config/yazi/theme.toml once, when there is no theme.toml of one's own.
+# Another flavor: https://github.com/yazi-rs/flavors
+
+[flavor]
+dark  = "goblincakes"
+light = "goblincakes"

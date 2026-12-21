@@ -32,6 +32,9 @@ modules:
         - libratbag-ratbagd     # backend for Piper (G502 Hero)
         - ddcutil               # monitor brightness over DDC/CI
         - pipewire-utils        # pw-record: goblin graph listens to what the speakers play
+        - fd-find               # fd: fast file search (Yazi's search, also in the terminal)
+        - zoxide                # z: jump to folders used often (Yazi, also in the terminal)
+        - chafa                 # pictures in terminals without image support (Yazi's previews in Konsole)
         - gh                    # GitHub CLI: log in and push to GitHub (Claude Code, own projects)
         - openssh-server        # GoblinShare → Terminal: sshd (off until "Tillåt terminal"; usually already in Kinoite)
         - openssh-clients       # ssh and ssh-keygen for the same

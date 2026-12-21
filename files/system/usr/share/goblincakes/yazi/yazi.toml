@@ -1,0 +1,15 @@
+# GOBLINCAKES' start settings for Yazi – copied to ~/.config/yazi/yazi.toml once, when Yazi is
+# installed from GOBLINCAKES Config and there is no yazi.toml of one's own. Change it freely: it is
+# never written again. Everything else is Yazi's own default (https://yazi-rs.github.io/docs/configuration/yazi).
+
+[mgr]
+sort_dir_first = true
+
+# SVG pictures with ImageMagick (in the system) – Yazi's own way needs resvg, which Fedora lacks
+[plugin]
+prepend_preloaders = [
+	{ mime = "image/svg+xml", run = "magick" },
+]
+prepend_previewers = [
+	{ mime = "image/svg+xml", run = "magick" },
+]

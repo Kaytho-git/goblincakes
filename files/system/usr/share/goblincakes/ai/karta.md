@@ -1057,6 +1057,24 @@ Ord: terminal, ghostty, konsole, kitty, terminalval
   markörfärgen, borta vid blå; läses när Ghostty startar), Konsole ~/.local/share/konsole/GoblinCakes.profile
   (CustomCursorColor), Kitty goblincakes-accent.conf.
 
+## Yazi (filhanterare i terminalen)
+Ord: yazi, filhanterare i terminalen, meta+e, fd, zoxide
+- Installeras i Config → Program → System (`goblincakes-config-install yazi`, `check yazi`, `uninstall yazi`): Yazis
+  egen version från GitHub i ~/.local/share/yazi-app (version i .goblincakes-version), ~/.local/bin/yazi + ya,
+  menyposten ~/.local/share/applications/goblincakes-yazi.desktop (öppnar `/usr/libexec/goblincakes-yazi open` = Yazi
+  i den valda terminalen; saknas Yazi öppnas Dolphin). Uppdateras med `goblin update --only yazi`. Dolphin är
+  fortfarande filhanteraren som andra program öppnar.
+- Utseendet: ~/.config/yazi/theme.toml väljer flavorn goblincakes (~/.config/yazi/flavors/goblincakes.yazi/flavor.toml,
+  skrivs av `goblincakes-accent yazi` från /usr/share/goblincakes/yazi/flavor.toml med accentfärgen; första raden
+  är märket – utan den lämnas filen). yazi.toml/theme.toml kopieras bara om de saknas. SVG visas med ImageMagick
+  (resvg finns inte i Fedora). Hjälparna fd, zoxide (`z` i bash via /etc/profile.d/goblincakes-zoxide.sh), chafa,
+  ffmpeg, 7z, jq, poppler, ripgrep, fzf och ImageMagick ligger i imagen.
+- Meta+E: reglaget på Yazi-kortet, `goblincakes-yazi metae status|yazi|dolphin`. KDE:s kortkommandotjänst
+  (kglobalaccel): Dolphins `org.kde.dolphin.desktop` `_launch` ↔ `goblincakes-yazi.desktop` `_launch`, sparas under
+  [services] i ~/.config/kglobalshortcutsrc. Kolla: `busctl --user call org.kde.kglobalaccel /kglobalaccel
+  org.kde.KGlobalAccel shortcut as 4 goblincakes-yazi.desktop _launch "" ""` (268435525 = Meta+E). Avinstallation
+  ger Meta+E tillbaka till Dolphin.
+
 ## Webbläsare och webbappar
 Ord: webbläsare, chrome, firefox, brave, webapp, webbapp
 - Huvudwebbläsaren: Config → Program (/usr/libexec/goblincakes-browser). Webbappar får ikon av

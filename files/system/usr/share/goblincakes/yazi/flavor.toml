@@ -1,0 +1,117 @@
+# GOBLINCAKES look for Yazi (the design's palette, flat). goblincakes-accent copies this to
+# ~/.config/yazi/flavors/goblincakes.yazi/flavor.toml with the accent's four colours filled in
+# (the words between @ signs: the accent, text on it, the accent as text, the accent dimmed).
+# Colours not set here come from Yazi's own dark theme.
+
+[mgr]
+cwd = { fg = "@TEXT@" }
+
+find_keyword  = { fg = "#F5B83D", bold = true, underline = true }
+find_position = { fg = "#A78BFA", bg = "reset", bold = true }
+
+symlink_target = { italic = true }
+
+marker_copied   = { fg = "#3DD68C", bg = "#3DD68C" }
+marker_cut      = { fg = "#E5484D", bg = "#E5484D" }
+marker_marked   = { fg = "@ACCENT@", bg = "@ACCENT@" }
+marker_selected = { fg = "#F5B83D", bg = "#F5B83D" }
+marker_symbol   = "│"
+
+count_copied   = { fg = "#07090D", bg = "#3DD68C" }
+count_cut      = { fg = "#E6ECF5", bg = "#E5484D" }
+count_selected = { fg = "#07090D", bg = "#F5B83D" }
+
+border_symbol = "│"
+border_style  = { fg = "#1E2A40" }
+
+[indicator]
+parent  = { fg = "#E6ECF5", bg = "@DIM@" }
+current = { fg = "@ON@", bg = "@ACCENT@" }
+preview = { fg = "#E6ECF5", bg = "@DIM@" }
+padding = { open = "", close = "" }
+
+[tabs]
+active   = { fg = "@ON@", bg = "@ACCENT@", bold = true }
+inactive = { fg = "#8B98AD", bg = "#0E1420" }
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
+
+[mode]
+normal_main = { fg = "@ON@", bg = "@ACCENT@", bold = true }
+normal_alt  = { fg = "@TEXT@", bg = "#0E1420" }
+select_main = { fg = "#07090D", bg = "#F5B83D", bold = true }
+select_alt  = { fg = "#F5B83D", bg = "#0E1420" }
+unset_main  = { fg = "#E6ECF5", bg = "#E5484D", bold = true }
+unset_alt   = { fg = "#E5484D", bg = "#0E1420" }
+
+[status]
+overall   = { fg = "#8B98AD" }
+sep_left  = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+perm_sep   = { fg = "#3F5070" }
+perm_type  = { fg = "#3DD68C" }
+perm_read  = { fg = "#F5B83D" }
+perm_write = { fg = "#E5484D" }
+perm_exec  = { fg = "#38BDF8" }
+progress_label  = { fg = "#E6ECF5", bold = true }
+progress_normal = { fg = "@ACCENT@", bg = "#0E1420" }
+progress_error  = { fg = "#E5484D", bg = "#0E1420" }
+
+[which]
+border          = { fg = "@ACCENT@" }
+cand            = { fg = "@TEXT@" }
+rest            = { fg = "#3F5070" }
+desc            = { fg = "#C9D3E3" }
+separator       = "  "
+separator_style = { fg = "#3F5070" }
+
+[confirm]
+border  = { fg = "@ACCENT@" }
+title   = { fg = "@TEXT@" }
+btn_yes = { fg = "@ON@", bg = "@ACCENT@" }
+
+[spot]
+border   = { fg = "@ACCENT@" }
+title    = { fg = "@TEXT@" }
+tbl_col  = { fg = "@TEXT@" }
+tbl_cell = { fg = "@ON@", bg = "@ACCENT@" }
+
+[notify]
+title_info  = { fg = "#3DD68C" }
+title_warn  = { fg = "#F5B83D" }
+title_error = { fg = "#E5484D" }
+
+[pick]
+border   = { fg = "@ACCENT@" }
+active   = { fg = "@TEXT@", bold = true }
+
+[input]
+border   = { fg = "@ACCENT@" }
+selected = { fg = "@ON@", bg = "@ACCENT@" }
+
+[cmp]
+border = { fg = "@ACCENT@" }
+active = { fg = "@ON@", bg = "@ACCENT@" }
+
+[tasks]
+border  = { fg = "@ACCENT@" }
+hovered = { fg = "@TEXT@", bold = true }
+
+[help]
+border  = { fg = "@ACCENT@" }
+chord   = { fg = "@TEXT@" }
+hovered = { fg = "@ON@", bg = "@ACCENT@", bold = true }
+
+[filetype]
+rules = [
+	{ mime = "**/image/*", fg = "#F5B83D" },
+	{ mime = "**/{audio,video}/*", fg = "#A78BFA" },
+	{ mime = "**/application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", fg = "#FF6B70" },
+	{ mime = "**/application/{pdf,doc,rtf}", fg = "#38BDF8" },
+	{ mime = "vfs/{absent,stale}", fg = "#3F5070" },
+	{ url = "*", is = "orphan", bg = "#E5484D" },
+	{ url = "*", is = "exec", fg = "#3DD68C" },
+	{ url = "*", is = "dummy", bg = "#E5484D" },
+	{ url = "*/", is = "dummy", bg = "#E5484D" },
+	{ url = "*/", fg = "@TEXT@" },
+]

@@ -134,6 +134,7 @@ check() {
         chatgpt) /usr/libexec/goblincakes-chatgpt status | grep -q '"installed": true' ;;
         discord) [ -x "$HOME/.local/share/discord-app/discord" ] ;;
         kitty) [ -x "$HOME/.local/kitty.app/bin/kitty" ] ;;
+        yazi) [ -x "${XDG_DATA_HOME:-$HOME/.local/share}/yazi-app/yazi" ] ;;
         share) [ -e "$HOME/.config/goblincakes/share-on" ] ;;
         recorder) [ -e "$HOME/.config/goblincakes/recorder-on" ] && flatpak info com.obsproject.Studio >/dev/null 2>&1 ;;
         ianseo) [ "$(cat "$HOME/.local/share/goblincakes/ianseo/layout" 2>/dev/null)" = 2 ] \
@@ -182,6 +183,13 @@ uninstall() {
             rm -f "$HOME/.local/bin/code" "$apps/code.desktop" "$apps/code-url-handler.desktop" ;;
         chatgpt)
             /usr/libexec/goblincakes-chatgpt uninstall ;;
+        yazi)
+            # Meta+E back to Dolphin first (the entry it would start goes); ~/.config/yazi stays
+            status "Tar bort Yazi…"
+            [ "$(/usr/libexec/goblincakes-yazi metae status 2>/dev/null)" = yazi ] \
+                && { /usr/libexec/goblincakes-yazi metae dolphin >/dev/null || true; }
+            rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/yazi-app"
+            rm -f "$HOME/.local/bin/yazi" "$HOME/.local/bin/ya" "$apps/goblincakes-yazi.desktop" ;;
         share)
             # GoblinShare off: nobody on the network sees this computer (received files stay)
             status "Stänger av GoblinShare…"
@@ -716,6 +724,62 @@ DESKTOP
         update-desktop-database -q "$apps" >/dev/null 2>&1 || true
         kbuildsycoca6 >/dev/null 2>&1 || true
         status "Kitty $version klar"
+        ;;
+
+    yazi)
+        # Yazi, the file manager in the terminal (21 Dec, the user's wish – Dolphin stays the file
+        # manager). Its own ready-made build from GitHub, unpacked to ~/.local/share/yazi-app: no
+        # root, the image doesn't grow. goblin update runs this step again for new versions. Its
+        # helpers fd, zoxide, chafa, ffmpeg, 7z, jq, poppler, ripgrep, fzf and ImageMagick are in
+        # the image. Meta+E: goblincakes-yazi metae (the switch on Yazi's card).
+        dir="${XDG_DATA_HOME:-$HOME/.local/share}/yazi-app"
+        apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+        case $(uname -m) in
+            x86_64|aarch64) arch=$(uname -m) ;;
+            *) status "Yazi finns inte för den här datorn"; exit 1 ;;
+        esac
+        status "Letar efter senaste Yazi…"
+        release=$(github_latest sxyazi/yazi 2>/dev/null) || { status "Kunde inte nå GitHub"; exit 1; }
+        read -r name url < <(echo "$release" | json_asset "^yazi-$arch-unknown-linux-gnu\\.zip$") || true
+        version=$(echo "$release" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("tag_name", "").lstrip("v"))')
+        [ -n "$version" ] && [ -n "${url:-}" ] || { status "Hittade ingen Yazi för Linux i senaste versionen"; exit 1; }
+        if [ -x "$dir/yazi" ] && [ "$(cat "$dir/.goblincakes-version" 2>/dev/null)" = "$version" ]; then
+            status "Yazi $version finns redan"
+        else
+            tmp=$(mktemp -d)
+            trap 'rm -rf "$tmp"' EXIT
+            status "Hämtar Yazi $version…"
+            curl -fL --progress-bar -o "$tmp/yazi.zip" "$url"
+            status "Packar upp Yazi $version…"
+            unzip -q "$tmp/yazi.zip" -d "$tmp/unzipped"
+            new=$(dirname "$(find "$tmp/unzipped" -maxdepth 2 -type f -name yazi | head -1)")
+            [ -x "$new/yazi" ] && [ -x "$new/ya" ] || { status "Yazis nedladdning ser annorlunda ut än väntat"; exit 1; }
+            echo "$version" >"$new/.goblincakes-version"
+            mkdir -p "$(dirname "$dir")"
+            [ -e "$dir" ] && mv "$dir" "$tmp/old"
+            mv "$new" "$dir"
+        fi
+        mkdir -p "$apps" "$HOME/.local/bin"
+        ln -sfn "$dir/yazi" "$HOME/.local/bin/yazi"
+        ln -sfn "$dir/ya" "$HOME/.local/bin/ya"
+        # Our menu entry: Yazi in the chosen terminal (Meta+E starts this one when chosen)
+        cat >"$apps/goblincakes-yazi.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Yazi
+GenericName=Filhanterare i terminalen
+Comment=Bläddra bland filer med tangentbordet, med förhandsvisning av bilder, video och PDF
+Exec=/usr/libexec/goblincakes-yazi open
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+Keywords=filer;filhanterare;files;file manager;yazi;
+DESKTOP
+        # GOBLINCAKES look and start settings the first time (one's own are left alone)
+        /usr/libexec/goblincakes-yazi config >/dev/null 2>&1 || true
+        update-desktop-database -q "$apps" >/dev/null 2>&1 || true
+        kbuildsycoca6 >/dev/null 2>&1 || true
+        status "Yazi $version klar"
         ;;
 
     chatgpt)

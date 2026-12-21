@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Yazi, the file manager in the terminal (installed from GOBLINCAKES Config → System, 21 Dec).
+#
+#   goblincakes-yazi open [folder]        Yazi in the chosen terminal (goblincakes-terminal run);
+#                                          Dolphin when Yazi is missing
+#   goblincakes-yazi config                the GOBLINCAKES look and start settings, where none of
+#                                          one's own exist (run by goblincakes-config-install yazi)
+#   goblincakes-yazi metae status|yazi|dolphin
+#                                          what Meta+E opens (Dolphin is KDE's standard)
+#
+# Meta+E: KDE's shortcut service (kglobalaccel) holds it as Dolphin's "_launch". It is moved to
+# our menu entry goblincakes-yazi.desktop the same way System Settings → Shortcuts does it
+# (setForeignShortcutKeys); kglobalaccel saves it under [services] in kglobalshortcutsrc and
+# starts the entry from there after the next login too. Takes effect at once, no logout.
+set -uo pipefail
+
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/yazi-app"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/yazi"
+SHARE=/usr/share/goblincakes/yazi
+ENTRY=goblincakes-yazi.desktop
+DOLPHIN=org.kde.dolphin.desktop
+META_E=268435525   # Qt: Meta (0x10000000) + E (69)
+
+kga() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@"; }
+
+# Keys of one "_launch" (component friendly name = action friendly name, as kglobalaccel gives them)
+set_keys() { # component name keys…
+    local comp=$1 name=$2; shift 2
+    if [ $# -gt 0 ]; then
+        kga setForeignShortcutKeys "asa(ai)" 4 "$comp" _launch "$name" "$name" 1 1 "$1" >/dev/null
+    else
+        kga setForeignShortcutKeys "asa(ai)" 4 "$comp" _launch "$name" "$name" 0 >/dev/null
+    fi
+}
+
+metae_status() {
+    kga shortcut as 4 "$ENTRY" _launch "" "" 2>/dev/null | grep -qw "$META_E" && echo yazi || echo dolphin
+}
+
+metae() {
+    case ${1:-status} in
+        status) metae_status ;;
+        yazi)
+            [ -x "$APP_DIR/yazi" ] || { echo "Yazi är inte installerat" >&2; return 1; }
+            [ -e "${XDG_DATA_HOME:-$HOME/.local/share}/applications/$ENTRY" ] \
+                || { echo "Yazis menypost saknas – installera Yazi igen i GOBLINCAKES Config" >&2; return 1; }
+            # Dolphin lets go first: one key can only belong to one shortcut
+            set_keys "$DOLPHIN" Dolphin || { echo "KDE:s kortkommandon svarar inte" >&2; return 1; }
+            kga doRegister as 4 "$ENTRY" _launch Yazi Yazi >/dev/null
+            set_keys "$ENTRY" Yazi "$META_E" || { set_keys "$DOLPHIN" Dolphin "$META_E"; return 1; }
+            echo yazi ;;
+        dolphin)
+            # Yazi's entry is let go of altogether (nothing left behind in kglobalshortcutsrc)
+            if kga allComponents 2>/dev/null | grep -q '"/component/goblincakes_yazi_desktop"'; then
+                set_keys "$ENTRY" Yazi
+                kga unregister ss "$ENTRY" _launch >/dev/null
+            fi
+            kwriteconfig6 --file kglobalshortcutsrc --group services --group "$ENTRY" --key _launch --delete 2>/dev/null
+            set_keys "$DOLPHIN" Dolphin "$META_E" || { echo "KDE:s kortkommandon svarar inte" >&2; return 1; }
+            echo dolphin ;;
+        *) echo "Använd: goblincakes-yazi metae status|yazi|dolphin" >&2; return 2 ;;
+    esac
+}
+
+# The look and the start settings: only files that don't exist are written – one's own
+# theme.toml/yazi.toml are left alone. The flavor itself is goblincakes-accent's (the accent colour).
+config() {
+    mkdir -p "$CONF"
+    for f in theme.toml yazi.toml; do
+        [ -e "$CONF/$f" ] || cp "$SHARE/$f" "$CONF/$f"
+    done
+    /usr/libexec/goblincakes-accent yazi
+}
+
+case ${1:-} in
+    open)
+        shift
+        if [ -x "$APP_DIR/yazi" ]; then
+            exec /usr/libexec/goblincakes-terminal run "$APP_DIR/yazi" "$@"
+        fi
+        # Uninstalled but Meta+E still here (or an old menu entry): Dolphin, never nothing
+        exec dolphin "$@" ;;
+    config) config ;;
+    metae) shift; metae "$@" ;;
+    *) sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

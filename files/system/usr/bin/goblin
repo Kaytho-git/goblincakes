@@ -190,6 +190,13 @@ update_kitty() {
     config_step kitty
 }
 
+update_yazi() {
+    # Yazi's own build in the home folder (GOBLINCAKES Config → System)
+    [ -x "${XDG_DATA_HOME:-$HOME/.local/share}/yazi-app/yazi" ] || return 0
+    heading "Yazi"
+    config_step yazi
+}
+
 update_proton() {
     # Only for those who use it (ProtonUp-Qt chosen in GOBLINCAKES Config, or GE-Proton already there)
     if flatpak info net.davidotek.pupgui2 >/dev/null 2>&1 \
@@ -283,7 +290,7 @@ print(skipped)'
 }
 
 cmd_update() {
-    # --gui: lines for GOBLINCAKES Config. --only system,flatpak,appimages,vscode,chatgpt,discord,kitty,proton,ollama,voice,firmware:
+    # --gui: lines for GOBLINCAKES Config. --only system,flatpak,appimages,vscode,chatgpt,discord,kitty,yazi,proton,ollama,voice,firmware:
     # just those parts (Config → Uppdatera updates each part on its own, 11 Oct)
     local only=""
     while [ $# -gt 0 ]; do
@@ -309,6 +316,7 @@ cmd_update() {
     part chatgpt && step "ChatGPT" update_chatgpt
     part discord && step "Discord" update_discord
     part kitty && step "Kitty" update_kitty
+    part yazi && step "Yazi" update_yazi
     part proton && step "GE-Proton" update_proton
     part ollama && step "Lokal AI" update_ollama
     part voice && step "Goblin AI:s röst" update_voice
@@ -353,7 +361,7 @@ cmd_update() {
 # Descriptions: best at most 79 characters (Ghostty's 100 columns minus 21: 2 + "goblin " + 11 + 1);
 # longer ones wrap at whole words under the description column
 COMMANDS=(
-    "update|Uppdatera allt – eller en del: goblin update --only flatpak (system, flatpak, appimages, vscode, chatgpt, discord, kitty, proton, firmware). goblin update --stäng-av: vänta på nya versionen, uppdatera, stäng av datorn"
+    "update|Uppdatera allt – eller en del: goblin update --only flatpak (system, flatpak, appimages, vscode, chatgpt, discord, kitty, yazi, proton, firmware). goblin update --stäng-av: vänta på nya versionen, uppdatera, stäng av datorn"
     "ai|Goblin AI här i terminalen – /app öppnar fönstret (eller tryck Meta+A)"
     "ai [fråga]|En fråga direkt här – kommandon som ändrar något körs bara om du säger ja"
     "ai setup|Ställ in gratis AI-tjänster (Gemini, OpenRouter, Tavily-sökning)"

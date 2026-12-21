@@ -334,6 +334,17 @@ def other_updates(old):
         except (OSError, ValueError):
             keep("kitty")
 
+    # Yazi (its own build in the home folder, GOBLINCAKES Config → System): the newest release's tag
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
+    if (data_home / "yazi-app/yazi").exists():
+        try:
+            data, _ = latest_json("https://api.github.com/repos/sxyazi/yazi/releases/latest", gh)
+            new = data.get("tag_name", "").lstrip("v")
+            if new and new != read(data_home / "yazi-app/.goblincakes-version"):
+                found.append({"part": "yazi", "name": f"Yazi {new}"})
+        except (OSError, ValueError):
+            keep("yazi")
+
     # AppImages from Config: the download link of the newest release vs the one installed
     try:
         steps = [s for app in json.loads(CATALOG.read_text())["apps"] for s in app["steps"]

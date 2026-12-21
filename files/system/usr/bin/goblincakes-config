@@ -74,7 +74,7 @@ TERMINALS = ("ghostty", "konsole", "kitty")
 # Installed apps whose tick can be taken away = uninstalled (goblincakes-config-install uninstall).
 # Not Battle.net (the games are in its prefix), Ianseo, GoblinRecorder or Claude Code.
 REMOVABLE = ("flatpak", "flatpak-or-rpm", "appimage", "webapp", "discord", "vscode", "chatgpt", "gamescope-flatpak",
-             "share")
+             "share", "yazi")
 
 
 def removable(app):
@@ -88,6 +88,8 @@ TILE = os.environ.get("GOBLINCAKES_CONFIG_TILE", "/usr/libexec/goblincakes-tile"
 DOCK = os.environ.get("GOBLINCAKES_CONFIG_DOCK", "/usr/libexec/goblincakes-dock")
 DESKTOP_LAYOUT = os.environ.get("GOBLINCAKES_CONFIG_DESKTOP_LAYOUT", "/usr/libexec/goblincakes-desktop-layout")
 FIREFOX_TERMINAL = os.environ.get("GOBLINCAKES_CONFIG_FIREFOX_TERMINAL", "/usr/libexec/goblincakes-firefox-terminal")
+# Yazi's card: "Meta+E öppnar Yazi" (21 Dec) – goblincakes-yazi metae status|yazi|dolphin
+YAZI = os.environ.get("GOBLINCAKES_CONFIG_YAZI", "/usr/libexec/goblincakes-yazi")
 STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "goblincakes"
 DONE_FILE = STATE / "config-done"
 OLD_DONE_FILE = STATE / "setup-done"  # from when the window was called GOBLINCAKES Setup
@@ -311,6 +313,7 @@ class Config(QObject):
     autostartChanged = Signal()
     webappsChanged = Signal()
     fullscreenChanged = Signal()
+    metaEChanged = Signal()
     systemAppsChanged = Signal()  # tab FÖRINSTALLERAT
     webappProgress = Signal(str)  # status line while making a web app
     webappDone = Signal(bool)
@@ -382,6 +385,8 @@ class Config(QObject):
         self.refreshAutostart()
         self._fullscreen = "{}"
         self.refreshFullscreen()
+        self._meta_e = ""
+        self.refreshMetaE()
         self.refreshGpu()
         # Config v2 (11 Dec): Config → Utseende writes config-utseende – the open window follows within 3 s
         self._look_seen = self.uiLook
@@ -498,6 +503,7 @@ class Config(QObject):
         self.catalogChanged.emit()
         self.refreshAutostart()
         self.refreshFullscreen()
+        self.refreshMetaE()
 
     @Property(str, notify=autostartChanged)
     def autostart(self):
@@ -1019,6 +1025,24 @@ class Config(QObject):
         except OSError as error:
             print(f"fullscreen {webapp_id}: {error}", file=sys.stderr, flush=True)
         self.refreshFullscreen()
+
+    @Property(str, notify=metaEChanged)
+    def metaE(self):
+        """What Meta+E opens: "yazi", "dolphin", or "" while Yazi isn't installed (no switch)."""
+        return self._meta_e
+
+    @Slot()
+    def refreshMetaE(self):
+        installed = self._apps.get("yazi", {}).get("installed") if hasattr(self, "_apps") else False
+        self._meta_e = (run(YAZI, ["metae", "status"])[1] or "dolphin") if installed else ""
+        self.metaEChanged.emit()
+
+    @Slot(bool)
+    def setMetaE(self, yazi):
+        code, out = run(YAZI, ["metae", "yazi" if yazi else "dolphin"])
+        if code != 0:
+            print(f"metae: {out}", file=sys.stderr, flush=True)
+        self.refreshMetaE()
 
     @Slot(str, str)
     def createWebapp(self, url, name):

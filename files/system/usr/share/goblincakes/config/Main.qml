@@ -321,7 +321,7 @@ Window {
                                    // They also update quietly in the background once a day (Universal Blue's timer, 4 Nov)
                                    + "\nUppdateras också tyst i bakgrunden en gång om dagen" });
         const groups = [["appimages", "AppImage-program"], ["vscode", "VS Code"], ["chatgpt", "ChatGPT"], ["discord", "Discord"],
-                        ["kitty", "Kitty"], ["proton", "GE-Proton"], ["firmware", "Firmware"]];
+                        ["kitty", "Kitty"], ["yazi", "Yazi"], ["proton", "GE-Proton"], ["firmware", "Firmware"]];
         for (const [id, title] of groups) {
             const names = other.filter(o => o.part === id).map(o => o.name);
             if (names.length > 0)
@@ -945,9 +945,11 @@ Window {
                                 // Installed web apps (streaming services, Claude): "Helskärm"
                                 readonly property string webapp: modelData.check[0] === "webapp" ? modelData.check[1] : ""
                                 readonly property bool canFullscreen: installed && webapp !== "" && win.fullscreen[webapp] !== undefined
+                                // Yazi installed: what Meta+E opens (Dolphin is KDE's standard)
+                                readonly property bool canMetaE: installed && modelData.id === "yazi" && backend.metaE !== ""
 
                                 width: (sections.width - 16 * (section.columns - 1)) / section.columns
-                                height: 112 + 48 * ((browser ? 1 : 0) + (canAutostart ? 1 : 0) + (canFullscreen ? 1 : 0))
+                                height: 112 + 48 * ((browser ? 1 : 0) + (canAutostart ? 1 : 0) + (canFullscreen ? 1 : 0) + (canMetaE ? 1 : 0))
                                 title: modelData.name
                                 description: removing ? "Avinstalleras när du trycker på knappen nere till höger. Inställningarna sparas."
                                     : installed && removable ? "Installerad – ta bort krysset för att avinstallera"
@@ -959,7 +961,7 @@ Window {
                                 interactive: !installed || removable
                                 // Stays bright when installed if a switch is still in use (or it is hovered/being removed)
                                 opacity: installed && !removing && !(removable && hovered)
-                                         && !browser && !canAutostart && !canFullscreen ? 0.55 : 1
+                                         && !browser && !canAutostart && !canFullscreen && !canMetaE ? 0.55 : 1
                                 icon: Monogram { name: card.modelData.name }
                                 onClicked: {
                                     if (!card.installed)
@@ -994,6 +996,13 @@ Window {
                                         text: "Helskärm"
                                         on: !!win.fullscreen[card.webapp]
                                         onToggled: backend.setFullscreen(card.webapp, !on)
+                                    }
+                                    // Yazi: Meta+E opens Yazi instead of Dolphin (off = Dolphin again)
+                                    CardSwitch {
+                                        visible: card.canMetaE
+                                        text: "Meta+E öppnar Yazi"
+                                        on: backend.metaE === "yazi"
+                                        onToggled: backend.setMetaE(!on)
                                     }
                                 }
                             }
