@@ -266,6 +266,8 @@ def agenda():
     # Take away
     c = one("avboka", [TEETH, MEET], "Avboka tandläkaren", [meet], answer="Klart – **Tandläkaren**")
     check("avboka – Ångra", (c.undo(), c.events()), (True, sorted([t14, meet])))
+    one("avboka – bokningen är din", [TEETH], "Avboka tandläkaren", [], answer="det gör du hos dem")
+    one("ta bort – inget om bokningen", [TEETH], "Ta bort tandläkaren ur kalendern", [], answer="borttagen ur kalendern.\n\n```")
     one("ta bort ur kalendern", [TEETH, PARTY], "Ta bort julbordet ur kalendern", [t14])
     c = one("två möten", [MEET, MEET2], "Ta bort mötet ur kalendern", answer="Vilken menar du?")
     c.say("den andra")
@@ -322,6 +324,7 @@ def agenda():
     c = one("alla påminnelser", [], ["Påminn mig om pizzan om 20 minuter", "Påminn mig om tvätten kl 20", "Ta bort alla påminnelser"], [], [])
     # Show
     one("i tisdags", [TEETH], "Vad hade jag i kalendern i tisdags?", answer="Inget i kalendern tisdag 15 dec")
+    one("två dagar nämns", [TEETH], "Idag ska jag spela lite wow, kan du kolla vad jag ska göra imorgon?", answer="Inget i kalendern i morgon")
     one("semestern pågår", [HOLIDAY], "Har jag något imorgon?", answer="Semester")
     one("upprepad rätt dag", [WEEKLY], "Har jag något imorgon?", answer="kl 18:00:** Träning")
     one("upprepad fel dag", [WEEKLY], "Har jag något på torsdag?", answer="Inget i kalendern")

@@ -206,6 +206,8 @@ def change(question, before="", sure=False):
         after = source  # "skjut upp tandläkaren en vecka", "flytta fram mötet en timme"
         if not w.day or w.shift is None:
             w = tider.replace(w, day=None, end_day=None, span="")
+    if act == "bort" and re.search(r"\bavboka\b|\bboka\s+av\b", q, re.I):
+        after = "avboka"  # she only has the calendar: do() says that the booking itself is the user's (22 Dec)
     said = words(w.rest)
     last = about(before)
     if not said and last and last.get("about") and not w.day and not ALL.search(q):  # "ta bort den"
@@ -257,7 +259,7 @@ def do(act, rows, after="", agreed=False):
     if again and not agreed:
         text = (f"{bold(again[0].title)} upprepas – ska alla gånger bort? Svara *ja* eller *nej*. "
                 "(Bara en av gångerna tar du bort i Merkuro.)")
-        return note(text, ask="which", act=act, targets=[t.ref for t in rows], after="", agreed=True)
+        return note(text, ask="which", act=act, targets=[t.ref for t in rows], after=after, agreed=True)
     import reminders  # noqa: PLC0415
     lines, cards, failed = [], [], []
     for t in rows:
@@ -279,6 +281,8 @@ def do(act, rows, after="", agreed=False):
     text = ""
     if lines:
         text = f"Klart – {lines[0]}." if len(lines) == 1 else "Klart – de här är borttagna:\n" + "\n".join(f"- {x}" for x in lines)
+        if after == "avboka":
+            text += " Själva bokningen kan jag inte avboka – det gör du hos dem."
     if failed:
         text += "\n\nDet gick inte:\n" + "\n".join(f"- {x}" for x in failed)
     return "\n\n".join([text.strip(), *cards])
@@ -558,7 +562,11 @@ def day_name(d, today):
 def days_asked(question, today=None):
     """(first, last, words) – the days the question is about; the coming 7 days when it says none."""
     today = today or dt.date.today()
-    w = tider.read(question, dt.datetime.combine(today, dt.datetime.now().time()))
+    now = dt.datetime.combine(today, dt.datetime.now().time())
+    w = tider.read(question, now)
+    if w.cannot:  # "Idag ska jag spela wow, kan du kolla vad jag ska göra imorgon?": the day in the question itself
+        parts = [tider.read(p, now) for p in re.split(r"[,.;:?!]|\bmen\b", question)]
+        w = next((p for p in reversed(parts) if p.day and not p.cannot), w)
     if w.days:
         return w.days[0], w.days[-1], f"{tider.say_day(w.days[0])} – {tider.say_day(w.days[-1])}"
     if w.day is None or w.cannot:
