@@ -2,7 +2,8 @@
     GOBLINCAKES Quota – two small bars in the top bar: how much of the 5-hour limit is used in
     Claude (left) and ChatGPT/Codex (right). Orange from 75 %, red from 90 %. Click = a box with
     both services' 5 h and week in % and when they reset.
-    /usr/libexec/goblincakes-quota fetches (every 5 minutes and when the box opens) and saves
+    Claude's numbers come from Claude Code's status line (22 Dec; the button KOPPLA CLAUDE puts it there).
+    /usr/libexec/goblincakes-quota reads (every 5 minutes and when the box opens) and saves
     ~/.cache/goblincakes/quota.json; at start the saved file is shown at once (--cached).
 */
 import QtQuick
@@ -26,7 +27,8 @@ PlasmoidItem {
 
     readonly property string helper: "/usr/libexec/goblincakes-quota"
     readonly property string fetchCommand: helper
-    readonly property string nowCommand: helper + " --now"   // the box opened: Claude's number at most a minute old
+    readonly property string nowCommand: helper + " --now"   // the box opened
+    readonly property string connectCommand: helper + " --connect"   // KOPPLA CLAUDE
     readonly property string cachedCommand: helper + " --cached"
 
     property var services: []
@@ -77,7 +79,7 @@ PlasmoidItem {
                 }
             } catch (e) {
             }
-            if (source === root.fetchCommand || source === root.nowCommand)
+            if (source === root.fetchCommand || source === root.nowCommand || source === root.connectCommand)
                 root.fetching = false;
             disconnectSource(source);
         }
@@ -88,6 +90,11 @@ PlasmoidItem {
             return;
         fetching = true;
         exec.connectSource(now ? nowCommand : fetchCommand);
+    }
+
+    function connectClaude() {
+        fetching = true;
+        exec.connectSource(connectCommand);
     }
 
     Component.onCompleted: {
@@ -115,7 +122,7 @@ PlasmoidItem {
     toolTipMainText: "Kvot (5 h)"
     toolTipSubText: services.map(s => {
         const p = percent(s, "5 h");
-        return (s.id === "codex" ? "ChatGPT" : s.name) + ": " + (p < 0 ? "kunde inte läsas" : p + " %");
+        return (s.id === "codex" ? "ChatGPT" : s.name) + ": " + (p < 0 ? (s.state ? "ingen siffra än" : s.stale && !s.error ? "ingen 5 h-siffra" : "kunde inte läsas") : p + " %");
     }).join("\n")
 
 
@@ -325,10 +332,37 @@ PlasmoidItem {
                     Text {
                         readonly property var s: part.modelData
                         visible: text !== ""
-                        text: s.error ? "Kunde inte läsas: " + s.error + (s.stale ? " – visar värden från " + root.when(s.stale) : "")
+                        text: s.error ? (s.state ? s.error.charAt(0).toUpperCase() + s.error.slice(1) : "Kunde inte läsas: " + s.error)
+                                        + (s.stale && (s.windows || []).length > 0 ? " – visar värden från " + root.when(s.stale) : "")
+                            : s.stale ? "Från " + root.when(s.stale) + " – ny siffra när du använder Claude Code här"
                             : s.source === "log" ? "Från Codex senaste session (" + root.when(s.logTime) + ")"
                             : ""
-                        color: s.error ? root.warn : root.muted
+                        color: s.error && !s.state ? root.warn : root.muted
+                        font: Kirigami.Theme.smallFont
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                    Text {
+                        visible: part.modelData.state === "connect"
+                        text: "KOPPLA CLAUDE"
+                        color: connectArea.containsMouse ? root.frost : root.accent
+                        font.family: "Chakra Petch"
+                        font.weight: Font.DemiBold
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        font.letterSpacing: 1
+                        MouseArea {
+                            id: connectArea
+                            anchors.fill: parent
+                            anchors.margins: -Kirigami.Units.smallSpacing
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.connectClaude()
+                        }
+                    }
+                    Text {
+                        visible: part.modelData.state === "connect"
+                        text: "Lägger en rad med kvoten längst ner i Claude Code och läser siffran därifrån."
+                        color: root.muted
                         font: Kirigami.Theme.smallFont
                         wrapMode: Text.Wrap
                         Layout.fillWidth: true

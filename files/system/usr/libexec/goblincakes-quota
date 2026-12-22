@@ -2,47 +2,46 @@
 """GOBLINCAKES: how much of the Claude and ChatGPT/Codex subscriptions' limits is used, for the
 quota widget in the top bar (org.goblincakes.quota).
 
-    goblincakes-quota           fetch now, print one JSON line and save it in ~/.cache/goblincakes/quota.json
-    goblincakes-quota --now     the user pressed KVOT: Claude asked if the last question is over a minute old
-    goblincakes-quota --cached  only print the saved file (nothing fetched)
+    goblincakes-quota            read now, print one JSON line and save it in ~/.cache/goblincakes/quota.json
+    goblincakes-quota --now      the same (the user pressed KVOT; the windows still say it)
+    goblincakes-quota --connect  the button Koppla Claude: our status line into Claude Code's settings, then read
+    goblincakes-quota --cached   only print the saved file (nothing read)
 
 {"updated": epoch, "services": [{"id": "claude"|"codex", "name", "plan", "error", "source",
- "stale", "windows": [{"label": "5 h"|"Vecka", "percent", "resets": epoch}], "freeReset" (Claude)}]}
+ "stale", "state" (Claude), "windows": [{"label": "5 h"|"Vecka", "percent", "resets": epoch}]}]}
 
-Both use unofficial ways that the official programs themselves use, so they may change: then the
-service gets an "error" ("kunde inte läsas …") and the last good values are kept with "stale".
-- Claude: the login Claude Code keeps in ~/.claude/.credentials.json, the same request as /usage.
-  The token is never refreshed here (that would log Claude Code out) – expired = start Claude Code.
-- Codex: the login in ~/.codex/auth.json, the same request as Codex's /status. If that fails, the
-  newest session log's rate_limits (~/.codex/sessions/**/*.jsonl), source "log"; a window whose
-  reset time has passed since then shows 0 %.
-- Claude's answer 429 ("Rate limited", 21 Dec): its Retry-After is kept as "pauseUntil" and nothing is asked before
-  then; otherwise at most once every CLAUDE_EVERY s ("asked"), however many programs want to know (the top bar,
-  Goblin AI, the dashboard – one at a time, LOCK). In between the last answer is given as it was.
-Tokens are only sent to the services they belong to and never printed.
+- Claude (22 Dec): what Claude Code itself hands to its status line, kept by goblincakes-claude-statusline in
+  ~/.cache/goblincakes/claude-rate.json. No login is read and Anthropic is never asked: their terms allow the
+  subscription's login only in their own programs. So the number is as old as the last answer in Claude Code on this
+  computer – older than CLAUDE_OLD s = "stale" (when it is from), without an error. "state" says why there is none:
+  "connect" (the button), "own" (the user has another status line – never overwritten), "waiting" (no answer yet).
+- Codex: the login in ~/.codex/auth.json, the same request as Codex's /status – an unofficial way that may change:
+  then "error" and the last good values are kept with "stale". If it fails, the newest session log's rate_limits
+  (~/.codex/sessions/**/*.jsonl), source "log"; a window whose reset time has passed since then shows 0 %.
+The Codex token is only sent to the service it belongs to and never printed.
 """
 import fcntl
 import json
 import os
-import subprocess
+import shlex
+import shutil
 import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 HOME = Path.home()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "goblincakes" / "quota.json"
-CLAUDE_CREDENTIALS = HOME / ".claude" / ".credentials.json"
+CLAUDE_HOME = HOME / ".claude"
+CLAUDE_LOGIN = CLAUDE_HOME / ".credentials.json"   # only whether it is there, never what is in it
+CLAUDE_SETTINGS = CLAUDE_HOME / "settings.json"
+CLAUDE_RATE = CACHE.with_name("claude-rate.json")
+STATUSLINE = Path(__file__).resolve().with_name("goblincakes-claude-statusline")
 CODEX_HOME = Path(os.environ.get("CODEX_HOME", HOME / ".codex"))
 TIMEOUT = 10
 LOCK = CACHE.with_suffix(".lock")
-CLAUDE_EVERY = 290        # just under the top bar's 5 minutes
-CLAUDE_NOW = 60           # --now; a pause (429) is kept all the same
-PAUSE_DEFAULT = 30 * 60   # 429 without a readable Retry-After
-PAUSE_MAX = 24 * 3600
+CLAUDE_OLD = 10 * 60      # an older number says when it is from
 LOGIN_REFUSED = "inloggningen godtogs inte"
 
 
@@ -56,24 +55,6 @@ def window(label, percent, resets):
     return {"label": label, "percent": round(float(percent or 0)), "resets": int(resets or 0)}
 
 
-def retry_after(error):
-    """Seconds to wait after a 429: Retry-After as seconds or as a date."""
-    text = ((error.headers.get("Retry-After") if error.headers else "") or "").strip()
-    try:
-        wait = float(text)
-    except ValueError:
-        try:
-            wait = parsedate_to_datetime(text).timestamp() - time.time()
-        except (ValueError, TypeError, OverflowError):
-            wait = 0
-    return min(wait, PAUSE_MAX) if wait > 0 else PAUSE_DEFAULT   # nan > 0 is False too
-
-
-def pause_text(until):
-    day = "" if time.strftime("%F", time.localtime(until)) == time.strftime("%F") else "i morgon "
-    return "Anthropic vill ha paus till " + day + time.strftime("%H:%M", time.localtime(until))
-
-
 def http_error(error):
     if isinstance(error, urllib.error.HTTPError) and error.code in (401, 403):
         return LOGIN_REFUSED
@@ -84,87 +65,70 @@ def http_error(error):
     return "svaret gick inte att läsa"
 
 
-# Anthropic's gifts (1 Nov, the user: "sometimes Anthropic is kind" – a free reset). The answer has no plain
-# field for it; these look like offers and were all empty 1 Nov – shown as they come, to learn what they say.
-OFFER_WORDS = ("promo", "offer", "gift", "bonus", "reset", "grant")
-
-
-def offers(data):
-    found = []
-    for key, value in data.items():
-        if value in (None, False, [], {}, 0) or not any(w in key.lower() for w in OFFER_WORDS):
-            continue
-        if isinstance(value, dict):
-            text = next((str(value[k]) for k in ("title", "message", "description", "name", "display_name")
-                         if value.get(k)), "")
-            text = text or ", ".join(f"{k}: {v}" for k, v in value.items() if v not in (None, "", False))
-        else:
-            text = str(value)
-        found.append({"key": key, "text": text[:200]})
-    return found
-
-
-def free_reset(data):
-    """The "Reset for free" button on claude.ai → Usage (field cedar_ember). 12 Nov: with Claude Code's login it
-    says eligible false, ineligible_reason "surface" and no grants even while the button is on the website – so
-    this is only true if Anthropic one day lets Claude Code see it."""
-    part = data.get("cedar_ember")
-    return isinstance(part, dict) and bool(part.get("eligible") or part.get("grants"))
-
-
-def tell_free_reset():
+def claude_settings():
+    """Claude Code's settings; {} without a file, None = there is one that cannot be read (never written over)."""
     try:
-        subprocess.Popen(["notify-send", "--app-name=GOBLINCAKES", "--icon=goblincakes", "Reset for free finns",
-                          "Claude: gratis återställning av kvoten – tryck på knappen på claude.ai → Användning."],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    except OSError:
-        pass
+        data = json.loads(CLAUDE_SETTINGS.read_text() or "{}")
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
-def claude(previous=None):
-    previous = previous or {}
-    service = {"id": "claude", "name": "Claude", "plan": "", "error": "", "source": "live", "windows": []}
+def is_ours(line):
+    return isinstance(line, dict) and STATUSLINE.name in str(line.get("command"))
+
+
+def connect():
+    """Our status line into ~/.claude/settings.json, only when there is none. Returns an error or ""."""
+    settings = claude_settings()
+    if not CLAUDE_LOGIN.exists() or settings is None or settings.get("statusLine"):
+        return ""   # claude() says why
+    settings["statusLine"] = {"type": "command", "command": shlex.quote(str(STATUSLINE))}
     try:
-        login = json.loads(CLAUDE_CREDENTIALS.read_text())["claudeAiOauth"]
-    except (OSError, ValueError, KeyError):
+        path = CLAUDE_SETTINGS.resolve()   # a link (dotfiles) stays a link
+        tmp = path.with_name(path.name + ".goblincakes")
+        tmp.write_text(json.dumps(settings, ensure_ascii=False, indent=2) + "\n")
+        if path.exists():
+            shutil.copymode(path, tmp)
+        tmp.replace(path)
+    except OSError as error:
+        return f"kunde inte kopplas ({error.strerror or 'filen gick inte att skriva'})"
+    return ""
+
+
+def claude(problem=""):
+    service = {"id": "claude", "name": "Claude", "plan": "", "error": problem, "source": "statusline", "state": "",
+               "windows": []}
+    if not CLAUDE_LOGIN.exists():
         service["error"] = "inte inloggad i Claude Code"
         return service
-    service["plan"] = (login.get("subscriptionType") or "").capitalize()
-    if login.get("expiresAt", 0) / 1000 < time.time():
-        service["error"] = "inloggningen har gått ut – starta Claude Code"
+    settings = claude_settings()
+    if settings is None:
+        service["error"] = "Claude Codes inställningar går inte att läsa (~/.claude/settings.json)"
         return service
-    now = time.time()
-    pause = previous.get("pauseUntil") or 0
-    if now < pause <= now + PAUSE_MAX + 60:
-        service.update(error=pause_text(pause), pauseUntil=pause, asked=previous.get("asked") or 0)
+    line = settings.get("statusLine")
+    if not line:
+        service["state"] = "connect"
+        service["error"] = problem or "inte kopplad än"
         return service
-    # A pause that is over is asked again at once; a new login too (the old answer was about the old one)
-    asked = previous.get("asked") or 0
-    new_login = previous.get("error") == LOGIN_REFUSED and CLAUDE_CREDENTIALS.stat().st_mtime > asked
-    if not pause and 0 <= now - asked < (CLAUDE_NOW if "--now" in sys.argv else CLAUDE_EVERY) and not new_login:
-        return dict(previous, reused=True)
-    service["asked"] = int(now)
+    if not is_ours(line):
+        service["state"] = "own"
+        service["error"] = "du har en egen statusrad i Claude Code, så kvoten kan inte läsas därifrån"
+        return service
     try:
-        # cedar_ember=1 (12 Nov, seen in claude.ai's own usage page): the "Reset for free" button's data
-        data = get_json("https://api.anthropic.com/api/oauth/usage?cedar_ember=1",
-                        {"Authorization": "Bearer " + login["accessToken"],
-                         "anthropic-beta": "oauth-2025-04-20"})
-        for label, key in (("5 h", "five_hour"), ("Vecka", "seven_day")):
-            part = data.get(key)
-            if part:
-                resets = datetime.fromisoformat(part["resets_at"]).timestamp() if part.get("resets_at") else 0
-                service["windows"].append(window(label, part.get("utilization"), resets))
-        if not service["windows"]:
-            service["error"] = "svaret gick inte att läsa"
-        service["offers"] = offers(data)
-        service["freeReset"] = free_reset(data)
-    except urllib.error.HTTPError as error:
-        service["error"] = http_error(error)
-        if error.code == 429:
-            service["pauseUntil"] = int(time.time() + retry_after(error)) + 60   # a minute more than asked for
-            service["error"] = pause_text(service["pauseUntil"])
-    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as error:
-        service["error"] = http_error(error)
+        rate = json.loads(CLAUDE_RATE.read_text())
+        saved = int(rate["updated"])
+        service["windows"] = [window(w["label"], w["percent"], w["resets"]) for w in rate["windows"]
+                              if not w["resets"] or w["resets"] > time.time()]
+    except (OSError, ValueError, KeyError, TypeError):
+        service["windows"] = []
+    if not service["windows"]:
+        service["state"] = "waiting"
+        service["error"] = "siffran kommer efter nästa svar i Claude Code"
+    elif time.time() - saved > CLAUDE_OLD:
+        service["stale"] = saved
     return service
 
 
@@ -250,19 +214,15 @@ def main():
     fcntl.flock(lock, fcntl.LOCK_EX)
     old = {s.get("id"): s for s in load_cache().get("services", [])}
     services = []
-    for service in (claude(old.get("claude")), codex()):
+    problem = connect() if "--connect" in sys.argv else ""
+    for service in (claude(problem), codex()):
         # Could not be read this time: keep the last good values, marked as old
         previous = old.get(service["id"])
-        if service.pop("reused", False):   # not asked this time: the last answer as it was
-            services.append(still_running(service))
-            continue
         if service["error"] and not service["windows"] and previous and previous.get("windows"):
             service["windows"] = previous["windows"]
             service["stale"] = previous.get("stale") or previous.get("updated") or 0
         else:
             service["updated"] = int(time.time())
-        if service.get("freeReset") and not (previous or {}).get("freeReset"):
-            tell_free_reset()   # once, when it appears
         services.append(still_running(service))
     result = {"updated": int(time.time()), "services": services}
     tmp = CACHE.with_suffix(".tmp")

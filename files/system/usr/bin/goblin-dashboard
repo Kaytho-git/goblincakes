@@ -490,6 +490,12 @@ class Backend(QObject):
         if "quota" not in self.test:
             self.job("quotaNow", lambda: dash.quota(wait=True, now=True), into="quota")
 
+    @Slot()
+    def quotaConnect(self):
+        """Koppla Claude (22 Dec): our status line into Claude Code's settings, then the quota again."""
+        if "quota" not in self.test:
+            self.job("quotaConnect", lambda: dash.quota(wait=True, connect=True), into="quota")
+
     def read_projects(self):
         self.job("projects", dash.projects)
         self.job("tools", dash.project_tools)

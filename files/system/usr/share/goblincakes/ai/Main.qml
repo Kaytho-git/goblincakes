@@ -2475,7 +2475,7 @@ Window {
                         spacing: 10
                         G.Ring {
                             side: 38
-                            opacity: v2Top.quotaService && v2Top.quotaService.error ? 0.5 : 1
+                            opacity: v2Top.quotaService && v2Top.quotaService.stale ? 0.5 : 1
                             value: v2Top.quotaPct / 100
                             text: Math.round(v2Top.quotaPct) + "%"
                             color: v2Top.quotaPct >= 90 ? "#F06B6B" : v2Top.quotaPct >= 75 ? "#F0B232" : accent.color
@@ -2485,7 +2485,7 @@ Window {
                             Text { text: "Kvot"; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.small }
                             Text {
                                 text: v2Top.quotaService ? v2Top.quotaService.name + " · " + v2Top.quotaService.windows[0].label
-                                                           + (v2Top.quotaService.error ? " · från " + quotaBox.clock(v2Top.quotaService.stale) : "") : ""
+                                                           + (v2Top.quotaService.stale ? " · från " + quotaBox.clock(v2Top.quotaService.stale) : "") : ""
                                 color: "#8B98AD"
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.meta
@@ -9335,15 +9335,33 @@ Window {
                                     font.pixelSize: G.Type.small
                                 }
                             }
-                            Text {   // could not be read: why, and from when the numbers are
+                            Text {   // why there is no number, or (Claude) when an older one is from
+                                readonly property bool old: !!quotaItem.modelData.stale && (quotaItem.modelData.windows || []).length > 0
                                 x: 20
                                 width: parent.width - 40
-                                visible: !!quotaItem.modelData.error
+                                visible: text !== ""
                                 wrapMode: Text.WordWrap
-                                text: (quotaItem.modelData.error || "")
-                                      + (quotaItem.modelData.stale && (quotaItem.modelData.windows || []).length > 0
-                                         ? " – siffrorna är från " + quotaBox.clock(quotaItem.modelData.stale) : "")
-                                color: "#F0B232"
+                                text: quotaItem.modelData.error
+                                      ? quotaItem.modelData.error + (old ? " – siffrorna är från " + quotaBox.clock(quotaItem.modelData.stale) : "")
+                                      : old ? "från " + quotaBox.clock(quotaItem.modelData.stale) + " – ny siffra när du använder Claude Code här" : ""
+                                color: quotaItem.modelData.error && !quotaItem.modelData.state ? "#F0B232" : "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.meta
+                            }
+                            FlatButton {   // 22 Dec: Claude's numbers from Claude Code's own status line (goblincakes-quota --connect)
+                                x: 20
+                                visible: quotaItem.modelData.state === "connect"
+                                small: true
+                                text: "Koppla Claude"
+                                onClicked: backend.connectQuota()
+                            }
+                            Text {
+                                x: 20
+                                width: parent.width - 40
+                                visible: quotaItem.modelData.state === "connect"
+                                wrapMode: Text.WordWrap
+                                text: "Lägger en rad med kvoten längst ner i Claude Code och läser siffran därifrån."
+                                color: "#8B98AD"
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.meta
                             }
@@ -9385,21 +9403,6 @@ Window {
                                             color: quotaRow.modelData.percent >= 90 ? accent.errorBright : accent.color
                                         }
                                     }
-                                }
-                            }
-                            // Anthropic's offers (a free reset …) as the quota helper found them (goblincakes-quota offers())
-                            Repeater {
-                                model: quotaItem.modelData.offers || []
-                                Text {
-                                    required property var modelData
-                                    x: 20
-                                    width: quotaItem.width - 40
-                                    wrapMode: Text.WordWrap
-                                    textFormat: Text.PlainText
-                                    text: "ERBJUDANDE  ·  " + modelData.text
-                                    color: accent.text
-                                    font.family: "IBM Plex Mono"
-                                    font.pixelSize: G.Type.meta
                                 }
                             }
                         }

@@ -478,7 +478,7 @@ DashWindow {
                 visible: !!strip.quotaService
                 spacing: 12
                 Ring {
-                    opacity: strip.quotaService && strip.quotaService.error ? 0.5 : 1
+                    opacity: strip.quotaService && strip.quotaService.stale ? 0.5 : 1
                     value: strip.quotaPct / 100
                     text: Math.round(strip.quotaPct) + "%"
                     color: strip.quotaPct >= 90 ? "#F06B6B" : strip.quotaPct >= 75 ? "#F0B232" : accent.color
@@ -493,7 +493,7 @@ DashWindow {
                     Text { text: "Kvot"; color: "#E6ECF5"; font.family: "IBM Plex Sans"; font.pixelSize: G.Type.body }
                     Text {
                         text: strip.quotaService ? strip.quotaService.name + " · " + strip.quotaService.windows[0].label
-                                                    + (strip.quotaService.error ? " · från " + win.resetText(strip.quotaService.stale) : "") : ""
+                                                    + (strip.quotaService.stale ? " · från " + win.resetText(strip.quotaService.stale) : "") : ""
                         color: "#8B98AD"
                         font.family: "IBM Plex Sans"
                         font.pixelSize: G.Type.meta

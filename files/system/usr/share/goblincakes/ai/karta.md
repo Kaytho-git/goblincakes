@@ -147,10 +147,13 @@ Ord: kvot, kvoten, gräns, användning, usage, limit, 5 h, veckokvot, Claude, Co
   (orange från 75 %, röd från 90 %). Klick = ruta med 5 h och vecka i % och när de nollställs.
   Widget: /usr/share/plasma/plasmoids/org.goblincakes.quota. Den kör /usr/libexec/goblincakes-quota var 5:e minut,
   som sparar ~/.cache/goblincakes/quota.json.
-- Claude läses med Claude Codes inloggning (~/.claude/.credentials.json), samma som /usage. "Inloggningen har gått ut" =
-  starta Claude Code en gång (den förnyar inloggningen, widgeten gör det inte).
+- Claude (22 dec): siffran kommer från Claude Codes egen statusrad, inte från Anthropic. Claude Code kör
+  /usr/libexec/goblincakes-claude-statusline, som sparar ~/.cache/goblincakes/claude-rate.json. "Inte kopplad än" = tryck
+  Koppla Claude i kvotrutan (lägger statusLine i ~/.claude/settings.json). "Siffran kommer efter nästa svar" = skriv något i
+  Claude Code. "från 18:26" = ingen använde Claude Code här sedan dess, inget fel. Egen statusrad = rörs aldrig, ingen siffra.
+  Ta bort: be Claude Code ta bort raden med /statusline.
 - Codex läses med ~/.codex/auth.json; går det inte används Codex senaste sessionslogg (~/.codex/sessions/).
-- Inofficiella vägar: ändrar Anthropic/OpenAI dem står det "Kunde inte läsas" och senast lästa värden visas.
+- Codex-vägen är inofficiell: ändrar OpenAI den står det "Kunde inte läsas" och senast lästa värden visas.
 Kontroll: `/usr/libexec/goblincakes-quota` (skriver svaret, inga nycklar)
 
 ## Dockan och AppGrid
@@ -215,8 +218,8 @@ Ord: dashboard, dashboarden, överblick, instrumentpanel, helskärm, öppna prog
 - Inställningar: ~/.config/goblincakes/dashboard.json (`views` = vyerna [{name, left, right, mid}], `view` = den som
   visas, `apps` = egna program nederst – saknas den används dockans fästa program). Ändras i GOBLINCAKES Config →
   DASHBOARD (eller knappen Anpassa i dashboarden); dashboarden läser om dem varje gång den visas. Projekten = samma lista som Goblin AI:s PROJEKT → MAPPAR
-  (~/.config/goblincakes/ai-mappar.json). Kvoten = ~/.cache/goblincakes/quota.json (kvot-widgetens fil; Goblin AI hämtar den själv när den är äldre än 2 min; Claude frågas
-  ändå högst var 5:e minut (klick på kvoten: högst en gång i minuten), och står det "Anthropic vill ha paus till …" (429) frågas inget förrän då – vänta bara).
+  (~/.config/goblincakes/ai-mappar.json). Kvoten = ~/.cache/goblincakes/quota.json (kvot-widgetens fil; Goblin AI läser om den själv när den är äldre än 2 min;
+  Claudes siffra kommer från Claude Codes statusrad, se "Toppfältet: kvot-widgeten").
 - 11 nov: ikonraden under loggan = nätverk, ljud, Bluetooth, urklipp, enheter + KVOT (mätare, röd vid ≥ 90 %, tryck =
   liten ruta) + strömknappen (D-Bus org.kde.LogoutPrompt /LogoutPrompt promptAll = avstängningsrutan). + bredvid
   PROJEKT = dashboardens egen mappväljare i mitten (`python3 dash.py browse [mapp]`; inte systemets dialog), ✕ på

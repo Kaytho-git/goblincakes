@@ -2709,7 +2709,13 @@ class Backend(QObject):
 
     @Slot()
     def refreshQuotaNow(self):
-        """KVOT pressed (21 Dec, the user: "so I know if I can go on or not"): Claude's number at most a minute old."""
+        """KVOT pressed (21 Dec, the user: "so I know if I can go on or not"): read again at once."""
+        self.refreshQuota(now=True)
+
+    @Slot()
+    def connectQuota(self):
+        """Koppla Claude (22 Dec): our status line into Claude Code's settings, then the quota again."""
+        self._quota_connect = True
         self.refreshQuota(now=True)
 
     @Slot()
@@ -2745,7 +2751,8 @@ class Backend(QObject):
             proc.finished.connect(done)
             proc.errorOccurred.connect(lambda err: done() if err == QProcess.FailedToStart else None)
             self._quota_proc = proc
-            proc.start(str(QUOTA_HELPER), ["--now"] if now else [])
+            connect, self._quota_connect = getattr(self, "_quota_connect", False), False
+            proc.start(str(QUOTA_HELPER), ["--connect"] if connect else ["--now"] if now else [])
             QTimer.singleShot(45000, lambda: proc.kill() if self._quota_proc is proc else None)
 
     def refreshQuota_read(self):

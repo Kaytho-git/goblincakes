@@ -87,26 +87,31 @@ Frame {
                         }
                     }
                 }
-                Text {
-                    visible: !!service.modelData.error
+                Text {   // why there is no number, or (Claude) when an older one is from
+                    readonly property bool old: !!service.modelData.stale && (service.modelData.windows || []).length > 0
+                    visible: text !== ""
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: (service.modelData.error || "")
-                          + (service.modelData.stale && (service.modelData.windows || []).length > 0
-                             ? " – siffrorna är från " + win.resetText(service.modelData.stale) : "")
-                    color: "#F0B232"
+                    text: service.modelData.error
+                          ? service.modelData.error + (old ? " – siffrorna är från " + win.resetText(service.modelData.stale) : "")
+                          : old ? "från " + win.resetText(service.modelData.stale) + " – ny siffra när du använder Claude Code här" : ""
+                    color: service.modelData.error && !service.modelData.state ? "#F0B232" : "#8B98AD"
                     font.family: "IBM Plex Sans"
                     font.pixelSize: G.Type.meta
                 }
-                Text {   // 12 Nov: only if Anthropic lets Claude Code see the button (goblincakes-quota free_reset)
-                    visible: service.modelData.freeReset === true
+                FlatButton {   // 22 Dec: Claude's numbers from Claude Code's own status line (goblincakes-quota --connect)
+                    visible: service.modelData.state === "connect"
+                    text: "Koppla Claude"
+                    onClicked: backend.quotaConnect()
+                }
+                Text {
+                    visible: service.modelData.state === "connect"
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Reset for free finns – tryck på knappen på claude.ai"
-                    color: accent.text
+                    text: "Lägger en rad med kvoten längst ner i Claude Code och läser siffran därifrån."
+                    color: "#8B98AD"
                     font.family: "IBM Plex Sans"
-                    font.weight: Font.DemiBold
-                    font.pixelSize: G.Type.small
+                    font.pixelSize: G.Type.meta
                 }
             }
         }

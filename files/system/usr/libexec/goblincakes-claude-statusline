@@ -1,0 +1,89 @@
+#!/usr/bin/python3
+"""GOBLINCAKES: Claude Code's status line. Claude Code runs it itself (statusLine in ~/.claude/settings.json, put there
+by the button Koppla Claude in KVOT → goblincakes-quota --connect) and hands it the session as JSON on stdin.
+
+It keeps only the subscription's limits (rate_limits: five_hour and seven_day) in ~/.cache/goblincakes/claude-rate.json
+for goblincakes-quota, and prints them as one line. No login is read and nothing is fetched – this is the way
+Anthropic gives the numbers out (https://code.claude.com/docs/en/statusline).
+
+{"updated": epoch of the answer they came with, "windows": [{"label", "percent", "resets"}], "sessions": {id: mark}}
+
+Claude Code also runs the line without a new answer (start, another permission mode …) and then repeats the old
+numbers, and several sessions can be open: a session's numbers count only when it has had a new answer since last time
+("mark" = its total API time, or the numbers themselves if that is missing).
+"""
+import fcntl
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+RATE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "goblincakes" / "claude-rate.json"
+WINDOWS = (("5 h", "five_hour"), ("Vecka", "seven_day"))
+SESSIONS_MAX = 30
+
+
+def load():
+    try:
+        data = json.loads(RATE.read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def read_windows(limits):
+    found = []
+    for label, key in WINDOWS:
+        part = limits.get(key) if isinstance(limits, dict) else None
+        try:
+            found.append({"label": label, "percent": round(float(part["used_percentage"])),
+                          "resets": int(part.get("resets_at") or 0)})
+        except (TypeError, KeyError, ValueError, OverflowError):
+            continue   # each window may be missing on its own
+    return found
+
+
+def running(windows):
+    """A window that has been reset since then says nothing any more."""
+    return [w for w in windows if not w.get("resets") or w["resets"] > time.time()]
+
+
+def keep(session):
+    """Saves the session's numbers if they are new; returns the newest known windows."""
+    new = read_windows(session.get("rate_limits"))
+    RATE.parent.mkdir(parents=True, exist_ok=True)
+    with open(RATE.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        saved = load()
+        windows = saved.get("windows") or []
+        sessions = saved.get("sessions") or {}
+        name = str(session.get("session_id") or "-")
+        cost = session.get("cost")
+        spent = cost.get("total_api_duration_ms") if isinstance(cost, dict) else None
+        mark = str(spent) if spent else json.dumps(new)
+        if new and sessions.get(name) != mark:
+            labels = {w["label"] for w in new}
+            windows = new + [w for w in running(windows) if w["label"] not in labels]
+            windows.sort(key=lambda w: w["label"] != "5 h")
+            sessions.pop(name, None)
+            sessions[name] = mark   # last = newest
+            sessions = dict(list(sessions.items())[-SESSIONS_MAX:])
+            tmp = RATE.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"updated": int(time.time()), "windows": windows, "sessions": sessions},
+                                      ensure_ascii=False))
+            tmp.replace(RATE)
+    return running(windows)
+
+
+def main():
+    try:
+        session = json.loads(sys.stdin.read())
+        windows = keep(session if isinstance(session, dict) else {})
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return   # an empty line, never an error in Claude Code
+    print(" · ".join(f"{w['label']} {w['percent']} %" for w in windows))
+
+
+if __name__ == "__main__":
+    main()
