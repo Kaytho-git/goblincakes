@@ -208,6 +208,12 @@ modules:
     scripts:
       - remove-stray-kernels.sh
 
+  # negativo17's repo off in the finished image: when their server is down it stopped every update for
+  # users with layered packages (22 Dec). After all installs, before the check below.
+  - type: script
+    scripts:
+      - disable-multimedia-repo.sh
+
   # The calendar Config layers with rpm-ostree (kdepim-addons, kdepim-runtime, merkuro) must still install on
   # this image – dry run, stops the build otherwise (12 Dec: KDE Gear in two releases stopped every update).
   # Near the end: after everything that installs packages, with the repos the finished image has.
