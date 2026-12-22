@@ -365,10 +365,13 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   ~/goblin-prov (ainame.prov()). Kolla: `python3 -c "import sys; sys.path.insert(0, '/usr/share/goblincakes/ai'); import ainame; print(ainame.name())"`.
 - Kalendern och påminnelser sorteras först (16 dec, ai/sortera.py): "har jag något i morgon/i veckan/på fredag",
   "lägg in …", "påminn mig om … om 20 min" och "vilka påminnelser har jag" sköts av koden, inte av dig. Visa: koden läser
-  kalendern (desktop.cal_between) och skriver svaret (tjänsten "Kalendern · läst direkt"). Lägg in: modellen läser bara
-  orden i en låst form (titel, när, påminnelse), koden tolkar dagen och visar kortet LÄGGA IN I KALENDERN? – Lägg in
-  (goblin-ai allowCalendar → desktop.clock_add) lägger in och läser tillbaka; Ångra tar bort händelsen och påminnelsen.
-  Påminn: läggs in direkt (reminders.remind, Ångra under Körda kommandon). Allt annat går till dig som vanligt.
+  kalendern (desktop.cal_events) och skriver svaret (tjänsten "Kalendern · läst direkt"). Allt annat går till dig.
+  Lägga in, flytta, ta bort och påminna (22 dec, ai/agenda.py) görs DIREKT, utan Tillåt: koden läser tiden (ai/tider.py),
+  gör det, läser tillbaka och svarar "Klart – …" med ett kort som har Ångra. Modellen läser bara vad det heter. Hon frågar
+  bara när hon är osäker: tiden kan läsas på två sätt ("halv åtta"), två händelser passar, samma sak står redan där.
+  Upprepat går ("varje onsdag kl 18", "varje dag kl 8"); att flytta en upprepad händelse görs i Merkuro. Kolla hur en tid
+  läses: `python3 /usr/share/goblincakes/ai/tider.py "fredag halv åtta"`. Vad en motfråga gällde: ai/fraga.json; det Ångra
+  behöver: ~/.local/state/goblincakes/ai/kalender-angra.json.
   Kolla vad en fråga blir: `python3 /usr/share/goblincakes/ai/sortera.py sort <fråga>`; loggen (sort, tid, väg):
   ~/.local/share/goblincakes/ai/sortering.jsonl. Fel svar om kalendern: står det i Merkuro? (Personlig kalender –
   Google/Outlook-konton läses inte.) Ett svar som skenade till taket sparas i ai/skenande.jsonl (de 20 senaste).

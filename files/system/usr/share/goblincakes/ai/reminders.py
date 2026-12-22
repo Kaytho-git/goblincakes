@@ -39,6 +39,7 @@ PAGE_LOOK = 600  # a web page is fetched every 10 min
 BUILD_LOOK = 120  # a build on GitHub (60 questions an hour without a key, 3 per look)
 BUILD_GIVE_UP = 3 * 3600  # no build for the commit by then: said so
 SNOOZE = 10  # minutes for "Om 10 min"
+PART_HOURS = {"morgon": 8, "förmiddag": 10, "lunch": 12, "eftermiddag": 15, "kväll": 19, "natt": 23}  # as tider.PARTS
 STEAM = "/usr/libexec/goblincakes-steam-activity"
 PARTIAL = re.compile(r"\.(?:part|crdownload|download|partial|opdownload)$", re.I)  # Firefox, Chrome, Safari-likes, Opera
 WATCH_NAMES = {"steam": "Steam är klar", "uppdatering": "uppdateringen är klar", "nedladdning": "nedladdningen är klar",
@@ -93,29 +94,29 @@ def remove(item_id):
 # ── When ────────────────────────────────────────────────────────────────────────
 
 def parse_at(text):
-    """A datetime from `19:45`, `om 20 min`, `om en timme`, `om 2 h`, `imorgon 8`, `fredag 18:30`, `4 nov 9`; a time
-    alone = today, or tomorrow when it has passed; a day alone = 09:00. None when it can't be read."""
-    import desktop  # noqa: PLC0415 – its parse_when reads the days (the calendar's)
-    low = " ".join(text.lower().replace("kl.", " ").split())
-    now = dt.datetime.now().replace(second=0, microsecond=0)
-    m = re.fullmatch(r"(?:om|efter)?\s*(\d+(?:[.,]\d+)?|en|ett|en halv|halv)\s*(m|min\w*|h|t\w*|s\w*|d\w*)", low) \
-        or re.fullmatch(r"om\s+(en|ett|en halv)\s+(timme|minut|dag)", low)
-    if m:
-        n = {"en": 1, "ett": 1, "en halv": 0.5, "halv": 0.5}.get(m.group(1)) or float(m.group(1).replace(",", "."))
-        unit = m.group(2)[0]
-        if unit == "s":  # seconds: try-outs only
-            return dt.datetime.now() + dt.timedelta(seconds=n)
-        return now + dt.timedelta(minutes=n * {"m": 1, "h": 60, "t": 60, "d": 1440}[unit])
-    if low in ("om en halvtimme", "om halvtimme", "halvtimme"):
-        return now + dt.timedelta(minutes=30)
-    when, all_day = desktop.parse_when(low)
-    if when is not None:
-        return when.replace(hour=9) if all_day else when
-    m = re.search(r"\b([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\b", low)
-    if not m:
+    """A datetime from `19:45`, `om 20 min`, `om en timme`, `halv åtta`, `imorgon 8`, `fredag 18:30`, `4 nov 9`; a time
+    alone = the next one that comes; a day alone = 09:00. None when it can't be read, or only partly (tider.py)."""
+    import tider  # noqa: PLC0415
+    return moment(tider.read(text, loose=True))
+
+
+def moment(w):
+    """When a reminder comes, from what tider.read understood – None when something is unclear or no time was said."""
+    if w.question or w.span or not w.found:
         return None
-    when = dt.datetime.combine(dt.date.today(), dt.time(int(m.group(1)), int(m.group(2) or 0)))
-    return when if when > now else when + dt.timedelta(days=1)
+    if w.at:
+        return w.at
+    now = dt.datetime.now()
+    when = w.start(9)
+    if when is None:
+        clock = w.time or (dt.time(PART_HOURS[w.part]) if w.part else None)
+        if clock is None:
+            return None
+        when = dt.datetime.combine(now.date(), clock)
+        return when if when > now else when + dt.timedelta(days=1)
+    if when <= now and w.day == now.date() and w.part and not w.time:
+        return now.replace(second=0, microsecond=0) + dt.timedelta(minutes=30)  # "ikväll" said at eleven at night
+    return when
 
 
 def _fmt(when):
@@ -231,6 +232,51 @@ def _log(code, said, item_id, conversation):
                   "hint": ""}, conversation)
 
 
+def add_at(when, text, repeat=None):
+    """A reminder at a moment (datetime) → the item. repeat = tider's {"freq", "interval", "days"}: it comes again."""
+    item = _new("tid", at=when.timestamp(), text=" ".join(text.split())[:300])
+    if repeat:
+        item["repeat"] = {**repeat, "day": when.day, "clock": f"{when:%H:%M}"}
+        if repeat.get("until"):
+            item["repeat"]["until"] = repeat["until"]
+    _add(item)
+    return item
+
+
+def next_time(item, now):
+    """When a repeating reminder comes next after now, or None when it was the last."""
+    import tider  # noqa: PLC0415
+    rep = item["repeat"]
+    when, clock = dt.datetime.fromtimestamp(item["at"]), dt.datetime.strptime(rep["clock"], "%H:%M").time()
+    while True:
+        when = dt.datetime.combine(tider.next_day(when.date(), rep, rep.get("day")), clock)
+        if rep.get("until") and f"{when:%Y-%m-%d}" > rep["until"]:
+            return None
+        if when.timestamp() > now:
+            return when.timestamp()
+
+
+def put_back(items):
+    """Ångra for removed reminders."""
+    with _locked():
+        ids = {i["id"] for i in items}  # one moved since is put back as it was
+        _save([i for i in load() if i["id"] not in ids] + items)
+    return "Tillbaka: " + "; ".join(_describe(i) for i in items)
+
+
+def take_away(items, conversation=""):
+    """Removes these reminders, logged with Ångra → the line."""
+    for i in items:
+        remove(i["id"])
+    said = "Tog bort: " + "; ".join(_describe(i) for i in items)
+    import cmdlevel  # noqa: PLC0415
+    me = Path(__file__).resolve()
+    cmdlevel.log("påminnelser bort: " + "; ".join(i.get("text", i["kind"])[:60] for i in items), "change", "kakan", 0, said,
+                 {"undo": [f"{shlex.quote(sys.executable)} {shlex.quote(str(me))} restore "
+                           f"{shlex.quote(json.dumps(items, ensure_ascii=False))}"], "hint": ""}, conversation)
+    return said
+
+
 def _new(kind, **fields):
     return {"id": f"vakt-{uuid.uuid4().hex[:12]}", "kind": kind, "made": time.time(), **fields}
 
@@ -241,16 +287,31 @@ def remind(rest, conversation=""):
     text = " ".join(text.split())[:300]
     if not text:
         when_text, text = _split_when(rest)
-    when = parse_at(when_text)
+    import tider  # noqa: PLC0415
+    w = tider.read(when_text, loose=True)
+    when = moment(w)
     if when is None:
-        return (f"Förstår inte när \"{when_text.strip()}\" är. Skriv t.ex. `påminn 19:45 ; ta ut tvätten`, "
+        return (f"Förstår inte när \"{when_text.strip()}\" är. {w.question} Skriv t.ex. `påminn 19:45 ; ta ut tvätten`, "
                 "`påminn om 20 min ; pizzan` eller `påminn imorgon 8 ; ring tandläkaren`.")
     if not text:
         return "Säg vad påminnelsen ska säga."
-    item = _new("tid", at=when.timestamp(), text=text)
-    _add(item)
-    said = f"Påminner dig {_fmt(when)}: {text}"
-    _log(f"påminnelse: {text} – {_fmt(when)}", said, item["id"], conversation)
+    return remind_at(when, text, repeat_of(w), conversation)
+
+
+def repeat_of(w):
+    """The repeat of a read time, with its last day ("varje dag till fredag")."""
+    return {**w.repeat, "until": f"{w.end_day:%Y-%m-%d}"} if w.repeat and w.end_day else w.repeat
+
+
+def remind_at(when, text, repeat=None, conversation=""):
+    """A reminder at a moment, logged → "Påminner dig …"."""
+    item = add_at(when, text, repeat)
+    said = f"Påminner dig {_fmt(when)}: {item['text']}"
+    if repeat:
+        import tider  # noqa: PLC0415
+        last = f" till och med {dt.date.fromisoformat(repeat['until']):%-d/%-m}" if repeat.get("until") else ""
+        said = f"Påminner dig {tider.say_repeat(repeat)}{last} kl {when:%H:%M}, första gången {_fmt(when)}: {item['text']}"
+    _log(f"påminnelse: {item['text']} – {_fmt(when)}", said, item["id"], conversation)
     return said + " (notis med ljud, även mitt i ett spel)."
 
 
@@ -363,7 +424,11 @@ def question(rest, conversation=""):
 
 def _describe(item):
     if item["kind"] == "tid":
-        return f"{_fmt(dt.datetime.fromtimestamp(item['at']))}: {item['text']}"
+        again = ""
+        if item.get("repeat"):
+            import tider  # noqa: PLC0415
+            again = f" ({tider.say_repeat(item['repeat'])})"
+        return f"{_fmt(dt.datetime.fromtimestamp(item['at']))}{again}: {item['text']}"
     if item["kind"] == "plan":
         what = " → ".join(st["text"] for st in item["steps"])
         return f"{_fmt(dt.datetime.fromtimestamp(item['at']))}: gör \"{what}\" (planering)"
@@ -397,13 +462,7 @@ def listing(rest="", conversation=""):
             gone = [i for i in items if arg and arg.casefold() in _describe(i).casefold()]
         if not gone:
             return "Hittar ingen sådan – " + (listing() if items else "det finns inga påminnelser.")
-        for i in gone:
-            remove(i["id"])
-        said = "Tog bort: " + "; ".join(_describe(i) for i in gone)
-        import cmdlevel  # noqa: PLC0415
-        cmdlevel.log("påminnelser bort " + arg, "change", "kakan", 0, said,
-                     {"undo": [], "hint": f"Säg till {ainame.name()} igen om du vill ha tillbaka den."}, conversation)
-        return said
+        return take_away(gone, conversation)
     if not items:
         return "Inga påminnelser eller bevakningar."
     return "Påminnelser och bevakningar:\n" + "\n".join(f"{n}. {_describe(i)}" for n, i in enumerate(items, 1))
@@ -630,6 +689,12 @@ def run():
                 with _locked():  # Goblin AI may have added one in between: only these ids are touched
                     fresh = load()
                     ids = {i["id"] for i in gone + silent}
+                    for item in gone:  # a repeating reminder stays, with its next time (22 Dec)
+                        if item.get("repeat"):
+                            again = next_time(item, now)
+                            if again:
+                                changed[item["id"]] = {"at": again}
+                                ids.discard(item["id"])
                     _save([{**i, **changed.get(i["id"], {})} for i in fresh if i["id"] not in ids])
                 for item in gone:
                     try:
@@ -772,6 +837,8 @@ if __name__ == "__main__":
         run()
     elif sys.argv[1:2] == ["remove"]:
         print(remove(sys.argv[2]))
+    elif sys.argv[1:2] == ["restore"]:  # Ångra for removed reminders
+        print(put_back(json.loads(sys.argv[2])))
     elif sys.argv[1:2] == ["ask"]:
         ask(json.loads(sys.argv[2]))
     else:

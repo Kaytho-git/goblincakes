@@ -3867,6 +3867,15 @@ Window {
                                 required property var modelData
                                 required property int index
                                 readonly property var s: modelData
+                                function calendarHead(c) {  // what was done, by agenda.py
+                                    if (c.state === "undone")
+                                        return "ÅNGRAT"
+                                    if (c.action === "delete")
+                                        return c.what ? "PÅMINNELSE BORTTAGEN" : "BORTTAGET UR KALENDERN"
+                                    if (c.action === "move")
+                                        return c.what ? "PÅMINNELSE FLYTTAD" : "FLYTTAT I KALENDERN"
+                                    return c.what ? "PÅMINNELSE" : c.state === "saved" || c.state === "failed" ? "INLAGT I KALENDERN" : "LÄGGA IN I KALENDERN?"
+                                }
                                 property bool showCode: false  // command cards: the plain text first, the code behind "Visa koden" (31 Oct)
                                 width: answer.width
                                 height: s.type === "text" ? mdText.height : card.height
@@ -3920,7 +3929,7 @@ Window {
                                                 : segItem.s.type === "memory" ? "MINNE"
                                                 : segItem.s.type === "solved" ? "KÄND LÖSNING"
                                                 : segItem.s.type === "knowledge" ? (segItem.s.update ? "LÄGGA TILL I KUNSKAPSMINNET?" : "SPARA I KUNSKAPSMINNET?")
-                                                : segItem.s.type === "calendar" ? (segItem.s.state === "saved" ? "INLAGT I KALENDERN" : "LÄGGA IN I KALENDERN?")
+                                                : segItem.s.type === "calendar" ? segItem.calendarHead(segItem.s)
                                                 : segItem.s.type === "forget" ? "MINNE – GLÖMT"
                                                 : segItem.s.type === "file" ? "NY VERSION AV " + segItem.s.name.toUpperCase()
                                                 : (segItem.s.lang ? segItem.s.lang.toUpperCase() : "TEXT"))
@@ -4193,8 +4202,8 @@ Window {
                                             onClicked: backend.undoMemory(msgItem.index, segItem.index)
                                         }
 
-                                        // A new calendar event (16 Dec, steg 1 of Kakan's rebuild – sortera.py): what the code read out of
-                                        // the question; Lägg in adds it and reads the calendar back, Ångra takes it away again
+                                        // The calendar and the reminders (agenda.py; 22 Dec: done at once, the user's decision): what was
+                                        // put in, taken away or moved, with Ångra. Lägg in / Nej only when she was unsure
                                         Text {
                                             visible: segItem.s.type === "calendar"
                                             width: parent.width
@@ -4212,7 +4221,7 @@ Window {
                                             wrapMode: Text.WordWrap
                                             textFormat: Text.PlainText
                                             text: segItem.s.type === "calendar"
-                                                  ? (segItem.s.when || "") + "\n" + (segItem.s.before
+                                                  ? (segItem.s.when || "") + (segItem.s.what || segItem.s.action === "delete" ? "" : "\n") + (segItem.s.what || segItem.s.action === "delete" ? "" : segItem.s.before
                                                      ? "Påminnelse " + (segItem.s.before % 1440 === 0 ? (segItem.s.before / 1440) + (segItem.s.before === 1440 ? " dag" : " dagar")
                                                                        : segItem.s.before % 60 === 0 ? (segItem.s.before / 60) + " h" : segItem.s.before + " min") + " innan"
                                                      : "Ingen påminnelse")
@@ -4222,20 +4231,22 @@ Window {
                                             font.pixelSize: G.Type.body
                                         }
                                         Text {
-                                            visible: segItem.s.type === "calendar"
                                             width: parent.width
                                             wrapMode: Text.WordWrap
-                                            text: segItem.s.state === "saved" ? (segItem.s.said || "Inlagt.")
+                                            visible: segItem.s.type === "calendar" && text !== ""
+                                            text: segItem.s.state === "saved" ? (segItem.s.said || "")
+                                                  : segItem.s.state === "failed" ? (segItem.s.error || "Det gick inte att ångra.")
                                                   : segItem.s.state === "denied" ? "Inte inlagt."
                                                   : segItem.s.state === "undone" ? (segItem.s.said || "Borttaget ur kalendern.")
                                                   : segItem.s.state === "error" ? (segItem.s.error || "Det gick inte.")
                                                   : "Kolla att det stämmer. Inget läggs in förrän du trycker Lägg in."
-                                            color: segItem.s.state === "error" ? accent.errorBright : "#8B98AD"
+                                            color: segItem.s.state === "error" || segItem.s.state === "failed" ? accent.errorBright : "#8B98AD"
                                             font.family: "IBM Plex Sans"
                                             font.pixelSize: G.Type.small
                                         }
                                         Row {
                                             visible: segItem.s.type === "calendar" && ["new", "error", "undone"].indexOf(segItem.s.state) >= 0
+                                                     && (segItem.s.action || "add") === "add" && !segItem.s.what
                                             spacing: 10
                                             FlatButton {
                                                 primary: true

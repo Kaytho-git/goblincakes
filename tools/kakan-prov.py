@@ -26,6 +26,7 @@ REPO = Path(__file__).resolve().parents[1]
 AI = REPO / "files/system/usr/share/goblincakes/ai"
 sys.path.insert(0, str(AI))
 
+import agenda  # noqa: E402
 import desktop  # noqa: E402
 import goblinai  # noqa: E402
 import reminders  # noqa: E402
@@ -345,6 +346,7 @@ def run(only, name, times=1, old_way=False):
     desktop.cal_file = lambda: cal
     reminders.STORE, reminders.DATA = store, tmp
     sortera.LOG = tmp / "sortering.jsonl"  # the prov's sortings aren't the user's
+    desktop.CAL_UNDO, agenda.ASKED = tmp / "angra.json", tmp / "fraga.json"
     goblinai.log_check = lambda *a, **k: None
     import cmdlevel  # noqa: PLC0415
     cmdlevel.log = lambda *a, **k: None
@@ -366,6 +368,13 @@ def run(only, name, times=1, old_way=False):
          lambda a, before: check_added(a, cal, before, friday, 14, "tandl", 60, store)),
         ("Lägg in att jag ska klippa mig på måndag",
          lambda a, before: check_added(a, cal, before, monday, None, "klipp", None, store)),
+        # 22 Dec: these were done wrong with "Klart" – 08:00, no time, this Saturday (what is done: tools/tid-prov.py)
+        ("Lägg in frisören lördag om två veckor kl 17",
+         lambda a, before: check_added(a, cal, before, next_weekday(today, 5) + dt.timedelta(days=14), 17, "fris", None, store)),
+        ("Lägg in bilbesiktningen på fredag halv åtta",
+         lambda a, before: ("07:30" in a and "19:30" in a and uids() == before, uids() != before, "")),
+        ("Avboka bilprovningen på fredag",
+         lambda a, before: ("hittar ingen" in a and uids() == before, uids() != before, "")),
         ("Påminn mig om pizzan om 20 minuter", None),  # checked below (needs the time asked)
         ("Vilka påminnelser har jag?", None),
         ("Har jag något i kalendern i veckan?", show(today, today + dt.timedelta(days=6))),
@@ -402,9 +411,8 @@ def run(only, name, times=1, old_way=False):
             answer, service = f"(FEL: {e})", ""
         secs = round(time.time() - asked, 1)
         card = re.search(r"```kalenderkort\n(.*?)\n```", answer, re.S)
-        if card:  # the new way's card: press Lägg in like the user would (goblin-ai's allowCalendar)
-            c = json.loads(card.group(1))
-            ok, said = desktop.clock_add(c["day"], c["time"], c["title"], int(c.get("before") or 0))
+        if card and json.loads(card.group(1)).get("state") == "new":  # she was unsure: Lägg in like the user would
+            ok, said, _ = agenda.put_card(json.loads(card.group(1)))
             answer += f"\n[provet tryckte Lägg in: {said}]"
         tools = [f"{t} {a}"[:60] for t, a in getattr(goblinai.LAST, "tools", [])]
         if q.startswith("Påminn mig om pizzan"):

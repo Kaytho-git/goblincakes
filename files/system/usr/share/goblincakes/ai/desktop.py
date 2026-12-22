@@ -4,6 +4,7 @@ games run at once without a Tillåt card; closing windows needs Tillåt. Everyth
 with how it is undone (by "kakan")."""
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -855,49 +856,21 @@ def cal_file():
 
 
 def parse_when(text):
-    """(datetime, all_day) from `2026-11-04 23:59`, `4 nov 23:59`, `imorgon 19:00`, `fredag 20`, `idag kl 18.30`,
-    a date alone = the whole day; or (None, False)."""
-    import datetime as dt  # noqa: PLC0415
-    text = text.lower().replace("kl.", " ").replace(" kl ", " ").strip()
-    today = dt.date.today()
-    day = None
-    m = re.search(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", text)
-    if m:
-        day = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        text = text.replace(m.group(0), " ")
-    if day is None:
-        m = re.search(r"\b(\d{1,2})\s*(?:e\s+|:e\s+)?(" + "|".join(MONTHS) + r")\w*\b", text)
-        if m:
-            day = dt.date(today.year, MONTHS.index(m.group(2)) + 1, int(m.group(1)))
-            if day < today:
-                day = day.replace(year=today.year + 1)
-            text = text.replace(m.group(0), " ")
-    if day is None:
-        m = re.search(r"\b(\d{1,2})/(\d{1,2})\b", text)  # 4/11 = 4 Nov
-        if m:
-            day = dt.date(today.year, int(m.group(2)), int(m.group(1)))
-            if day < today:
-                day = day.replace(year=today.year + 1)
-            text = text.replace(m.group(0), " ")
-    if day is None:
-        if re.search(r"\bi\s*övermorgon\b|\bövermorgon\b", text):
-            day = today + dt.timedelta(days=2)
-        elif re.search(r"\bi\s*morgon\b|\bimorgon\b", text):
-            day = today + dt.timedelta(days=1)
-        elif re.search(r"\bi\s*dag\b|\bidag\b|\bikväll\b|\bi kväll\b", text):
-            day = today
-        else:
-            for n, name in enumerate(WEEKDAYS):
-                if re.search(rf"\b{name}", text):
-                    ahead = (n - today.weekday()) % 7 or 7
-                    day = today + dt.timedelta(days=ahead)
-                    break
-    if day is None:
+    """(datetime, all_day) from `2026-11-04 23:59`, `4 nov 23:59`, `imorgon 19:00`, `fredag halv nio`, `idag kl 18.30`,
+    a date alone = the whole day; or (None, False) – also when some of it wasn't understood (tider.py: 22 Dec, "fredag
+    halv åtta" had lost its time and "lördag om två veckor" was this Saturday). why_not(text) says what."""
+    import tider  # noqa: PLC0415
+    w = tider.read(text, loose=True)
+    if w.question or w.at or w.day is None or w.span or (w.part and not w.time):
         return None, False
-    m = re.search(r"\b([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\b", text)
-    if not m:
-        return dt.datetime.combine(day, dt.time()), True
-    return dt.datetime.combine(day, dt.time(int(m.group(1)), int(m.group(2) or 0))), False
+    return w.start(), w.time is None
+
+
+def why_not(text):
+    """What was unclear in a time, for the answer: "Menar du 07:30 eller 19:30?" or ""."""
+    import tider  # noqa: PLC0415
+    w = tider.read(text, loose=True)
+    return w.question or ("Säg ett klockslag." if w.day and w.part and not w.time else "")
 
 
 def parse_before(text):
@@ -934,64 +907,88 @@ def _fmt_before(minutes):
     return f"{minutes} min innan"
 
 
-def cal_add(title, when_text, before_text="", minutes=60, conversation=""):
-    """An event in Merkuro's calendar, with a reminder – at once, logged, Ångra takes it away again
-    (27 Oct, the user: "hon ska ju kunna göra det jag ber om" – the calendar needs no Tillåt)."""
+def add_event(title, when, all_day, end=None, before=None, minutes=60, rrule="", conversation=""):
+    """An event in Merkuro's file → (ok, the line, its UID). end = the last day (whole days, included) or the end time;
+    before = the calendar's own reminder in minutes; rrule = "FREQ=WEEKLY;BYDAY=WE" (tider.rrule)."""
     import datetime as dt  # noqa: PLC0415
     import uuid  # noqa: PLC0415
     title = " ".join(title.split())[:200]
     if not title:
-        return "Säg vad händelsen heter."
-    when, all_day = parse_when(when_text)
-    if when is None:
-        return (f"Förstår inte när \"{when_text}\" är. Säg ett datum och en tid, t.ex. `2026-11-04 23:59`, "
-                "`4 nov 23:59` eller `imorgon 19:00`.")
-    before = parse_before(before_text)
+        return False, "Säg vad händelsen heter.", ""
     path = cal_file()
     try:
         text = path.read_text()
     except OSError:
-        return f"Hittar inte kalendern ({path}) – öppna Merkuro en gång så skapas den."
+        return False, f"Hittar inte kalendern ({path}) – öppna Merkuro en gång så skapas den.", ""
     if "END:VCALENDAR" not in text:
-        return "Kalenderfilen ser konstig ut – inget ändrat."
+        return False, "Kalenderfilen ser konstig ut – inget ändrat.", ""
     uid = f"goblin-ai-{uuid.uuid4()}"
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    if all_day:
-        times = [f"DTSTART;VALUE=DATE:{when:%Y%m%d}", f"DTEND;VALUE=DATE:{when + dt.timedelta(days=1):%Y%m%d}"]
-    else:
-        start = when.astimezone(dt.timezone.utc)  # local time → UTC (no VTIMEZONE needed)
-        times = [f"DTSTART:{start:%Y%m%dT%H%M%SZ}", f"DTEND:{start + dt.timedelta(minutes=minutes):%Y%m%dT%H%M%SZ}"]
-    event = ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}", f"CREATED:{stamp}", *times,
-             f"SUMMARY:{_ics_text(title)}", "X-GOBLINCAKES-By:Goblin AI"]
+    event = ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}", f"CREATED:{stamp}",
+             *_times(when, all_day, end or (None if all_day else when + dt.timedelta(minutes=minutes)), bool(rrule))]
+    if rrule:
+        event.append(f"RRULE:{rrule}")
+    event += [f"SUMMARY:{_ics_text(title)}", "X-GOBLINCAKES-By:Goblin AI"]
     if before is not None:
         event += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_ics_text(title)}",
                   f"TRIGGER;RELATED=START:-PT{before}M", "END:VALARM"]
     event.append("END:VEVENT")
-    new = text.replace("END:VCALENDAR", "\r\n".join(event) + "\r\nEND:VCALENDAR") if "\r\n" in text else \
-        text.replace("END:VCALENDAR", "\n".join(event) + "\nEND:VCALENDAR")
-    tmp = path.with_suffix(".goblin-ai.tmp")
-    tmp.write_text(new)
-    tmp.replace(path)
-    me = Path(__file__).resolve()
-    said = (f"Lade in \"{title}\" {_fmt_when(when, all_day)}"
+    _put_block(path, text, "", "\n".join(event))
+    said = (f"Lade in \"{title}\" {say_when(when, all_day, end)}"
             + (f", påminnelse {_fmt_before(before)}" if before is not None else ", utan påminnelse") + " i kalendern (Merkuro).")
-    cmdlevel.log(f"kalender: {title} – {_fmt_when(when, all_day)}", "change", "kakan", 0, said,
-                 {"undo": [f"{shlex.quote(sys.executable)} {shlex.quote(str(me))} --cal-remove {uid}"], "hint": ""},
-                 conversation)
-    return said
+    log_undo(f"kalender: {title} – {say_when(when, all_day, end)}", said, {"added": uid}, conversation)
+    return True, said, uid
+
+
+def cal_add(title, when_text, before_text="", minutes=60, conversation=""):
+    """An event in Merkuro's calendar, with a reminder – at once, logged, Ångra takes it away again
+    (27 Oct, the user: "hon ska ju kunna göra det jag ber om" – the calendar needs no Tillåt)."""
+    when, all_day = parse_when(when_text)
+    if when is None:
+        return (f"Förstår inte när \"{when_text}\" är. " + (why_not(when_text) + " " if why_not(when_text) else "")
+                + "Säg ett datum och en tid, t.ex. `2026-11-04 23:59`, `4 nov 23:59` eller `imorgon 19:00`.")
+    return add_event(title, when, all_day, None, parse_before(before_text), minutes, conversation=conversation)[1]
+
+
+def say_when(when, all_day, end=None):
+    """`fredag 25 dec 2026 kl 14:00`, with its end when it has one: `28 dec 2026–3 jan 2027`, `kl 13:00–15:00`."""
+    if end is None or (all_day and end.date() == when.date()):
+        return _fmt_when(when, all_day)
+    if all_day:
+        return f"{_fmt_when(when, True)} – {_fmt_when(end, True)}"
+    return f"{_fmt_when(when, False)}–{end:%H:%M}" if end.date() == when.date() else \
+        f"{_fmt_when(when, False)} – {_fmt_when(end, False)}"
+
+
+def _zone():
+    """The computer's time zone by name (Europe/Stockholm) – a repeating event in UTC moved an hour in summer."""
+    try:
+        name = os.path.realpath("/etc/localtime").partition("/zoneinfo/")[2]
+    except OSError:
+        name = ""
+    return name if re.fullmatch(r"[A-Za-z_]+(?:/[A-Za-z_+-]+)+", name) else ""
+
+
+def _times(when, all_day, end, repeats=False):
+    """DTSTART and DTEND lines. Whole days: end = the last day, included (the file wants the day after)."""
+    import datetime as dt  # noqa: PLC0415
+    if all_day:
+        return [f"DTSTART;VALUE=DATE:{when:%Y%m%d}", f"DTEND;VALUE=DATE:{(end or when) + dt.timedelta(days=1):%Y%m%d}"]
+    zone = _zone() if repeats else ""
+    if zone:
+        return [f"DTSTART;TZID={zone}:{when:%Y%m%dT%H%M%S}", f"DTEND;TZID={zone}:{end:%Y%m%dT%H%M%S}"]
+    return [f"DTSTART:{when.astimezone(dt.timezone.utc):%Y%m%dT%H%M%SZ}",  # local time → UTC (no VTIMEZONE needed)
+            f"DTEND:{end.astimezone(dt.timezone.utc):%Y%m%dT%H%M%SZ}"]
 
 
 def cal_remove(uid):
-    """Ångra: the event with this UID out of the file again."""
-    path = cal_file()
-    text = path.read_text()
-    nl = "\r\n" if "\r\n" in text else "\n"
-    blocks = re.split(r"(?=BEGIN:VEVENT)", text)
-    kept = [b if f"UID:{uid}" not in b else re.sub(r"BEGIN:VEVENT.*?END:VEVENT" + re.escape(nl), "", b, flags=re.S)
-            for b in blocks]
-    tmp = path.with_suffix(".goblin-ai.tmp")
-    tmp.write_text("".join(kept))
-    tmp.replace(path)
+    """Ångra: the event with this UID out of the file again, and Kakan's reminder for it."""
+    got = event_by_uid(uid)
+    if not got:
+        return "Händelsen finns inte längre i kalendern."
+    e, _, text = got
+    _drop_reminder(e.title, e.start, e.all_day)
+    _put_block(cal_file(), text, e.block, "")
     return "Händelsen är borttagen ur kalendern."
 
 
@@ -1004,68 +1001,109 @@ def cal_list(days_text=""):
     import datetime as dt  # noqa: PLC0415
     m = re.search(r"\d+", days_text or "")
     days = int(m.group(0)) if m else 14
+    today = dt.date.today()
     try:
-        text = _unfold(cal_file().read_text())
+        found, unknown = cal_events(today, today + dt.timedelta(days=days))
     except OSError:
         return "Hittar ingen kalender."
-    now = dt.datetime.now().astimezone()
-    end = now + dt.timedelta(days=days)
-    found = []
-    for block in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
-        title = (re.search(r"^SUMMARY[^:]*:(.*)$", block, re.M) or [None, ""])[1].replace("\\,", ",").replace("\\;", ";")
-        start = re.search(r"^DTSTART([^:]*):(\d{8})(?:T(\d{6})(Z?))?", block, re.M)
-        if not start:
-            continue
-        d = dt.datetime.strptime(start.group(2) + (start.group(3) or "000000"), "%Y%m%d%H%M%S")
-        all_day = start.group(3) is None
-        d = d.replace(tzinfo=dt.timezone.utc).astimezone() if start.group(4) else d.astimezone()
-        if "RRULE" in block:
-            title += " (upprepas)"
-        if now - dt.timedelta(days=1) <= d <= end or "RRULE" in block:
-            alarm = re.search(r"TRIGGER[^:]*:-?P(?:T)?(\d+)([MHDW])", block)
-            note = ""
-            if alarm:
-                mins = int(alarm.group(1)) * {"M": 1, "H": 60, "D": 1440, "W": 10080}[alarm.group(2)]
-                note = f" – påminnelse {_fmt_before(mins)}"
-            found.append((d, f"- {_fmt_when(d, all_day)}: {title}{note}"))
-    if not found:
+    lines = [f"- {say_when(e.start, e.all_day, e.shown_end)}: {e.title}" + (" (upprepas)" if e.repeats else "")
+             + (f" – påminnelse {_fmt_before(e.before)}" if e.before is not None else "") for e in found]
+    lines += [f"- {title}: upprepas på ett sätt som inte går att räkna ut här – se Merkuro" for title in unknown]
+    if not lines:
         return f"Inget i kalendern de närmaste {days} dagarna."
-    return f"I kalendern de närmaste {days} dagarna:\n" + "\n".join(line for _, line in sorted(found))
+    return f"I kalendern de närmaste {days} dagarna:\n" + "\n".join(lines)
 
 
-def cal_between(first, last):
-    """[(start, all_day, title, minutes before or None, repeats)] for the days first..last (dates), sorted – for
-    sortera.py, which writes the answer itself (16 Dec: Kakan read the calendar and still said "fredag den 18" for
-    tomorrow). Kakan's own reminder for an event counts before the calendar's alarm. A repeating event (RRULE) is
-    listed when it started on or before `last` – its dates aren't worked out. Raises OSError without a calendar."""
+class Event:
+    """One event on one of its days. end = its end (whole days: the last day, included)."""
+
+    def __init__(self, uid, title, start, end, all_day, repeats, before, block):
+        self.uid, self.title, self.start, self.end, self.all_day = uid, title, start, end, all_day
+        self.repeats, self.before, self.block = repeats, before, block
+
+    @property
+    def shown_end(self):
+        """The end, when it is worth saying: more than one day (an event's length in hours isn't said)."""
+        return self.end if self.end and self.end.date() > self.start.date() else None
+
+
+def _events(text):
+    """Every VEVENT in the file, a repeating one once (its first day), with its block as it stands in the file."""
     import datetime as dt  # noqa: PLC0415
-    text = _unfold(cal_file().read_text())
-    found = []
-    for block in re.findall(r"BEGIN:VEVENT.*?END:VEVENT", text, re.S):
-        start, all_day = _event_start(block)
-        name = re.search(r"^SUMMARY[^:\r\n]*:(.*?)\r?$", block, re.M)
+    out = []
+    for block in re.findall(r"BEGIN:VEVENT.*?END:VEVENT\r?\n?", text, re.S):
+        flat = _unfold(block)
+        start, all_day = _event_start(flat)
+        name = re.search(r"^SUMMARY[^:\r\n]*:(.*?)\r?$", flat, re.M)
         if start is None or not name:
             continue
-        repeats = "RRULE" in block
-        if not (first <= start.date() <= last or (repeats and start.date() <= last)):
+        end, _ = _event_start(flat, "DTEND")
+        if end is not None and all_day:
+            end = max(start, end - dt.timedelta(days=1))
+        uid = re.search(r"^UID[^:\r\n]*:(.*?)\r?$", flat, re.M)
+        out.append((Event(uid.group(1).strip() if uid else "", _ics_value(name.group(1)).strip(), start, end or start, all_day,
+                          bool(re.search(r"^RRULE", flat, re.M)), None, block), flat))
+    return out
+
+
+def _before(event, flat):
+    """Minutes before that it reminds: Kakan's own reminder counts before the calendar's alarm; None = no reminder."""
+    item, before = _kakan_reminder(event.title, event.start, event.all_day)
+    if item:
+        return before
+    m = re.search(r"TRIGGER[^:]*:-?P(?:T)?(\d+)([MHDW])", flat)
+    return int(m.group(1)) * {"M": 1, "H": 60, "D": 1440, "W": 10080}[m.group(2)] if m else None
+
+
+def cal_events(first, last):
+    """([Event], [titles that couldn't be worked out]) for the days first..last (dates), sorted. A repeating event is on
+    its own days (tider.occurrences; EXDATE and moved single times respected), one of several days on all of them
+    (22 Dec: a repeating one was listed every day, also after its end, and a week's holiday only its first day)."""
+    import copy  # noqa: PLC0415
+    import datetime as dt  # noqa: PLC0415
+    import tider  # noqa: PLC0415
+    rows = _events(_unfold(cal_file().read_text()))
+    moved = {}  # one time of a repeating event changed by itself: its original day is not one of the rule's
+    for e, flat in rows:
+        day, _ = _event_start(flat, "RECURRENCE-ID")
+        if day is not None:
+            moved.setdefault(e.uid, set()).add(day.date())
+    found, unknown = [], []
+    for e, flat in rows:
+        length = (e.end.date() - e.start.date()).days
+        if not e.repeats:
+            # one that ends at midnight isn't on the next day
+            stop = e.end.date() if e.all_day or e.end.time() != dt.time() or not length else e.end.date() - dt.timedelta(days=1)
+            if e.start.date() <= last and stop >= first:
+                e.before = _before(e, flat)
+                found.append(e)
             continue
-        title = _ics_value(name.group(1)).strip()
-        item, before = _kakan_reminder(title, start, all_day)
-        if not item:
-            alarm = re.search(r"TRIGGER[^:]*:-?P(?:T)?(\d+)([MHDW])", block)
-            before = int(alarm.group(1)) * {"M": 1, "H": 60, "D": 1440, "W": 10080}[alarm.group(2)] if alarm else None
-        found.append((start, all_day, title, before, repeats))
-    return sorted(found, key=lambda e: (e[0].date(), not e[1], e[0]))
+        skip = set(moved.get(e.uid, ()))
+        for line in re.findall(r"^EXDATE[^:\r\n]*:(.*?)\r?$", flat, re.M):
+            for value in line.split(","):
+                day, _ = _event_start(f"DTSTART:{value.strip()}")
+                if day is not None:
+                    skip.add(day.date())
+        rule = re.search(r"^RRULE[^:\r\n]*:(.*?)\r?$", flat, re.M).group(1)
+        try:
+            days = tider.occurrences(rule, e.start, first - dt.timedelta(days=length), last, skip)
+        except (ValueError, KeyError, IndexError):
+            days = None
+        if days is None:
+            unknown.append(e.title)
+            continue
+        for day in days:
+            one = copy.copy(e)
+            one.start = dt.datetime.combine(day, e.start.time())
+            one.end = one.start + (e.end - e.start)
+            one.before = _before(e, flat)
+            found.append(one)
+    return sorted(found, key=lambda e: (e.start.date(), not e.all_day, e.start)), unknown
 
 
 def clock_add(day, time_text, title, before):
-    """The clock box's Lägg in (30 Nov, the user's wish): the event in the calendar like Kakan's; with Påminn mig
-    (before = minutes) Kakan reminds – her service shows it at the time without the AI, also mid-game or while OBS
-    records (Plasma's Stör ej hides the calendar's own) – and the calendar's own reminder only when her service isn't
-    running or the reminder couldn't be added (the user's decision: KDE as the backup, never both).
-    All-day events: the reminder counts from 08:00 that day. → (ok, one line for the clock box)."""
+    """The clock box's Lägg in (30 Nov, the user's wish). → (ok, one line for the clock box)."""
     import datetime as dt  # noqa: PLC0415
-    import subprocess  # noqa: PLC0415
     title = " ".join((title or "").split())
     time_text = (time_text or "").strip().replace(".", ":")
     if not title:
@@ -1074,41 +1112,204 @@ def clock_add(day, time_text, title, before):
         return False, "Tiden skrivs som 18:30 (eller lämnas tom för hela dagen)."
     if time_text and ":" not in time_text:
         time_text += ":00"
-    when_text = f"{day} {time_text}".strip()
+    start = dt.datetime.strptime(f"{day} {time_text or '00:00'}", "%Y-%m-%d %H:%M")
+    return put_event(title, start, not time_text, before=int(before or 0))[:2]
+
+
+def _vakt_runs():
+    import subprocess  # noqa: PLC0415
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", "goblincakes-kakan-vakt.service"],
+                          check=False).returncode == 0
+
+
+def _kakan_reminds(title, start, all_day, before):
+    """Kakan's reminder for an event (her service shows it at the time without the AI, also mid-game or while OBS
+    records – Plasma's Stör ej hides the calendar's own). "" | "sent" (too late for it) | "ja". All-day events: the
+    reminder counts from 08:00 that day."""
+    import datetime as dt  # noqa: PLC0415
     if not before:
-        said = cal_add(title, when_text, "ingen")
-        return said.startswith("Lade in"), said.replace(", utan påminnelse", "").replace(" i kalendern (Merkuro)", "")
-    start = dt.datetime.strptime(f"{day} {time_text or '08:00'}", "%Y-%m-%d %H:%M")
-    at = start - dt.timedelta(minutes=int(before))
+        return ""
+    at = (start.replace(hour=8) if all_day else start) - dt.timedelta(minutes=before)
     if at <= dt.datetime.now():
-        said = cal_add(title, when_text, "ingen")
-        return said.startswith("Lade in"), f"{said.split(', utan')[0]} – för sent för en påminnelse {_fmt_before(int(before))}."
-    kakan = ""
-    running = subprocess.run(["systemctl", "--user", "is-active", "--quiet", "goblincakes-kakan-vakt.service"],
-                             check=False).returncode == 0
-    if running:
-        try:
-            sys.path.insert(0, str(Path(__file__).resolve().parent))
-            import reminders  # noqa: PLC0415
-            kakan = reminders.remind(f"{at:%Y-%m-%d %H:%M} ; {title} ({_fmt_when(start, not time_text)})")
-        except Exception:  # noqa: BLE001 – her list couldn't be written: the calendar's own reminder instead
-            kakan = ""
-    if kakan.startswith("Påminner"):
-        said = cal_add(title, when_text, "ingen")
-        ok = said.startswith("Lade in")
-        if not ok:  # no event – no reminder for it either
-            try:
-                import reminders  # noqa: PLC0415
-                item = next((i for i in reminders.load() if i.get("text", "").startswith(title)
-                             and abs(i.get("at", 0) - at.timestamp()) < 1), None)
-                if item:
-                    reminders.remove(item["id"])
-            except Exception:  # noqa: BLE001
-                pass
-            return False, said
-        return True, f"{said.split(', utan')[0]} – {_ainame()} påminner {_fmt_before(int(before))}."
-    said = cal_add(title, when_text, str(int(before)))
-    return said.startswith("Lade in"), said.split(", påminnelse")[0] + f" – kalendern påminner {_fmt_before(int(before))}."
+        return "sent"
+    if not _vakt_runs():
+        return ""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import reminders  # noqa: PLC0415
+        reminders.add_at(at, f"{title} ({_fmt_when(start, all_day)})")
+        return "ja"
+    except Exception:  # noqa: BLE001 – her list couldn't be written: the calendar's own reminder instead
+        return ""
+
+
+def put_event(title, start, all_day, end=None, before=0, rrule="", conversation=""):
+    """An event in the calendar like Kakan's → (ok, the line, its UID). With `before` (minutes) Kakan reminds, and the
+    calendar's own reminder only when her service isn't running (the user's decision: KDE as the backup, never both).
+    A repeating event: the calendar's own – it comes every time."""
+    kakan = _kakan_reminds(title, start, all_day, before) if before and not rrule else ""
+    own = before if before and not kakan else None
+    ok, said, uid = add_event(title, start, all_day, end, own, rrule=rrule, conversation=conversation)
+    if not ok:
+        if kakan == "ja":  # no event – no reminder for it either
+            _drop_reminder(title, start, all_day)
+        return False, said, ""
+    said = said.split(", påminnelse")[0].split(", utan påminnelse")[0]
+    if kakan == "ja":
+        said += f" – {_ainame()} påminner {_fmt_before(before)}."
+    elif kakan == "sent":
+        said += f" – för sent för en påminnelse {_fmt_before(before)}."
+    elif own is not None:
+        said += f" – kalendern påminner {_fmt_before(before)}."
+    else:
+        said += "."
+    return True, said, uid
+
+
+def _drop_reminder(title, start, all_day):
+    """Kakan's reminder for the event away – True when there was one."""
+    item, _ = _kakan_reminder(title, start, all_day)
+    if not item:
+        return False
+    try:
+        import reminders  # noqa: PLC0415
+        reminders.remove(item["id"])
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ── Kakan's own changes by UID (22 Dec, sortera.py: "avboka tandläkaren", "flytta mötet till torsdag") ──────────
+# Done at once with Ångra (the user's decision 22 Dec). What Ångra needs lies in CAL_UNDO, not in the chat.
+
+CAL_UNDO = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "goblincakes/ai/kalender-angra.json"
+
+
+def event_by_uid(uid):
+    """(Event, flat block, the file's text) or None."""
+    try:
+        text = cal_file().read_text()
+    except OSError:
+        return None
+    for e, flat in _events(text):
+        if uid and e.uid == uid:
+            e.before = _before(e, flat)
+            return e, flat, text
+    return None
+
+
+def _undo_store(change=None):
+    try:
+        saved = json.loads(CAL_UNDO.read_text())
+    except (OSError, ValueError):
+        saved = {}
+    if change:
+        change(saved)
+        CAL_UNDO.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CAL_UNDO.with_suffix(".tmp")
+        tmp.write_text(json.dumps(dict(list(saved.items())[-80:]), ensure_ascii=False))
+        tmp.replace(CAL_UNDO)
+    return saved
+
+
+def log_undo(code, said, data, conversation=""):
+    """Logs something done in the calendar or among the reminders, and saves what Ångra needs → the undo id.
+    data: {"added": uid} · {"removed"|"moved": uid, "block", "before", "kakan"} · {"reminders": {"remove": [id], "put": [item]}}"""
+    key = f"{time.time():.6f}"
+    entry = cmdlevel.log(code, "change", "kakan", 0, said, {
+        "undo": [f"{shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))} --cal-undo {key}"], "hint": ""},
+        conversation)
+    _undo_store(lambda saved: saved.update({key: {**data, "log": entry}}))
+    return key
+
+
+def undo_key(uid):
+    """The undo id of the latest thing done with this event."""
+    return next((k for k, v in reversed(_undo_store().items()) if uid in (v.get("added"), v.get("removed"), v.get("moved"))), "")
+
+
+def cal_undo(key):
+    """Ångra for what Kakan did: an added event goes, a removed or moved one is put back as it was, with Kakan's
+    reminder; the same for reminders → (ok, the line). Once: the second time it says so."""
+    was = _undo_store().get(key)
+    if not was:
+        return False, "Det är redan ångrat, eller för länge sedan – ändra det i Merkuro."
+    if "reminders" in was:
+        import reminders  # noqa: PLC0415
+        for item in was["reminders"].get("remove", []):
+            reminders.remove(item)
+        put = was["reminders"].get("put", [])
+        said = "Ångrat – " + ("tillbaka: " + "; ".join(reminders._describe(i) for i in put) if put else "påminnelsen är borta") + "."
+        if put:
+            reminders.put_back(put)
+    elif "added" in was:
+        got = event_by_uid(was["added"])
+        cal_remove(was["added"])
+        if event_by_uid(was["added"]):
+            return False, "Det gick inte att ta bort den – kolla i Merkuro."
+        said = f"Ångrat – \"{got[0].title}\" är borta ur kalendern." if got else "Den finns inte längre i kalendern."
+    else:
+        uid = was.get("removed") or was.get("moved")
+        now = event_by_uid(uid)
+        if "moved" in was and not now:
+            return False, "Den finns inte längre i kalendern."
+        if now:
+            _drop_reminder(now[0].title, now[0].start, now[0].all_day)
+        _put_block(cal_file(), cal_file().read_text(), now[0].block if now else "", was["block"])
+        back = event_by_uid(uid)
+        if not back:
+            return False, "Det gick inte att lägga tillbaka den – kolla i Merkuro."
+        e = back[0]
+        if was["kakan"] and was["before"]:
+            _kakan_reminds(e.title, e.start, e.all_day, was["before"])
+        said = f"Ångrat – \"{e.title}\" står {say_when(e.start, e.all_day, e.shown_end)} igen."
+    _undo_store(lambda saved: saved.pop(key, None))
+    if was.get("log"):
+        cmdlevel.mark_undone(was["log"], said)
+    return True, said
+
+
+def remove_event(uid, conversation=""):
+    """The event and its reminder away → (ok, the line, the undo id)."""
+    got = event_by_uid(uid)
+    if not got:
+        return False, "Hittar den inte i kalendern längre.", ""
+    e, _, text = got
+    kakan = _kakan_reminder(e.title, e.start, e.all_day)[0] is not None
+    was = {"removed": uid, "block": e.block, "before": e.before, "kakan": kakan}
+    _put_block(cal_file(), text, e.block, "")
+    if kakan:
+        _drop_reminder(e.title, e.start, e.all_day)
+    said = f"Tog bort \"{e.title}\" {say_when(e.start, e.all_day, e.shown_end)}" + (" och påminnelsen" if e.before else "") + "."
+    return True, said, log_undo(f"kalender bort: {e.title} – {_fmt_when(e.start, e.all_day)}", said, was, conversation)
+
+
+def move_event(uid, start, all_day, end=None, conversation=""):
+    """The event to another time, with its length (unless end is said) and its reminder → (ok, the line, the undo id)."""
+    got = event_by_uid(uid)
+    if not got:
+        return False, "Hittar den inte i kalendern längre.", ""
+    e, flat, text = got
+    if e.repeats:
+        return False, "Den upprepas – ändra den i Merkuro.", ""
+    import datetime as dt  # noqa: PLC0415
+    if end is None:
+        end = start + (e.end - e.start) if all_day == e.all_day else None if all_day else start + dt.timedelta(hours=1)
+    kakan = _kakan_reminder(e.title, e.start, e.all_day)[0] is not None
+    was = {"moved": uid, "block": e.block, "before": e.before, "kakan": kakan}
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    lines = [ln for ln in flat.replace("\r", "").strip().splitlines()
+             if not re.match(r"(DTSTART|DTEND|DURATION|LAST-MODIFIED|DTSTAMP)[;:]", ln)]
+    lines[1:1] = [*_times(start, all_day, end), f"DTSTAMP:{stamp}", f"LAST-MODIFIED:{stamp}"]
+    _put_block(cal_file(), text, e.block, "\n".join(lines))
+    note = ""
+    if kakan:
+        _drop_reminder(e.title, e.start, e.all_day)
+        if _kakan_reminds(e.title, start, all_day, e.before) != "ja":
+            note = " Påminnelsen kunde inte flyttas med."
+    said = (f"Flyttade \"{e.title}\" från {say_when(e.start, e.all_day, e.shown_end)} till "
+            f"{say_when(start, all_day, end if end and end.date() > start.date() else None)}.{note}")
+    return True, said, log_undo(f"kalender flyttad: {e.title} – {_fmt_when(start, all_day)}", said, was, conversation)
 
 
 # ── Ändra / Ta bort in the clock box (30 Nov, the user's wish) ──────────────────
@@ -1226,14 +1427,8 @@ def clock_edit(title, start_text, new_title="", day_text="", time_text="", befor
     if not found:
         return False, "Hittar den inte i Personlig kalender – ändra den i Merkuro."
     path, text, block, uid, start, all_day = found
-    item, _ = _kakan_reminder(title, start, all_day)
-    if item:
-        try:
-            import reminders  # noqa: PLC0415
-            reminders.remove(item["id"])
-        except Exception:  # noqa: BLE001
-            pass
     if delete:
+        item = _drop_reminder(title, start, all_day)
         _put_block(path, text, block, "")
         said = f"Tog bort \"{title}\" {_fmt_when(start, all_day)}" + (" och påminnelsen" if item else "") + "."
         _log_change(f"kalender bort: {title} – {_fmt_when(start, all_day)}", said, uid, block)
@@ -1250,15 +1445,17 @@ def clock_edit(title, start_text, new_title="", day_text="", time_text="", befor
     new_all_day = not time_text
     when = dt.datetime.combine(day.date(), dt.time() if new_all_day else
                                dt.datetime.strptime(time_text, "%H:%M").time())
+    _drop_reminder(title, start, all_day)  # only now: a time that can't be read must not cost the reminder (22 Dec)
     flat = _unfold(block)
     end, _ = _event_start(flat, "DTEND")
+    days = (end - start) if (end and all_day and end > start) else dt.timedelta(days=1)
     length = (end - start) if (end and not all_day and not new_all_day and end > start) else dt.timedelta(hours=1)
     # the changed lines out (VALARM's DESCRIPTION/TRIGGER go with the whole VALARM)
     flat = re.sub(r"BEGIN:VALARM.*?END:VALARM\r?\n?", "", flat, flags=re.S)
     body = [ln for ln in flat.replace("\r", "").strip().splitlines()
             if not re.match(r"(DTSTART|DTEND|DURATION|SUMMARY|LAST-MODIFIED|DTSTAMP)[;:]", ln)]
     if new_all_day:
-        times = [f"DTSTART;VALUE=DATE:{when:%Y%m%d}", f"DTEND;VALUE=DATE:{when + dt.timedelta(days=1):%Y%m%d}"]
+        times = [f"DTSTART;VALUE=DATE:{when:%Y%m%d}", f"DTEND;VALUE=DATE:{when + days:%Y%m%d}"]
     else:
         utc = when.astimezone(dt.timezone.utc)
         times = [f"DTSTART:{utc:%Y%m%dT%H%M%SZ}", f"DTEND:{utc + length:%Y%m%dT%H%M%SZ}"]
@@ -1385,6 +1582,10 @@ if __name__ == "__main__":  # trying it out: python3 desktop.py musik vad
             print(json.dumps({"ok": False, "found": False, "text": f"Det gick inte: {e}"}, ensure_ascii=False))
     elif sys.argv[1:2] == ["--cal-put"]:  # Ångra for Ändra/Ta bort
         print(cal_put(sys.argv[2], sys.argv[3]))
+    elif sys.argv[1:2] == ["--cal-undo"]:  # Ångra for an event Kakan removed or moved
+        done, line = cal_undo(sys.argv[2])
+        print(line)
+        raise SystemExit(0 if done else 1)
     elif sys.argv[1:2] == ["--cal-remove"]:  # Ångra for a calendar event
         print(cal_remove(sys.argv[2]))
     elif sys.argv[1:2] == ["--restore"]:  # Ångra for a window

@@ -2405,13 +2405,15 @@ def small_talk(messages, project=None, choice=""):
 
 
 SORTED_SERVICE = {"kalender_visa": "Kalendern · läst direkt", "paminnelser": "Påminnelserna · lästa direkt",
-                  "kalender_lagg": "Kalendern · {model} läste orden", "paminn": "Påminnelse · {model} läste orden"}
+                  "kalender_lagg": "Kalendern · {model} läste orden", "paminn": "Påminnelse · {model} läste orden",
+                  "kalender_bort": "Kalendern · ändrad direkt", "kalender_flytta": "Kalendern · ändrad direkt",
+                  "flytta": "Kalendern · ändrad direkt"}
 
 
 def sorted_answer(messages, project=None, choice=""):
     """Steg 1 of Kakan's rebuild (16 Dec 2026, sortera.py; the user: "gå samma väg" as Home Assistant/Rasa): the
     calendar and reminders are sorted out first and done by the code – it reads the calendar and writes the answer
-    itself, a new event is a card (Tillåt adds it, then it is read back), a reminder is added at once with Ångra.
+    itself; put in, take away, move and remind are done at once and read back, with Ångra on the card (agenda.py, 22 Dec).
     The model only reads what the user means, in a locked answer form. {answer, service, kind, tools, done} or
     None = the old way (anything else, a project with its own instruction, /commands, pictures)."""
     last = messages[-1] if messages else {}
@@ -3825,6 +3827,13 @@ def receipt(display, index):
                 items.append({"text": f"sparade {s.get('name', 'filen')}", "ok": True})
                 events.append("self")
                 count["changed"] += 1
+            if s.get("type") == "calendar" and s.get("state") in ("saved", "undone"):  # agenda.py: done and read back
+                did = {"delete": "tog bort", "move": "flyttade"}.get(s.get("action"), "lade in")
+                where = "påminnelsen" if s.get("what") else "ur kalendern" if s.get("action") == "delete" else "i kalendern"
+                undone = s["state"] == "undone"
+                items.append({"text": f"{'ångrat: ' if undone else ''}{did} {where}: {s.get('title', '')}", "ok": not undone})
+                events += ["undid"] if undone else ["change", "read"]
+                count["changed"] += not undone
             if s.get("type") not in ("command", "blocked"):
                 continue
             code = reported_code(s.get("code", "")).strip().split("\n")[0][:90]
@@ -3841,7 +3850,7 @@ def receipt(display, index):
                 count["wait"] += 1
             elif state == "undone":
                 items.append({"text": f"ångrat: {code}", "ok": False})
-                events.append("skip")
+                events.append("undid")
             elif state == "done":
                 count["ran"] += 1
                 ok = s.get("code_result") in (0, None) and "Körs i ett terminalfönster" not in s.get("output", "")
@@ -3860,7 +3869,7 @@ def receipt(display, index):
     text = re.sub(r"```.*?(?:```|\Z)", " ", text, flags=re.S)
     fixed, done = _says(FIXED_SAY, text), _says(DONE_SAY, text)
     verdict, state, kind = "", "", ""
-    if fixed or done:
+    if (fixed or done) and events[-1:] != ["undid"]:  # Ångra pressed: what she said was true when she said it (22 Dec)
         last_change = max((i for i, e in enumerate(events) if e in ("change", "self")), default=-1)
         last_fail = max((i for i, e in enumerate(events) if e == "fail"), default=-1)
         if "wait" in events:
@@ -7929,7 +7938,8 @@ def segments(text):
                 card = json.loads(code)
                 parts.append({"type": "calendar", "title": str(card["title"]), "day": str(card["day"]),
                               "time": str(card.get("time", "")), "before": int(card.get("before") or 0),
-                              "when": str(card.get("when", "")), "state": "new"})
+                              "when": str(card.get("when", "")), "state": "saved" if card.get("state") == "saved" else "new",
+                              **{k: str(card.get(k) or "") for k in ("action", "what", "said", "undo", "end", "rrule")}})
             except (ValueError, KeyError, TypeError):
                 pass
         elif lang.lower() in ("skärmbild", "skarmbild", "screenshot"):
