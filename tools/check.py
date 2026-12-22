@@ -13,6 +13,7 @@ Errors (exit code 1):
   4c. tools/karta-prov.py – the map lookup finds the right part, felkoll sorts the computer questions right
   4d. tools/tid-prov.py – Swedish times read right, the calendar and reminders put in, moved, taken away and undone
   4e. tools/kort-prov.py – the command cards: Stoppa, the right chat, a real terminal, one answer at a time (PySide6)
+  4f. tools/ord-prov.py – the user's own words, the lessons picked, the notices' quick way, the rounds back, the drafts
 Warnings (never stop anything):
   5. the layout changed without a new LAYOUT_VERSION, systray.js without SYSTRAY_VERSION,
      the Chrome theme without a new version in its manifest
@@ -316,6 +317,15 @@ def check_cards():
     print("  kommandokorten: " + (out[0] if out else "inget svar"))
 
 
+def check_words():
+    """The user's own words and what follows from them (tools/ord-prov.py): a scripted model, under a second."""
+    r = subprocess.run([sys.executable, str(ROOT / "tools/ord-prov.py")], capture_output=True, text=True, timeout=120)
+    out = (r.stdout + r.stderr).strip().splitlines()
+    if r.returncode:
+        errors.append("Ordprovet (tools/ord-prov.py): " + " | ".join(out[-6:]))
+    print("  orden och omtagen: " + (out[-1] if out else "inget svar"))
+
+
 # 5. Warnings: versions to bump -------------------------------------------------------------------
 def value_at(ref, path, pattern):
     text = git("show", f"{ref}:{path}") if ref else (ROOT / path).read_text() if (ROOT / path).exists() else None
@@ -355,6 +365,7 @@ def main():
     check_karta()
     check_times()
     check_cards()
+    check_words()
     check_versions(base, changed)
     for w in warnings:
         print(("::warning::" if GH else "VARNING: ") + w)

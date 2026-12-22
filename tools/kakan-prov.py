@@ -342,6 +342,7 @@ def run(only, name, times=1, old_way=False):
     real_cal = desktop.cal_file()
     tmp = Path(tempfile.mkdtemp(prefix="kakan-prov-"))
     cal = tmp / "std.ics"
+    goblinai.mark_used = lambda found: None  # the user's own lessons aren't counted as used by a test
     shutil.copy(real_cal, cal)
     store = tmp / "vakt.json"
     if reminders.STORE.exists():

@@ -63,7 +63,8 @@ TOOLS = {
 def own_words(messages):
     """The user's own messages, newest first (not command output or Goblin AI's turns)."""
     import goblinai  # noqa: PLC0415
-    return [m["content"] for m in reversed(messages) if m.get("role") == "user" and isinstance(m.get("content"), str)
+    import egnaord  # noqa: PLC0415
+    return [egnaord.own(m["content"]) for m in reversed(messages) if m.get("role") == "user" and isinstance(m.get("content"), str)
             and not m["content"].startswith(goblinai.OWN_TURNS + goblinai.REPORT_TURNS) and not m.get("laga")]
 
 

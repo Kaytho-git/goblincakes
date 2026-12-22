@@ -109,8 +109,18 @@ def apps():
 # NOTISER (14 Nov, the user: "Kakan skulle kolla vad notisen innebar"): a notice from a program with a window of its
 # own (Discord, ChatGPT, Steam – a shown desktop entry) opens that program; every other one (Goblin AI's builds and
 # reminders, crashes, Flatpak, kded6's system notices) goes to Kakan as a question – goblin-ai --ask.
+# The senders whose notices the map, the build status and the computer's logs can say something about
+OURS = re.compile(r"goblin|kde|plasma|system|krasch|flatpak|discover|kwin|^$", re.I)
+
+
 def notice_question(app, summary, body, when):
     text = " – ".join(x for x in (summary, body) if x)
+    if not OURS.search(app or ""):
+        # 22 Dec: Discord's "7.16.2 is now available" was looked up in the map and called a GOBLINCAKES version
+        return (f"Jag tryckte på en notis i dashboarden (från {app}, {when}):\n\"{text}\"\n\n"
+                f"Den kommer från programmet {app}, inte från GOBLINCAKES. Förklara kort på vanlig svenska vad den betyder "
+                "och om jag behöver göra något. Säg bara det som står i den eller som du vet om programmet – framgår det "
+                "inte vad den syftar på: säg det.")
     return (f"Jag tryckte på en notis i dashboarden (från {app or 'okänt program'}, {when}):\n\"{text}\"\n\n"
             "Kolla vad den innebär med dina verktyg (kartan goblincakes först om det gäller GOBLINCAKES egna delar – där "
             "står kända fel och vad man gör, byggstatus för byggen, systemfel och loggen för krascher och "

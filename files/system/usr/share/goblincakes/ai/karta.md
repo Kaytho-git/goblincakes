@@ -380,6 +380,11 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   moonbyte, btop, htop, man, less …) öppnas direkt i ett terminalfönster; sudo, nano, ssh m.fl. i terminal efter Tillåt.
   Det som kör hör till sin chatt, även när en annan är öppen. Vad som kör i terminalfönster nu:
   `ls $XDG_RUNTIME_DIR/goblincakes-ai-korningar/` (en mapp var: meta.json, pid, exit).
+- Vad Kakan får med sig till en fråga (22 dec, ai/egnaord.py): bara användarens egna ord – eller notisens text –
+  avgör område, hämtning, lärdomar och "Har hänt förut", inte det dashboarden och de sparade knapparna skriver runt om.
+  En lärdom följer med när den handlar om samma sak. Se vad en fråga räknas som: `python3 egnaord.py "<frågan>"`.
+- Svar som bygger på något hämtat visas först när de är kontrollerade ("Skriver svaret – det visas när det är
+  kontrollerat…"); vanligt prat syns medan hon skriver.
 - Modellbyte (16 dec): standard = alltid vardagsmodellen (roles.vardag, t.ex. gemma4:12b), även med bild om den ser bilder.
   "Byt efter frågan" (Inställningar → AI-tjänster → Lokal AI; ollama.json "auto", `goblincakes-ollama auto on|off`)
   = kodord → kodmodellen, bild → bildmodellen. Ett eget val under MODELLER gäller tills det byts (ai-modell-filen).

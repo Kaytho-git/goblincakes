@@ -384,17 +384,24 @@ def live_target(provider):
     already), only inside live_answer() (the answer the user waits for – not the side jobs: search words, kvitto,
     summaries), only when ask() got a live(text)."""
     fn = getattr(LAST, "live", None)
-    return fn if fn and provider.get("local") and getattr(LAST, "live_on", False) else None
+    if not fn or not provider.get("local") or not getattr(LAST, "live_on", False):
+        return None
+    return getattr(LAST, "live_quiet", None) or fn
 
 
 class live_answer:
-    """with live_answer(): the chat() calls inside stream their words to ask()'s live (see live_target)."""
+    """with live_answer(): the chat() calls inside stream their words to ask()'s live (see live_target).
+    quiet(text): they go there instead – an answer that will be checked isn't shown before it has been (22 Dec, the
+    user: two answers, the first one taken away again)."""
+    def __init__(self, quiet=None):
+        self.quiet = quiet
+
     def __enter__(self):
-        self.before = getattr(LAST, "live_on", False)
-        LAST.live_on = True
+        self.before = getattr(LAST, "live_on", False), getattr(LAST, "live_quiet", None)
+        LAST.live_on, LAST.live_quiet = True, self.quiet
 
     def __exit__(self, *_):
-        LAST.live_on = self.before
+        LAST.live_on, LAST.live_quiet = self.before
 
 
 def live_clear():
@@ -605,10 +612,16 @@ ABOUT_CLIP = re.compile(r"\b(det här|detta|den här|denna|länken|länk|sidan|a
                         r"sammanfatta|förklara|översätt)\b", re.I)
 
 
+def egnaord():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import egnaord as module  # noqa: PLC0415 – the user's own words, without what Goblin AI put around them
+    return module
+
+
 def asked_text(content):
     """The question with the copied text only when it is about it – a wowhead link left in the clipboard was read and
     listed as a source under an answer about GTA 6 (28 Oct)."""
-    content = content if isinstance(content, str) else ""
+    content = egnaord().own(content)
     question, mark, clip = content.partition(CLIP_MARK)
     return content if not mark or not question.strip() or ABOUT_CLIP.search(question) else question
 
@@ -2960,8 +2973,17 @@ OWN_SYSTEM = re.compile(r"\b(?:logg\w*|journal\w*|tjänst\w*|datorn|min dator|kr
                         r"hack\w*|fryser|frös|stutter\w*|(?!stav|skriv|tank|språk)\w*fel(?:en|et)?|problem\w*|strular|strulade|funkar inte|fungerar inte)\b", re.I)
 
 
+HOW_TO = re.compile(r"^\W*hur\s+\w+\s+(?:man|jag|vi)\b", re.I)
+STARTING = re.compile(r"\b(?:startar\w*|starten|start|laddar)\b", re.I)
+
+
 def own_system_question(question, tools):
-    return isinstance(question, str) and "leta" in tools and bool(
+    if egnaord().lesson(question):
+        return False
+    question = egnaord().own(question)
+    if HOW_TO.match(question) and not BROKEN.search(question):
+        question = STARTING.sub(" ", question)  # "hur startar man en podd?" read the computer's journal (22 Dec)
+    return "leta" in tools and bool(
         OWN_SYSTEM.search(question[:600]) or sys_tools().DISK_SPACE.search(question[:600])
         or sys_tools().named_paths(question[:600])[1])
 
@@ -3138,7 +3160,11 @@ def own_game_question(question, tools):
         # the output of her own command is what she fetched (26 Nov: "Du svarade utan att hämta något" twice on
         # "Så här gick det: $ cat ~/.config/autostart/discord.desktop") – steg 5
         return False
-    return own_data_question(question, {k: v for k, v in tools.items() if k not in ("leta", "systemfel")})
+    if "skrivbord" in tools and DESK_STATE.search(egnaord().own(question)[:600]):
+        return True
+    # Something to do on the desktop isn't data to fetch (22 Dec: "starta den i terminalen då" was answered with the
+    # right card and sent back to use Warcraft Logs) – said as done without the tool is caught by DONE_CLAIM
+    return own_data_question(question, {k: v for k, v in tools.items() if k not in ("leta", "systemfel", "skrivbord")})
 
 
 # Goblin AI's own reminders aren't the user: "Du har rätt, jag borde ha använt verktygen … Jag ber om ursäkt"
@@ -3191,9 +3217,19 @@ WRITE_SOMETHING = re.compile(r"^\W*(?:skriv|gör|hitta på|formulera|författa|d
 
 
 CAL_FNS = [f for f in DESK_FNS if f["fn"] in ("kalender_visa", "kalender_lagg", "paminn", "paminnelser")]
-DESK_ASK = re.compile(r"\b(?:pausa|volym\w*|ljudet|musiken|nästa låt|förra låt\w*|vad spelas|vilken låt (?:är det|spelas)"
-                      r"|spela|öppna|starta|urklipp\w*|notis\w*|fönstr\w*|fönster|flytta|maximera|minimera|fullskärm\w*|helskärm\w*"
+DESK_ASK = re.compile(r"\b(?:volym\w*|nästa låt|förra låt\w*|vad spelas|vilken låt (?:är det|spelas)"
+                      r"|urklipp\w*|notis\w*|fönstr\w*|fönster|maximera|minimera|fullskärm\w*|helskärm\w*"
                       r"|goblin (?:update|nyheter|screen|tile|play|frames|färg|help|fast)|kalender\w*|påminn\w*|bevaka\w*|säg till (?:när|om|kl)|väck mig)\b", re.I)
+
+
+# "Starta moonbyte", "kan du pausa musiken?" – words that ask for something only as the request itself (22 Dec: "starta"
+# and "musiken" anywhere counted, so "hur startar man …" was never searched and an answer about music was sent back)
+DESK_DO = re.compile(r"^\W*(?:(?:hej|hallå|kakan|snälla|ok|okej|ja|nej|och|men|sen|nu|då|bra)\W+)*"
+                     r"(?:(?:kan|skulle|vill)\s+du(?:\s+(?:kunna|inte))?\s+|du\s+(?:kan|får)\s+)?(?:snälla\s+)?"
+                     r"(?:pausa|stoppa|spela|öppna|starta|flytta|höj|sänk|stäng(?:\s+(?:av|ner))?)\b", re.I)
+# What only the desktop knows: the one thing about it that can't be answered without looking
+DESK_STATE = re.compile(r"\bvad spelas\b|\bvilken låt (?:är det|spelas)\b|\bvilka fönster\b|\bvad (?:har jag|ligger|finns) i urklipp\w*"
+                        r"|\bhur (?:hög|högt|låg) är (?:volymen|ljudet)\b|\bvilka (?:påminnelser|bevakningar)\b", re.I)
 
 
 # "Jag har ändrat volymen …", "Pausade Spotify" – an answer saying something was done on the desktop
@@ -3252,9 +3288,9 @@ def abilities(tools):
 
 
 def own_data_question(question, tools):
-    if not isinstance(question, str):
+    if not isinstance(question, str) or egnaord().lesson(question):
         return False
-    text = question[:600]
+    text = egnaord().own(question)[:600]
     if any(t in tools for t in OWN_TOOLS) and (OWN_DATA.search(text) or OWN_FIGHT.search(text) or KEY_Q.search(text)
                                                or last_played_question(text) or any(b in text.casefold() for b in own_bosses() if len(b) >= 4)):
         return True
@@ -3264,7 +3300,7 @@ def own_data_question(question, tools):
                 return True
         except Exception:  # noqa: BLE001 – ESPN's team list didn't come: as before
             pass
-    if "skrivbord" in tools and DESK_ASK.search(text):
+    if "skrivbord" in tools and (DESK_ASK.search(text) or DESK_DO.search(text)):
         return True  # "vad spelas just nu?" = the music here, not the charts (28 Oct)
     return "leta" in tools and bool(OWN_SYSTEM.search(text))
 
@@ -3285,7 +3321,9 @@ def fresh_question(question):
     """The question is about something that may have changed: the words above, or this or last year."""
     if not isinstance(question, str) or question.startswith(REPORT_TURNS):
         return False  # what the commands printed ("updated: sön 25 okt 2026") isn't a question (searched, 25 Oct)
-    text = question[:600]  # the typed question, not an attached file below it
+    if egnaord().button(question):
+        return True
+    text = egnaord().own(question)[:600]  # the typed question, not an attached file below it
     text = sys_tools().PATH_IN_TEXT.sub("", text)  # /etc/os-release isn't news (25 Oct)
     year = date.today().year
     return bool(FRESH_WORDS.search(text) or re.search(rf"\b(?:{year - 1}|{year}|{year + 1})\b", text))
@@ -3631,8 +3669,7 @@ def local_sources():
             else:
                 name = sys_tools().describe(query)
                 name = name[:1].lower() + name[1:]
-        elif tool in ("skrivbord", "kalender") and re.match(r"(?:kalender visa|musik vad|urklipp vad|volym\s*$|fönster lista|spel lista|goblin |påminnelser\s*$)",
-                                              query.strip()):
+        elif tool in ("skrivbord", "kalender") and DESK_LOOKS.match(query.strip()):
             name = {"kalender": "kalendern", "musik": "spelaren (MPRIS)", "urklipp": "urklippet", "volym": "volymen",
                     "fönster": "öppna fönster", "spel": "spelen", "påminnelser": "påminnelserna", "goblin": "`goblin " + query.split(" ", 1)[-1] + "`"
                     }[query.split()[0]]
@@ -3749,6 +3786,8 @@ RECEIPT_READ = {"sök": "sökte på nätet", "sida": "läste sidan", "sport": "h
                 "wowapi": "slog upp i WoW:s API", "wowfel": "läste WoW-felen",
                 "warcraftlogs": "hämtade från Warcraft Logs"}
 RECEIPT_DID = {"skrivbord": "skrivbordet", "kalender": "kalendern"}  # does something itself – its answer says how it went
+# … but these only look (22 Dec: "ändrade 1" under an answer that had only read the calendar)
+DESK_LOOKS = re.compile(r"(?:kalender visa|musik vad|urklipp vad|volym\s*$|fönster lista|spel lista|goblin |påminnelser\s*$)")
 RECEIPT_NONE = {"byt"}  # only makes a card – the card is counted
 # "Fixat", "nu fungerar det", "jag har ändrat …" – says something is done (FIXED) or just "klart" (DONE)
 FIXED_SAY = re.compile(r"\b(?:fixat|fixade|löst|löste|lagat|lagade|rättat|rättade|åtgärdat|åtgärdade"
@@ -3812,12 +3851,12 @@ def receipt(display, index):
         for tool, query in m.get("tools") or []:
             if tool in RECEIPT_NONE:
                 continue
-            if tool in RECEIPT_DID:
+            if tool in RECEIPT_DID and not DESK_LOOKS.match(str(query).strip()):
                 items.append({"text": f"{RECEIPT_DID[tool]}: {query}", "ok": True})
                 events.append("self")
                 count["changed"] += 1
                 continue
-            name = RECEIPT_READ.get(tool) or ("hämtade från " + tool.split("_")[0] if tool.startswith("mcp")
+            name = "läste" if tool in RECEIPT_DID else RECEIPT_READ.get(tool) or ("hämtade från " + tool.split("_")[0] if tool.startswith("mcp")
                                              else f"använde {tool}")
             items.append({"text": f"{name}: {query}" if query else name, "ok": True})
             events.append("read")
@@ -4074,11 +4113,12 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                          f"{checked_addon}\n\n[Slut på kontrollen]\n\nStår det något under FEL: rätta just de raderna "
                          "(slå upp rätt namn med wowapi först) – det är inte klart. Inga fel: säg vad användaren ska "
                          f"prova i spelet ({wow_try()}) – kontrollen ser bara namn, inte om tillägget gör rätt."})
+    said = egnaord().own(asked.get("content"))[:600]  # not the words the dashboard and the saved buttons put around it
     own = own_data_question(asked.get("content"), tools)
     # A question about an MCP server ("gick senaste bygget igenom?" = GitHub): its tools first – not the web search
     # ("senaste") or the computer's logs ("bygget"), which answered about the wrong thing (28 Oct)
-    to_mcp = None if report else mcp().asked_for(asked.get("content"), [{"word": w, **t} for w, t in tools.items() if t.get("mcp")])
-    if not report and "byggstatus" in tools and BUILD_WORDS.search(str(asked.get("content", ""))[:600]):
+    to_mcp = None if report else mcp().asked_for(said, [{"word": w, **t} for w, t in tools.items() if t.get("mcp")])
+    if not report and "byggstatus" in tools and BUILD_WORDS.search(said):
         # GOBLINCAKES's own build (point 16): byggstatus reads the build log too – the GitHub server can't
         to_mcp, own = None, True
         messages.append({"role": "user", "content": "[Goblin AI] Frågan gäller GOBLINCAKES bygge – använd verktyget "
@@ -4179,7 +4219,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                          f"skrev användaren inte in]\n\nRaden: {line or '(ingen)'}\nSvar: {result}\n\n"
                          f"Så här svarar du med det:{CAL_GUIDE.rstrip()} Det är redan gjort – skriv inget kodblock.\n\n"
                          f"Användarens fråga var: \"{question}\""})
-    chat_only = bool(NOT_FACT.search(str(asked.get("content", ""))[:600]))  # "hur mår du idag?" searched the web
+    chat_only = bool(NOT_FACT.search(said))  # "hur mår du idag?" searched the web
     api_asked = WOW_API_NAME.search(asked_text(asked.get("content"))[:600]) if "wowapi" in tools and not forced else None
     if api_asked:
         # A WoW function asked about: the game's own list instead of the first web search (the model test 7 Nov: the
@@ -4210,7 +4250,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                              "[Goblin AI kollade spelets version och WoW-tilläggen åt dig nu, innan du svarar – det här "
                              f"skrev användaren inte in]\n\n{fact}\n\n[Slut]\n\n{WOW_UPDATES_GUIDE}\n\n"
                              f"Användarens fråga var: \"{question}\""})
-    notes = [] if report else notice_now(asked_text(asked.get("content")))
+    notes = [] if report else notice_now(asked.get("content"))
     # 3: everything the notice named works now – no "Vad som är fel / Kan jag laga det" (the voice notice 24 Nov:
     # "Kan jag laga det: Ja – felet har redan lagats av sig själv")
     notice_fine = bool(notes) and all(f.startswith(("Rösten fungerar nu", "Rösten är inte påslagen"))
@@ -4327,7 +4367,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
     commit_sent = False  # a commit tied to what its message doesn't say: sent back once (24 Nov)
     repeats = 0       # the same call again (7 Nov: qwen3.5 sent "musik vad" ten times and used up every step)
     repaired = set()  # the repair checks already sent back (repair_nudge)
-    fight = own_fight(asked.get("content"), tools, messages)
+    fight = own_fight(said, tools, messages)
     if fight:
         tool, query = fight
         name = tools[tool]["name"]
@@ -4344,7 +4384,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             text = ""
             if notice:
                 notice(f"{name} gick inte: {e}")
-        spec = own_table(asked.get("content"), text) if text and tool == "warcraftlogs" else ""
+        spec = own_table(said, text) if text and tool == "warcraftlogs" else ""
         if spec:
             # 22 Nov: qwen3.5 knew the table was needed but asked the user ("Vill du att jag ska hämta den?") twice
             steps.start(f"{name}: {query} tabell: {spec}", tool=tool)
@@ -4371,7 +4411,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                              f"\n\nAnvändarens fråga var: \"{question}\"\nSvara utifrån det här (behöver du en annan pull, "
                              "en förmåga eller en tabell: använd verktyget igen)."})
     elif (not to_mcp and not report and own_system_question(asked.get("content"), tools)
-          and not ("wowapi" in tools and named_addons(str(asked.get("content", ""))[:600]))):
+          and not ("wowapi" in tools and named_addons(said))):
         # About the computer: Goblin AI reads the named program's journal (or the errors) first –
         # the AI picked the wrong tool and made up the rest. Not for an installed WoW add-on: "gear-tillägget"
         # read Gear Lever's and the food web app's journals (30 Oct) – investigate() lays its files out instead
@@ -4381,7 +4421,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             status("Letar i datorn…")
         steps.start("Letar i datorn")
         try:
-            text, read = sys_tools().gather(str(asked.get("content", ""))[:600])
+            text, read = sys_tools().gather(said)
         except Exception:  # noqa: BLE001 – the journal or a desktop file: an ordinary answer instead
             text, read = "", []
         if text and steps.items:  # what it read, in plain words: "Läser ~/.config/goblincakes/recorder.json"
@@ -4399,9 +4439,16 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                              f"Användarens fråga var: \"{question}\"\n"
                              "Svara utifrån det här. Räcker det inte, läs mer med verktyget leta eller systemfel, "
                              "eller säg att du inte vet och vad som skulle behövas."})
-    able = ABILITY_ASK.search(str(asked.get("content", ""))[:600])
+    able = ABILITY_ASK.search(said)
     if able:
         messages.append({"role": "user", "content": abilities(tools)})
+
+    told = [-1]
+
+    def writing(text):
+        if status and live_shown(text) and told[0] != rewrites:  # once per answer, not for every word
+            told[0] = rewrites
+            status("Skriver svaret – det visas när det är kontrollerat…")
     rewrites = 0  # answers without a tool call so far – each one after the first was sent back by a check
     plain, mark, service = False, 0, ""
     while True:
@@ -4412,7 +4459,13 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             new = [st for st in steps.items[mark:] if st.get("text") == "Kontrollerar svaret" and st.get("state") == "fel"]
             log_check(new[-1].get("note") if new and new[-1].get("note") else re.sub(r"^\[Goblin AI[^\]]*\]\s*", "", sent)[:70],
                       question, service, messages[-2].get("content", "") if len(messages) > 1 else "")
-        with live_answer():
+        if rewrites:
+            live_clear()  # sent back by a check: that draft doesn't count
+        # Her words as they come only in plain talk. Something fetched, the user's own data or a fault: the checks below
+        # often send the answer back, so it is shown when it has passed them.
+        checked_later = bool(used or sources or LAST.tools or LAST.done or rewrites or own or to_mcp or report
+                             or BROKEN.search(said))
+        with live_answer(writing if checked_later else None):
             answer, service = ask_once(messages, keys, status, notice, project, choice, tools)
         steps.check()
         mark = len(steps.items)
@@ -4509,6 +4562,8 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             # Warcraft Logs dog <namn>" without reading anything (25 Oct) – once more, told to use one
             nudged = True
             own = [w for w in ("warcraftlogs", "wowstats", "cs2", "sport", "lagg", "systemfel", "leta") if w in tools]
+            if "skrivbord" in tools and DESK_STATE.search(said):
+                own = ["skrivbord"]
             messages.append({"role": "assistant", "content": answer})
             messages.append({"role": "user", "content":
                              "[Goblin AI] Du svarade utan att hämta något. Frågan gäller användarens egen data – använd "
@@ -4516,7 +4571,7 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                              f"samtalet räcker inte. Frågan var: \"{question}\"" + NUDGE_NOTE})
             continue
         if (not request_ and not used and not looked and not cmd_level().code_blocks_in(answer)
-                and BROKEN.search(question[:600]) and ("leta" in tools or "systemfel" in tools)):
+                and BROKEN.search(said) and ("leta" in tools or "systemfel" in tools)):
             # "musens batteri syns inte i toppfältet längre, kan du kolla?" got general KDE advice ("högerklicka på
             # toppfältet …") without anything read (25 Oct) – once more: find out on the computer
             looked = True
@@ -4620,7 +4675,9 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
             messages.append({"role": "user", "content": f"[Goblin AI] {why} Frågan var: \"{question}\"" + NUDGE_NOTE})
             continue
         if (not request_ and not judged and (used or LAST.tools) and not report and not asked.get("plan") and not notice_fine
-                and (BROKEN.search(typed_text[:600]) or "search" in repaired or searched and REPAIR_ASK.search(typed_text))
+                and (BROKEN.search(typed_text[:600]) or "search" in repaired
+                     # …"inte" and "ta reda på" only when it is a repair (22 Dec: the NHL table was sent back for it)
+                     or searched and REPAIR_ASK.search(typed_text) and all(p.search(user_said(messages)) for p in REPAIR_WHEN))
                 and not VERDICT.search(answer) and not only_reading(answer)):
             # Something broke and she looked: the summary and whether she can fix it – else Skicka till Claude
             # (29 Oct, the user: "stora saker ska hon kolla på, sammanfatta och avgöra om hon kan det eller inte")
@@ -6500,28 +6557,19 @@ def unconfirm_solution(solution_id):
     _change_lessons(change)
 
 
-def shared_words(asked, theirs):
-    """How many of the asked words are in theirs, Swedish forms counted as one: the same first five letters
-    (startade/startar) or a word inside another (loggade → inloggning: "logg")."""
-    stems = {t[:5] for t in theirs}
-    count = 0
-    for a in asked:
-        root = a[:5] if len(a) >= 5 else a
-        if a in theirs or root in stems or (len(a) >= 5 and any(a[:4] in t for t in theirs if len(t) > len(a))):
-            count += 1
-    return count
-
-
 def solutions_for(question):
-    """The known solutions whose signs (and cause) are most like the question – at most SOLUTIONS_PICK."""
-    asked = words(question)
-    picked = []
-    for item in load_lessons():
-        if item.get("kind") != "solution":
-            continue
-        score = shared_words(asked, _solution_words(item))
-        if score >= 2:
-            picked.append((score, item.get("confirmed", False), item.get("last_used") or item.get("added_at", ""), item))
+    """The known solutions about the same thing as the question (egnaord.pick: signs first, the cause adds) – at most
+    SOLUTIONS_PICK."""
+    every = load_lessons()
+    items = [i for i in every if i.get("kind") == "solution"]
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import felkoll  # noqa: PLC0415
+    # One word in common is enough only when something is wrong: "ett recept på kanelbullar" is no fault in /planering
+    found = egnaord().pick(question, items, lambda i: i.get("question", ""),
+                           lambda i: i.get("lesson", "").split("Lösning:", 1)[0],
+                           among=[i.get("question", "") for i in every],
+                           one=bool(felkoll.FAULT.search(egnaord().own(question))))
+    picked = [(score, i.get("confirmed", False), i.get("last_used") or i.get("added_at", ""), i) for score, i in found]
     picked.sort(key=lambda p: p[:3], reverse=True)
     return [p[3] for p in picked[:SOLUTIONS_PICK]]
 
@@ -6540,23 +6588,26 @@ TOOL_HINTS = {"warcraftlogs": r"logs?\b|pull|boss|wcl|wipe|kill|nyckel|m\+|defen
 
 
 def lessons_for(question, project=None):
-    """The lessons most like the question: shared words, the same project, a tool the question hints at."""
-    asked = words(question)
-    category = guess_category(question)
+    """The lessons about the same thing as the question (egnaord.pick, 22 Dec – shared words like "finns" and "senaste"
+    brought lessons along to 57 of 81 questions). The category, the project and a tool the question hints at only say
+    which of them comes first. How often one went along no longer counts: the wrong ones had 80–237 uses."""
+    said = egnaord().own(question)
+    category = guess_category(said)
     picked = []
-    for item in load_lessons():
-        if item.get("kind") == "solution":
-            continue
-        score = len(asked & words(item["question"] + " " + item["lesson"]))
-        if score and category != "ovrigt" and category_of(item) == category:
-            score += 1
-        if project and item.get("project") == project.get("id"):
-            score += 2
-        score += sum(2 for t in item.get("tools", []) if t in TOOL_HINTS and re.search(TOOL_HINTS[t], str(question), re.I))
-        if score >= 2:
-            if item.get("used", 0) >= 3:  # no ceiling (28 Oct): what keeps helping weighs a little more
-                score += 1
-            picked.append((score, item.get("last_used") or item.get("added_at") or item.get("added", ""), item))
+
+    def about(item):  # "Gör ändringen", "testa igen": the question names nothing – then what the lesson says
+        asked_then = item.get("question", "")
+        return asked_then if egnaord().topics(asked_then) else item.get("lesson", "")
+
+    def same_project(item):
+        return bool(project and item.get("project") == project.get("id"))
+    every = load_lessons()
+    for score, item in egnaord().pick(question, [i for i in every if i.get("kind") != "solution"], about,
+                                      loose=same_project, among=[i.get("question", "") for i in every]):
+        score += category != "ovrigt" and category_of(item) == category
+        score += 2 * same_project(item)
+        score += any(t in TOOL_HINTS and re.search(TOOL_HINTS[t], said, re.I) for t in item.get("tools", []))
+        picked.append((score, item.get("last_used") or item.get("added_at") or item.get("added", ""), item))
     picked.sort(key=lambda p: (p[0], p[1]), reverse=True)
     chosen = []
     def alike(a, b):
@@ -7355,8 +7406,8 @@ SEND_TO = re.compile(r"\bskicka\s+(?:det\s+|den\s+|rapporten\s+)?(?:vidare\s+)?t
 
 def latest_said(messages):
     """The user's latest own message (not command output)."""
-    return next((m["content"] for m in reversed(messages) if m["role"] == "user" and isinstance(m.get("content"), str)
-                 and not m["content"].startswith(REPORT_TURNS) and not m.get("laga")), "")
+    return next((egnaord().own(m["content"]) for m in reversed(messages) if m["role"] == "user"
+                 and isinstance(m.get("content"), str) and not m["content"].startswith(REPORT_TURNS) and not m.get("laga")), "")
 
 
 def send_to(messages):
@@ -7406,7 +7457,7 @@ def only_reading(answer):
 
 def user_said(messages):
     """What the user wrote in the chat (any of their messages, not command output)."""
-    return "\n".join(m["content"] for m in messages if m["role"] == "user" and isinstance(m.get("content"), str)
+    return "\n".join(egnaord().own(m["content"]) for m in messages if m["role"] == "user" and isinstance(m.get("content"), str)
                      and not m["content"].startswith(REPORT_TURNS) and not m.get("laga")
                      and not m.get("plan"))  # a /planering step carries the whole plan and the step before – not a complaint
 

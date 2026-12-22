@@ -11,7 +11,7 @@ misslyckades det senaste misslyckade bygget …") goes the same way.
     handle(question, model)  → {"answer", "kind", "explained"} or None = the old way (a kind not known here)
 
 Kinds: bygge_fel (Bygget/ISO-bygget misslyckades, the Byggen button), bygge_klart, efter_uppdatering, rost, krasch,
-ny_version, paminnelse, bildskarm, flatpak. Tried: tools/kakan-prov.py (the notice questions) and
+ny_version, paminnelse, bildskarm, flatpak, recorder_* (GoblinRecorder's), omstart, usb, discord. Tried: tools/kakan-prov.py (the notice questions) and
 `python3 notiser.py "<the question>"`.
 """
 import calendar
@@ -26,11 +26,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-NOTICE = re.compile(r"^Jag tryckte på en notis i dashboarden \(från (?P<app>[^,]*), (?P<when>[^)]*)\):\n\"(?P<text>.*?)\"\n",
-                    re.S)
+from egnaord import NOTICE  # noqa: E402 – the dashboard's question, one pattern for all who read it
+
 BUILD_BUTTON = re.compile(r"^Varför misslyckades det senaste misslyckade bygget av GOBLINCAKES\?$")
 NOTICES = Path.home() / ".local/state/goblincakes/notiser.json"
 SAY_CLAUDE = "Tryck **Skicka till Claude** under svaret – det här följer med, så Claude ser samma sak."
+# libexec/goblincakes-recorder's notices (a new one there: a line here)
+RECORDER = (("spelar_in", r"^Spelar in "), ("demo", r"^Demon för .* är läst"), ("sasong", r"^Ny säsong"),
+            ("vantar", r"väntar på demon"))
+SHUTDOWN = re.compile(r"\b(?:reboot|power[ -]?off|halt|shut ?down|suspend|hibernate)\b")
 LONG_AGO = 6 * 3600  # a failure this much older than its notice was old news when it came
 
 
@@ -44,8 +48,9 @@ def parse(question):
     at = None
     try:
         for row in json.loads(NOTICES.read_text()).get("rows", []):
-            if (row.get("summary") or "") == summary and (row.get("body") or "")[:40] == body[:40]:
-                at = row.get("time")
+            # as dash.notice_question put them together – a title may hold " – " itself ("Demon för … är läst – 2 clutchar")
+            if " – ".join(x for x in (row.get("summary"), row.get("body")) if x)[:200] == text[:200]:
+                summary, body, at = row.get("summary") or "", row.get("body") or "", row.get("time")
                 break
     except (OSError, ValueError):
         pass
@@ -72,6 +77,14 @@ def kind(app, summary, body):
         return "bildskarm"
     if "flatpak" in app.lower():
         return "flatpak"
+    if app == "Discord":
+        return "discord"
+    if app == "GoblinRecorder":
+        return next((f"recorder_{k}" for k, p in RECORDER if re.search(p, summary)), "")
+    if re.search(r"\bsystem (?:will|is going to|is going down)\b|\bgoing down for\b", low) and SHUTDOWN.search(low):
+        return "omstart"
+    if re.match(r"USB-enhet (?:detekterad|borttagen)", summary):
+        return "usb"
     return ""
 
 
@@ -260,6 +273,67 @@ def crash(body, at):
         "\n\n**Hämtat från:** datorns kraschlogg (coredumpctl, 7 dagar)"
 
 
+def recorder(sort, summary, body, at):
+    """GoblinRecorder's own notices (22 Dec: the Mirage demo took 2 min 17 s the long way, with advice about Discord)."""
+    said = f" ({when(at)})" if at else ""
+    source = "\n\n**Hämtat från:** notisen och hur GoblinRecorder fungerar"
+    if sort == "recorder_spelar_in":
+        return (f"GoblinRecorder började spela in din match{said}. När den är slut ligger den bland inspelningarna i "
+                "GoblinRecorder.\n\n**Behöver du göra något?** Nej. Vill du inte spela in: Inställningar → Counter-Strike 2 "
+                "i GoblinRecorder." + source)
+    if sort == "recorder_demo":
+        m = re.match(r"Demon för (.+?) är läst(?: – (\d+ [^–]+?))?(?: –|$)", f"{summary} – {body}")
+        of = (f"din match på **{m.group(1)}**" + (f" – {m.group(2)}" if m.group(2) else "")) if m else f"**{summary}**"
+        return (f"GoblinRecorder har läst demon (CS2:s egen inspelning) från {of}{said}. Siffrorna och "
+                "klippen ligger på matchens kort i GoblinRecorder.\n\n**Behöver du göra något?** Nej. Vill du veta hur "
+                "det gick: fråga mig, t.ex. *hur gick min senaste CS2-match?*" + source)
+    if sort == "recorder_sasong":
+        return (f"En ny säsong har börjat: **{summary.partition(': ')[2] or summary}**{said}. {body}\n\n**Behöver du göra "
+                "något?** Nej – statistiken delar upp säsongerna av sig själv." + source)
+    waiting = None
+    try:
+        sys.path.insert(0, str(HERE.parent / "recorder"))
+        import recorder as R  # noqa: PLC0415
+        waiting = len(R.cs2_waiting(R.load_config()["folder"]))
+    except Exception:  # noqa: BLE001 – the notice's own number, then
+        pass
+    if waiting == 0:
+        return (f"Notisen gällde CS2-matcher som saknade sin demo{said}. **Nu väntar inga** – alla är lästa eller för "
+                "gamla.\n\n**Behöver du göra något?** Nej.\n\n**Hämtat från:** GoblinRecorder (kollat nu)")
+    many = f"**{waiting} CS2-match{'er' if waiting != 1 else ''}** väntar på sin demo just nu" if waiting else f"**{summary}**"
+    return (f"{many}. Demon är CS2:s egen inspelning av matchen; utan den saknas klipp och siffror.\n\n**Behöver du göra "
+            "något?** Bara om du vill ha siffrorna: i CS2, Watch → Your Matches → ladda ner matchen. GoblinRecorder läser "
+            "den själv sedan." + ("\n\n**Hämtat från:** GoblinRecorder (kollat nu)" if waiting else source))
+
+
+def message(summary, body, at):
+    """A message in Discord: who, where and what – "Name (#channel, category)" or only the name."""
+    plain = lambda s: " ".join(re.sub("[\u2066-\u2069]", "", s).split())  # noqa: E731 – Discord's invisible marks around names
+    who, text = plain(summary), plain(body)
+    m = re.match(r"(.+?) \(#(.+?)(?:, (.+))?\)$", who)
+    where = f"**{m.group(1)}** i kanalen **#{m.group(2)}**" if m else f"**{who}**"
+    text = text if len(text) <= 400 else text[:400].rsplit(" ", 1)[0] + " …"
+    return (f"Det är ett meddelande i Discord från {where}" + (f" ({when(at)})" if at else "") + "."
+            + (f"\n\n> {text}" if text else "") + "\n\n**Behöver du göra något?** Nej – bara om du vill läsa mer eller svara, "
+            "då öppnar du Discord. Det har inget med datorn eller GOBLINCAKES att göra.\n\n**Hämtat från:** notisen")
+
+
+def restarting(body, at):
+    """systemd's message to everyone logged in, when the computer restarts or is turned off."""
+    off = not re.search(r"\breboot\b", body, re.I)
+    did = "stängas av" if re.search(r"power|halt|shut", body, re.I) and off else "gå i vila" if off else "starta om"
+    lines = f"Datorn sa till att den skulle **{did}**" + (f" ({when(at)})" if at else "") + \
+        ". Det meddelandet skickar Linux till alla som är inloggade varje gång, även när du själv valt det."
+    try:
+        up = time.time() - float(Path("/proc/uptime").read_text().split()[0])
+        if at and up > at:
+            lines += f" Den startade igen {when(up)}." if up - at < 3600 else f" Den har varit på sedan {when(up)}."
+    except (OSError, ValueError):
+        pass
+    return (f"{lines}\n\n**Behöver du göra något?** Nej, om det var du som startade om eller stängde av. Hände det av sig "
+            "självt: säg till, så läser jag loggen från just den tiden.\n\n**Hämtat från:** notisen och när datorn startade")
+
+
 DATED = re.compile(r"^\d{4}-\d{2}-\d{2}\s+")
 
 
@@ -323,6 +397,17 @@ def handle(question, model=None):
         elif sort == "paminnelse":
             answer = (f"Det var en påminnelse du själv bad om: **{body or summary}**"
                       + (f" ({when(at)})" if at else "") + ".\n\n**Behöver du göra något?** Bara det påminnelsen säger.")
+        elif sort.startswith("recorder_"):
+            answer = recorder(sort, summary, body, at)
+        elif sort == "discord":
+            answer = message(summary, body, at)
+        elif sort == "omstart":
+            answer = restarting(body, at)
+        elif sort == "usb":
+            gone = summary.endswith("borttagen")
+            answer = (f"En USB-sak kopplades {'ur' if gone else 'in'}: **{body.rstrip('.')}**. Det kommer också när en trådlös mus eller "
+                      "ett headset vaknar eller somnar.\n\n**Behöver du göra något?** Nej" + (
+                          " – bara om den försvann mitt i användningen. Händer det ofta: prova ett annat USB-uttag." if gone else "."))
         elif sort in FIXED:
             answer = FIXED[sort]
         else:

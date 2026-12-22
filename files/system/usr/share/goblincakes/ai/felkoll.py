@@ -47,7 +47,8 @@ NOT_CARD = re.compile(r"\bröstkanal\w*|\bvem\b|\bdps\b|\bparse\w*|\bwipe\w*|\bk
 
 
 def kind(question):
-    q = " ".join(question.split())
+    import egnaord  # noqa: PLC0415
+    q = "" if egnaord.lesson(question) else " ".join(egnaord.own(question).split())
     if len(q) > 300:
         return ""
     if HEALTH.search(q):
@@ -77,34 +78,23 @@ def times(n):
 
 # ── The known solutions ─────────────────────────────────────────────────────────
 
-GENERIC = {"fel", "felet", "felen", "inte", "dator", "datorn", "datorns", "idag", "igår", "något", "några", "nåt", "längre",
-           "startar", "startade", "fungerar", "funkar", "syns", "visar", "kollar", "kolla", "varför", "hela", "efter",
-           "problem", "trasig", "trasigt", "igen", "alltid", "ibland", "sedan", "kakan", "goblin", "goblincakes"}
-
-
 def short(text, n):
     text = " ".join(str(text).split())
     return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + " …"
 
 
 def known_before(question):
-    """The known solutions that fit a fault question, written by the code – Kakan's own list (lärdomarna)."""
-    if not FAULT.search(question or ""):
+    """The known solutions that fit a fault question, written by the code – Kakan's own list (lärdomarna). Only the
+    user's own words (or what the notice says) make it a fault question, and solutions_for only gives what is about the
+    same thing (egnaord.py, 22 Dec)."""
+    import egnaord  # noqa: PLC0415
+    if not FAULT.search(egnaord.own(question)):
         return ""
     try:
         import goblinai  # noqa: PLC0415
         found = goblinai.solutions_for(question)
     except Exception:  # noqa: BLE001
         return ""
-    # Only what shares a word that names something (16 Dec: "Något fel på min dator idag" got the /planering solution
-    # on "fel", "dator", "idag"); matched like the map lookup – "bygget" met "färdigbyggt" in goblinai's looser way
-    import knowledge  # noqa: PLC0415
-    asked = {w for w in knowledge.words_of(question) if w not in GENERIC and not FAULT.search(w)}
-
-    def names(i):
-        theirs = knowledge.words_of(i.get("question", "") + " " + i.get("lesson", "").split("Lösning:", 1)[0])
-        return [w for w in asked if knowledge.hits(w, theirs)]
-    found = [i for i in found if len(names(i)) >= 2 or any(len(w) >= 4 for w in names(i))]  # not "två" alone
     if not found:
         return ""
     lines = []
