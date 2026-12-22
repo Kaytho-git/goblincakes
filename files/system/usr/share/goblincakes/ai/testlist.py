@@ -179,9 +179,11 @@ def from_exit(state, exit_code, output):
     """A point without `väntat`: the card's state and exit code decide."""
     if state == "skipped":
         return "HOPPADES ÖVER", "användaren valde att inte köra det"
+    if state == "stopped":
+        return "HOPPADES ÖVER", "användaren stoppade det medan det körde"
     if state == "blocked":
         return "STOPPAT", "går inte att ångra – kördes inte"
-    if "(i ett terminalfönster)" in (output or "") or exit_code in (None, "?"):
+    if (output or "").startswith("(i ett terminalfönster") or exit_code in (None, "?"):
         return "OKLART", "kördes i ett terminalfönster – utdata syns inte här"
     return ("OK", "") if exit_code == 0 else ("FEL", f"avslutskod {exit_code}")
 

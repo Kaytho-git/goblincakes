@@ -229,7 +229,7 @@ def build(display, index, info=""):
                 for s in cmds:
                     state = {"done": f"kördes (avslutskod {s.get('code_result', '?')})", "skipped": "hoppades över",
                              "blocked": "STOPPAT – " + s.get("why", "går inte att ångra"),
-                             "new": "kördes inte", "running": "körs fortfarande"}.get(s.get("state"), s.get("state", ""))
+                             "new": "kördes inte", "stopped": "stoppades av användaren", "running": "körs fortfarande"}.get(s.get("state"), s.get("state", ""))
                     out += ["", f"`$ {s.get('code', '')}` – {state}"]
                     if s.get("output"):
                         out.append(_fence(_cut(s["output"], OUTPUT_CHARS)))

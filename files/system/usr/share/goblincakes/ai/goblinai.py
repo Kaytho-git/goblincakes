@@ -3844,8 +3844,22 @@ def receipt(display, index):
             elif state == "skipped":
                 items.append({"text": f"kördes inte (du valde bort det): {code}", "ok": False})
                 events.append("skip" if change else "read-skip")
-            elif state in ("new", "running"):
-                items.append({"text": ("körs nu: " if state == "running" else "väntar på Tillåt: ") + code, "ok": False})
+            elif state == "stopped":
+                look = s.get("terminal") == "direct"  # Moonbyte turned off again: that was the point, not a failure
+                items.append({"text": f"var öppet i terminalen, avstängt av dig: {code}" if look else f"stoppat av dig: {code}", "ok": look})
+                count["ran"] += look
+                events.append("undid")
+            elif s.get("terminal") == "direct" and state in ("running", "done") and not s.get("failed"):
+                # a program to look at or listen to (btop, goblin moonbyte): it is open, nothing to check afterwards
+                items.append({"text": ("öppet i terminalen: " if state == "running" else "var öppet i terminalen: ") + code, "ok": True})
+                events.append("self")
+                count["ran"] += 1
+            elif state == "running":
+                items.append({"text": "körs nu: " + code, "ok": False})
+                events.append("runs")
+                count["wait"] += 1
+            elif state == "new":
+                items.append({"text": "väntar på Tillåt: " + code, "ok": False})
                 events.append("wait")
                 count["wait"] += 1
             elif state == "undone":
@@ -3853,7 +3867,8 @@ def receipt(display, index):
                 events.append("undid")
             elif state == "done":
                 count["ran"] += 1
-                ok = s.get("code_result") in (0, None) and "Körs i ett terminalfönster" not in s.get("output", "")
+                ok = s.get("code_result") in (0, None) and "Körs i ett terminalfönster" not in s.get("output", "") \
+                    and not (s.get("terminal") and s.get("code_result") is None)
                 if s.get("code_result") not in (0, None):
                     count["fail"] += 1
                     items.append({"text": f"fel (avslutskod {s.get('code_result')}): {code}", "ok": False})
@@ -3874,6 +3889,8 @@ def receipt(display, index):
         last_fail = max((i for i, e in enumerate(events) if e == "fail"), default=-1)
         if "wait" in events:
             verdict, state, kind = "Inte klart än – det som ska göras väntar på att du trycker Tillåt.", "no", "wait"
+        elif "runs" in events:
+            verdict, state, kind = "Inte klart än – kommandot kör fortfarande.", "no", "wait"
         elif last_fail > last_change and not any(e in ("read", "change", "self") for e in events[last_fail + 1:]):
             verdict, state, kind = "Säger att det är klart, men det senaste kommandot gav fel.", "no", "fail"
         elif fixed and last_change < 0 and "unseen" not in events and (
@@ -7919,7 +7936,7 @@ def segments(text):
                 parts.append({"type": "blocked", "code": code, "why": why, "state": "blocked"})
             else:
                 parts.append({"type": "command", "code": code, "level": lvl, "why": why, "state": "new", "output": "",
-                              **card_info(code, lvl, why)})
+                              "terminal": jobs_mod().needs_terminal(code), **card_info(code, lvl, why)})
         elif lang.lower() in ("minne", "kom ihåg", "memory", "glöm", "glom", "forget"):
             items = [line.strip().lstrip("-•* ").strip() for line in code.splitlines() if line.strip()]
             if items:
@@ -7966,6 +7983,12 @@ def segments(text):
         for n, p in enumerate(cards, 1):
             p["num"], p["total"] = n, len(cards)
     return parts
+
+
+def jobs_mod():
+    cmd_level()  # the folder on sys.path
+    import jobs  # noqa: PLC0415
+    return jobs
 
 
 def card_info(code, lvl, why):

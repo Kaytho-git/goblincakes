@@ -461,7 +461,12 @@ class Backend(QObject):
         self._ackText.connect(self._on_ack)
         self._liveText.connect(self._on_live)
         self._keyResult.connect(self._on_key_result)
-        self._procs = {}
+        # What runs, by (chat, message, part) – not by what is on screen: another chat can be open when it's done (22 Dec)
+        self._jobs = {}
+        self._stop_ask = []  # "Vilken ska jag stänga av?" – the keys she listed
+        self._run_timer = QTimer(self)
+        self._run_timer.setInterval(700)
+        self._run_timer.timeout.connect(self._look_at_runs)
         self._local = "{}"
         self._local_proc = None
         self._localInfo.connect(self._on_local_info)
@@ -522,6 +527,8 @@ class Backend(QObject):
             self.liveChanged.emit()
         self.busyChanged.emit()
         self.statusChanged.emit()
+        if not busy:
+            QTimer.singleShot(0, self._report_late)
 
     @Property(str, notify=liveChanged)
     def liveText(self):
@@ -702,6 +709,9 @@ class Backend(QObject):
         if goblinai.sees_images(self._model):
             prompt += goblinai.SHOT_PROMPT
         messages[0] = {"role": "system", "content": prompt}
+        note = self._running_note()
+        if note and len(messages) > 1:  # only in this question, never saved
+            messages.insert(len(messages) - 1, {"role": "user", "content": note})
         stop = self._stop = threading.Event()
         self._live_looked = False
         self._set_steps("[]")
@@ -741,13 +751,26 @@ class Backend(QObject):
         """A written command outright (voicecmd.typed, the voice's commands, 20 Nov): done in a thread (Spotify is
         network) and answered at once – also while a game runs and the local AI rests. Not a command, not found or
         unsure ("Menade du …?"): Kakan takes the question as before."""
+        wish, jobs = self._stop_wish(text), goblinai.jobs_mod()
+        start = "" if wish else jobs.start_wish(text)
         self._set_busy(True, "Gör det…")
         stop = self._stop = threading.Event()
+        if wish or start:
+            self._pending_tools, self._pending_done, self._pending_report_done = [], [], []
+        if isinstance(wish, str) or start:
+            answer = wish if isinstance(wish, str) else f"Jag öppnar {jobs.name_of(start)} i terminalen.\n\n```bash\n{start}\n```"
+            QTimer.singleShot(0, lambda: stop.is_set() or self._answered.emit(answer, self.DIRECT_SERVICE))
+            return
+        if wish:
+            names = " och ".join(f"**{self._jobs[k]['name']}**" for k in wish)
+            return self._end_jobs(wish, said=lambda ok: stop.is_set() or self._answered.emit(
+                f"Klart – {names} är avstängt." if ok else
+                f"Jag kunde inte stänga av {names} härifrån – stäng terminalfönstret.", self.DIRECT_SERVICE))
 
         def work():
             try:
                 import voicecmd  # noqa: PLC0415 – the voice's commands, loaded at the first one
-                sentence = voicecmd.typed(text)
+                sentence = voicecmd.typed("stoppa musiken" if jobs.sound_off(text) else text)
             except Exception:  # noqa: BLE001 – Kakan takes it
                 sentence = None
             if stop.is_set():
@@ -949,86 +972,214 @@ class Backend(QObject):
         part = self._display[index]["segments"][seg]
         if part["state"] != "new" or (self._busy and not auto):
             return
-        if any(s.get("state") == "running" for s in self._display[index]["segments"]):
+        if any(s.get("state") == "running" and s.get("terminal") != "direct" for s in self._display[index]["segments"]):
             return  # one at a time: they run in order, in the same folder
         code = part["code"]
-        cmdlevel = goblinai.cmd_level()
+        cmdlevel, jobs = goblinai.cmd_level(), goblinai.jobs_mod()
         lvl = part.get("level") or cmdlevel.level(code)[0]  # cards saved before 25 Oct have no level
         if lvl == "danger":
             return
         plan = cmdlevel.prepare(code, self._cwd) if lvl == "change" else None
-        by = "auto" if auto else "du"
-        if "sudo" in code or "read " in code:
-            # Needs a password or answers: run it in a terminal the user can type in
-            script = (goblinai.command_script(code, self._cwd)
-                      + "\necho\nread -rp 'Klart – tryck Enter för att stänga… ' _")
-            QProcess.startDetached("/usr/libexec/goblincakes-terminal", ["run", "bash", "-c", script])
-            part.update(state="done", output="Körs i ett terminalfönster (behöver ditt lösenord eller svar).")
-            part["log"] = cmdlevel.log(code, lvl, by, None, "(i ett terminalfönster)", plan, self._id)
-            goblinai.kakan_log("start", id=f"cmd-{id(part)}", text=code.strip().splitlines()[0][:160] if code.strip() else "",
-                               tool="kommando")
-            goblinai.kakan_log("end", id=f"cmd-{id(part)}", state="ok")
-            self._update(index)
-            self.commandLogChanged.emit()
-            return self._command_done(index, ran_in_terminal=True)
-        part["state"] = "running"
-        part["started"] = time.time()  # the card counts the seconds while it runs (13 Nov)
-        goblinai.kakan_log("start", id=f"cmd-{id(part)}", text=code.strip().splitlines()[0][:160] if code.strip() else "",
-                           tool="kommando")  # AI-kartan
+        part["terminal"] = jobs.needs_terminal(code)
+        job = {"part": part, "code": code, "lvl": lvl, "by": "auto" if auto else "du", "plan": plan, "name": jobs.name_of(code),
+               "timed_out": False, "stopping": False}
+        key = (self._id, index, seg)
+        script = goblinai.command_script(code, self._cwd)
+        part.update(state="running", started=time.time())  # the card counts the seconds while it runs (13 Nov)
         if auto:
             part["auto"] = True
+        goblinai.kakan_log("start", id=f"cmd-{key}", text=code.strip().splitlines()[0][:160] if code.strip() else "",
+                           tool="kommando")  # AI-kartan
+        self._jobs[key] = job
+        if part["terminal"]:  # a password, answers, or a program that draws there: a window the user can type in
+            job["run"] = jobs.Run.start(code, script, job["name"], keep_open=part["terminal"] != "direct")
+            part["run"] = str(job["run"].dir)
+            self._run_timer.start()
+        else:
+            self._start_process(key, job, script, auto)
         self._update(index)
-        proc = QProcess(self)
+        self._save()  # "running" is on disk too: opened again, the card must not offer Tillåt a second time (22 Dec)
+
+    def _start_process(self, key, job, script, auto):
+        cmdlevel = goblinai.cmd_level()
+        proc = job["proc"] = QProcess(self)
         proc.setProcessChannelMode(QProcess.MergedChannels)
+        try:  # a session of its own: Stoppa finds everything the command started
+            proc.setUnixProcessParameters(QProcess.UnixProcessFlag.CreateNewSession)
+        except (AttributeError, TypeError):
+            pass
         fd, cwd_file = tempfile.mkstemp(prefix="goblin-ai-cwd-")
         os.close(fd)
         env = QProcessEnvironment.systemEnvironment()
         env.insert("GOBLIN_CWD_FILE", cwd_file)
         proc.setProcessEnvironment(env)
-        self._procs[(index, seg)] = proc
-        timed_out = []
         if auto:  # run at once: a reading command that hangs (ping, tail -f …) is stopped after a while
-            def too_long(proc=proc):
-                if proc.state() != QProcess.NotRunning:
-                    timed_out.append(True)
-                    proc.kill()
+            def too_long():
+                if self._jobs.get(key) is job:
+                    job["timed_out"] = True
+                    self._end_jobs([key])
             QTimer.singleShot(cmdlevel.AUTO_TIMEOUT * 1000, too_long)
 
-        def finished(exit_code, _status, index=index, seg=seg):
-            p = self._procs.pop((index, seg))
-            self._cwd = goblinai.read_cwd(cwd_file, self._cwd)
+        def finished(exit_code, _status):
+            cwd = goblinai.read_cwd(cwd_file, "")
             Path(cwd_file).unlink(missing_ok=True)
-            out = bytes(p.readAllStandardOutput()).decode(errors="replace").strip()
-            out = goblinai.sys_tools().hide_text(out)   # keys never reach the AI (22 Nov)
-            if timed_out:
-                out += f"\n(stoppat efter {cmdlevel.AUTO_TIMEOUT} s)"
-            if plan and plan["trash"]:
-                plan["undo"] = cmdlevel.trash_restore(plan["trash"]) + plan["undo"]
-            part = self._display[index]["segments"][seg]
-            goblinai.kakan_log("end", id=f"cmd-{id(part)}", state="ok" if exit_code == 0 else "fel")
-            part.update(state="done", output=out.strip(), code_result=exit_code)
-            if exit_code == 0 and "flatpak" in code:
-                apps = goblinai.installed_apps(code)
-                if apps:  # a Starta button on the card (4 Nov)
-                    part["launch"] = apps
-            part["log"] = cmdlevel.log(code, lvl, by, exit_code, out, plan, self._id)
-            self._update(index)
-            self.commandLogChanged.emit()
-            self._save()  # the card is done also in the saved chat (it stayed "new" there, 25 Oct)
+            out = bytes(proc.readAllStandardOutput()).decode(errors="replace").strip()
+            proc.deleteLater()
+            self._job_done(key, exit_code, out, cwd)
+
+        proc.finished.connect(finished)
+        proc.start("bash", ["-c", script])
+
+    def _look_at_runs(self):
+        """The commands in terminal windows: open, done, closed – read from their folders (jobs.Run)."""
+        waiting = False
+        for key, job in list(self._jobs.items()):
+            run = job.get("run")
+            if not run:
+                continue
+            state, code = run.state()
+            if state in ("opening", "running"):
+                waiting = True
+                continue
+            cwd = goblinai.read_cwd(run.dir / "cwd", "")
+            out = {"done": "(i ett terminalfönster – texten syns bara där)", "closed": "(terminalfönstret stängdes)",
+                   "failed": "Terminalfönstret öppnades inte – kommandot kördes inte."}[state]
+            if state == "failed":
+                job["part"]["failed"] = True
+                code = code or 1
+            run.forget()
+            self._job_done(key, code, out, cwd)
+        if not waiting:
+            self._run_timer.stop()
+
+    def _job_done(self, key, exit_code, out, cwd):
+        """A command ended: its own card is updated, in the chat it belongs to – open or not."""
+        job = self._jobs.pop(key, None)
+        if job is None:
+            return
+        (conv, index, _seg), part, plan = key, job["part"], job["plan"]
+        cmdlevel = goblinai.cmd_level()
+        out = goblinai.sys_tools().hide_text(out).strip()   # keys never reach the AI (22 Nov)
+        if job["timed_out"]:
+            out += f"\n(stoppat efter {cmdlevel.AUTO_TIMEOUT} s)"
+        if plan and plan["trash"]:
+            plan["undo"] = cmdlevel.trash_restore(plan["trash"]) + plan["undo"]
+        stopped = job["stopping"] and not job["timed_out"]
+        goblinai.kakan_log("end", id=f"cmd-{key}", state="ok" if exit_code in (0, None) or stopped else "fel")
+        part.update(state="stopped" if stopped else "done", output=out.strip(), code_result=exit_code, ended=time.time())
+        part.pop("run", None)
+        if exit_code == 0 and "flatpak" in job["code"]:
+            apps = goblinai.installed_apps(job["code"])
+            if apps:  # a Starta button on the card (4 Nov)
+                part["launch"] = apps
+        part["log"] = cmdlevel.log(job["code"], job["lvl"], job["by"], exit_code, out, plan, conv)
+        self.commandLogChanged.emit()
+        # A program to look at (btop, Moonbyte) that was closed: nothing for her to answer about
+        quiet = part.get("terminal") == "direct" and not part.get("failed")
+        if conv != self._id:
+            return self._done_elsewhere(key, part, cwd, quiet)
+        self._display[index]["segments"][key[2]] = part
+        self._cwd = cwd or self._cwd
+        self._update(index)
+        self._save()  # the card is done also in the saved chat (it stayed "new" there, 25 Oct)
+        if not quiet:
             self._autorun(index)
             self._command_done(index)
 
-        proc.finished.connect(finished)
-        proc.start("bash", ["-c", goblinai.command_script(code, self._cwd)])
+    def _done_elsewhere(self, key, part, cwd, quiet):
+        """The command's chat isn't the open one: the result goes into its file, and she reads it at the next question."""
+        conv, index, seg = key
+        path = DATA / f"{conv}.json"
+        try:
+            d = json.loads(path.read_text())
+            d["display"][index]["segments"][seg] = part
+            last = index
+            while last + 1 < len(d["display"]) and d["display"][last + 1].get("role") == "assistant":
+                last += 1
+            new = goblinai.receipt(d["display"], last)
+            if new:
+                d["display"][last]["receipt"] = new
+            d["cwd"] = cwd or d.get("cwd")
+            if not quiet:
+                d["api"] += [{"role": "user", "content": "Så här gick det:\n\n" + "\n\n".join(self._command_report([part]))},
+                             {"role": "assistant", "content": "(Det blev klart medan ett annat samtal var öppet – resultatet står på kortet.)"}]
+            path.write_text(json.dumps(d, ensure_ascii=False))
+        except (OSError, ValueError, IndexError, KeyError):
+            return  # the chat was removed
+        if not quiet:
+            how = "stoppades" if part["state"] == "stopped" else "är klart" if not part.get("code_result") else "gav fel"
+            self.notice.emit(f"Kommandot i samtalet ”{d.get('title', '')[:40]}” {how}.")
+
+    # ── Stopping (22 Dec): Stoppa on the card, "stäng av den" / "stoppa musiken" in the chat – what she started herself,
+    # without Tillåt (the user's decision) ──
+
+    @Slot(int, int)
+    def stopCommand(self, index, seg):
+        key = (self._id, index, seg)
+        if key in self._jobs:
+            self._end_jobs([key], said=lambda ok: ok or self.notice.emit(
+                "Det gick inte att stoppa härifrån – stäng terminalfönstret."))
+
+    def _end_jobs(self, keys, said=None):
+        """Ends the commands in a thread (they get a moment to close down); said(True/False) from that thread."""
+        jobs, pids = goblinai.jobs_mod(), []
+        for key in keys:
+            job = self._jobs.get(key)
+            if not job:
+                continue
+            job["stopping"] = True
+            if job.get("run"):
+                pids += job["run"].pids()
+            elif job.get("proc"):
+                pids += jobs.tree(job["proc"].processId(), session=True)
+
+        def work():
+            ok = jobs.stop(pids) if pids else True
+            if said:
+                said(ok)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _stop_wish(self, text):
+        """"stäng av den": the keys of what is meant, or a question back (a string), or None = something else."""
+        jobs = goblinai.jobs_mod()
+        asked, self._stop_ask = [k for k in self._stop_ask if k in self._jobs], []
+        if asked:
+            hit = jobs.pick(text, [self._jobs[k]["name"] for k in asked])
+            if hit:
+                return [asked[n] for n in hit]
+        keys = sorted(self._jobs, key=lambda k: self._jobs[k]["part"].get("started", 0))
+        hit = jobs.wish(text, [self._jobs[k] for k in keys])
+        if hit is None:
+            return None
+        found = [keys[n] for n in hit]
+        if len(found) > 1 and not jobs.every(text):
+            here = [k for k in found if k[0] == self._id]
+            found = here if len(here) == 1 else found
+        if len(found) > 1 and not jobs.every(text):
+            self._stop_ask = found
+            return ("Vilken ska jag stänga av?\n\n" + "\n".join(f"{n}. **{self._jobs[k]['name']}**" for n, k in enumerate(found, 1))
+                    + "\n\nSvara med numret, eller *alla*.")
+        return found
+
+    def _running_note(self):
+        """What runs now, for her next answer – 16 Dec she said that she couldn't reach it."""
+        rows = [f"- {j['name']} (`{j['code'].strip().splitlines()[0][:80]}`"
+                + (", i ett terminalfönster" if j.get("run") else "") + f", sedan {time.strftime('%H:%M', time.localtime(j['part'].get('started')))})"
+                for j in self._jobs.values() if j["code"].strip()]
+        return ("[Goblin AI: det här startades härifrån och kör just nu:\n" + "\n".join(rows) + "\nVill användaren stänga av det: "
+                "skriv *stäng av den* i chatten eller tryck Stoppa på kortet – säg aldrig att det inte går. Det här skrev inte användaren]") if rows else ""
 
     def _autorun(self, index):
         """Reading commands (cmdlevel "read") run at once, in order: the next card that's waiting, if it only reads
         and none before it is still running – up to STEP_LIMIT in a row per question (AI-tjänster can turn it off)."""
         parts = self._display[index]["segments"]
-        if not goblinai.cmd_level().autorun() or any(s.get("state") == "running" for s in parts):
+        if not goblinai.cmd_level().autorun() or any(s.get("state") == "running" and s.get("terminal") != "direct" for s in parts):
             return
         seg = next((k for k, s in enumerate(parts) if s["type"] == "command" and s["state"] == "new"), None)
-        if seg is None or parts[seg].get("level") != "read":
+        # A program that only shows or plays (btop, goblin moonbyte) opens at once too, in a terminal (the user, 22 Dec) –
+        # never by a daily run
+        look = seg is not None and parts[seg].get("terminal") == "direct" and not self._daily_running
+        if seg is None or (parts[seg].get("level") != "read" and not look):
             return
         if self._auto_count >= goblinai.STEP_LIMIT:
             parts[seg]["note"] = f"{goblinai.STEP_LIMIT} kommandon i rad – tryck Kör för att fortsätta"
@@ -1042,10 +1193,11 @@ class Backend(QObject):
         if part["state"] == "new":
             part["state"] = "skipped"
             self._update(index)
+            self._save()
             self._autorun(index)
             self._command_done(index)
 
-    def _command_done(self, index, ran_in_terminal=False):
+    def _command_done(self, index):
         """When every command card in the answer is run or skipped: tell the AI how it went."""
         if self._display[index].get("test"):  # a test point: the test list goes on, the AI isn't asked
             return self._test_command_done(index)
@@ -1054,14 +1206,35 @@ class Backend(QObject):
             QTimer.singleShot(1500, lambda: self._plan_settle(shown))
         segs = self._display[index]["segments"]
         parts = [s for s in segs if s["type"] in ("command", "blocked")]
-        if any(s["state"] in ("new", "running") for s in parts):
+
+        def open_only(s):  # a program to look at: open or closed again, nothing to tell
+            return s.get("terminal") == "direct" and s["state"] in ("running", "done") and not s.get("failed")
+        if any(s["state"] in ("new", "running") and not open_only(s) for s in parts):
             return
-        if all(s["state"] in ("skipped", "blocked") for s in parts):
+        if all(s["state"] in ("skipped", "blocked", "stopped") or open_only(s) for s in parts):
             # Only stopped (can't be undone) or skipped: the AI hears about the stopped ones once per question,
             # so it can do it the safe way (gio trash) or say it's something for the user and Claude
             if not any(s["state"] == "blocked" for s in parts) or self._blocked_told:
                 return
             self._blocked_told = True
+        if self._busy:  # she is answering another question: this one waits for its turn (22 Dec: two answers at once)
+            self._display[index]["unreported"] = True
+            return
+        self._api.append({"role": "user", "content": "Så här gick det:\n\n" + "\n\n".join(self._command_report(parts))
+                          + f"\n\n(Mappen nu: {self._cwd})"
+                          + goblinai.after_commands(self._api)})
+        self._ask()
+
+    def _report_late(self):
+        """She is free again: a command that got ready meanwhile."""
+        if self._busy:
+            return
+        for index, shown in enumerate(self._display):
+            if shown.pop("unreported", None):
+                return self._command_done(index)
+
+    @staticmethod
+    def _command_report(parts):
         report = []
         for s in parts:
             if s["state"] == "blocked":
@@ -1070,19 +1243,21 @@ class Backend(QObject):
                               "något för användaren och Claude.)")
             elif s["state"] == "skipped":
                 report.append(f"$ {s['code']}\n(användaren valde att inte köra det)")
+            elif s["state"] == "stopped":
+                report.append(f"$ {s['code']}\n(användaren stoppade det innan det var klart)")
+            elif s["state"] == "running":
+                report.append(f"$ {s['code']}\n(öppet i ett terminalfönster, användaren ser det där)")
             else:
                 out = s.get("output", "")
                 out = goblinai.cmd_level().shorten(out, code=s['code'])
-                report.append(f"$ {goblinai.reported_code(s['code'])}\n{out}\n(avslutskod {s.get('code_result', '?')})")
+                code = s.get("code_result")
+                report.append(f"$ {goblinai.reported_code(s['code'])}\n{out}\n(avslutskod {'?' if code is None else code})")
                 if s.get("launch"):
                     names = ", ".join(a["name"] for a in s["launch"])
                     report.append(f"({names} är installerat och finns nu i appmenyn. Kortet har en Starta-knapp – "
                                   "säg att det är klart och att användaren kan trycka Starta eller hitta det i "
                                   "appmenyn; starta det inte själv med ett kommando.)")
-        self._api.append({"role": "user", "content": "Så här gick det:\n\n" + "\n\n".join(report)
-                          + f"\n\n(Mappen nu: {self._cwd})"
-                          + goblinai.after_commands(self._api)})
-        self._ask()
+        return report
 
     # ── The command log (Inställningar → Körda kommandon) and running reading commands at once ─────
 
@@ -1317,6 +1492,7 @@ class Backend(QObject):
         except OSError as e:
             self.notice.emit(f"Kunde inte spara: {e}")
         self._update(index)
+        self._save()
 
     @Slot(int, int, str)
     def saveFileAs(self, index, seg, url):
@@ -1329,6 +1505,7 @@ class Backend(QObject):
         except OSError as e:
             self.notice.emit(f"Kunde inte spara: {e}")
         self._update(index)
+        self._save()
 
     @Slot(str)
     def copy(self, text):
@@ -1412,11 +1589,29 @@ class Backend(QObject):
                 if (part.get("type") == "image" and part.get("state") in ("new", "waiting", "running")
                         and (self._id, i, j) not in self._image_jobs):
                     part.update(state="error", error="Avbröts – tryck på Försök igen.")
+                if part.get("type") == "command" and part.get("state") == "running":
+                    self._find_job((self._id, i, j), m)
                 if part.get("type") == "shot" and part.get("state") == "running" and not self._shooting:
                     part.update(state="error", error="Avbröts – be om skärmbilden igen.")
         self._file = d.get("file")
         self._cwd = d.get("cwd") or str(Path.home())
         self.conversationChanged.emit()
+
+    def _find_job(self, key, shown):
+        """A card that says it runs, in a chat that is opened: its job here – or, after Goblin AI was restarted, its
+        terminal window (still open, or done since), else said as it is."""
+        part = shown["segments"][key[2]]
+        if key in self._jobs:
+            shown["segments"][key[2]] = self._jobs[key]["part"]
+            return
+        jobs = goblinai.jobs_mod()
+        run = jobs.Run(part["run"]) if part.get("run") else None
+        if run and run.dir.exists():
+            self._jobs[key] = {"part": part, "code": part["code"], "lvl": part.get("level", "change"), "by": "du", "plan": None,
+                               "name": jobs.name_of(part["code"]), "timed_out": False, "stopping": False, "run": run}
+            self._run_timer.start()
+            return
+        part.update(state="stopped", output="(Goblin AI stängdes medan det körde – hur det gick syns inte här)")
 
     @Slot(str)
     def deleteConversation(self, conv_id):
@@ -1760,14 +1955,14 @@ class Backend(QObject):
             return
         n = p["now"][p["i"]]
         cards = [seg for seg in shown.get("segments") or [] if seg.get("type") == "command"]
-        if any(seg.get("state") in ("new", "running") for seg in cards):
+        if any(seg.get("state") == "new" or (seg.get("state") == "running" and seg.get("terminal") != "direct") for seg in cards):
             if not p["told"]:
                 p["told"] = True
                 self._plan_post(f"Steg {n} väntar på ditt **Tillåt** (eller Hoppa över) ovan – sedan fortsätter planen.")
             return
         p["before"] = shown["text"]
         p["all_before"] += "\n" + shown["text"]
-        if cards and all(seg.get("state") in ("skipped", "blocked") for seg in cards):
+        if cards and all(seg.get("state") in ("skipped", "blocked", "stopped") for seg in cards):
             p.setdefault("skipped", []).append(n)  # nothing she asked for was run
         elif n not in p["done"]:
             p["done"].append(n)
@@ -2867,6 +3062,7 @@ class Backend(QObject):
         except OSError as e:
             self.notice.emit(f"Kunde inte spara: {e}")
         self._update(index)
+        self._save()
 
     # ── Learning mode ("Lär dig koda", learn.py) ──────────────────
 
@@ -3701,7 +3897,7 @@ class Backend(QObject):
             return
         item = t["data"]["items"][t["i"]]
         t.update(output=card.get("output", ""), exit=card.get("code_result"), waiting="judge")
-        if card["state"] in ("skipped", "blocked") or not item["expect"] \
+        if card["state"] in ("skipped", "blocked", "stopped") or not item["expect"] or card.get("terminal") \
                 or "(i ett terminalfönster)" in card.get("output", ""):
             verdict, note = testlist.from_exit(card["state"], card.get("code_result"), card.get("output", ""))
             return self._test_judged(verdict, note)

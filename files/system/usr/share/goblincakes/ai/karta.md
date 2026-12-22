@@ -375,6 +375,11 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
   Kolla vad en fråga blir: `python3 /usr/share/goblincakes/ai/sortera.py sort <fråga>`; loggen (sort, tid, väg):
   ~/.local/share/goblincakes/ai/sortering.jsonl. Fel svar om kalendern: står det i Merkuro? (Personlig kalender –
   Google/Outlook-konton läses inte.) Ett svar som skenade till taket sparas i ai/skenande.jsonl (de 20 senaste).
+- Kommandon som kör (22 dec, ai/jobs.py): varje kort som kör har Stoppa, och "stäng av den" / "stoppa musiken" /
+  "avsluta btop" i chatten sköts av koden direkt (kör flera frågar den vilken). Program som ritar i terminalen (goblin
+  moonbyte, btop, htop, man, less …) öppnas direkt i ett terminalfönster; sudo, nano, ssh m.fl. i terminal efter Tillåt.
+  Det som kör hör till sin chatt, även när en annan är öppen. Vad som kör i terminalfönster nu:
+  `ls $XDG_RUNTIME_DIR/goblincakes-ai-korningar/` (en mapp var: meta.json, pid, exit).
 - Modellbyte (16 dec): standard = alltid vardagsmodellen (roles.vardag, t.ex. gemma4:12b), även med bild om den ser bilder.
   "Byt efter frågan" (Inställningar → AI-tjänster → Lokal AI; ollama.json "auto", `goblincakes-ollama auto on|off`)
   = kodord → kodmodellen, bild → bildmodellen. Ett eget val under MODELLER gäller tills det byts (ai-modell-filen).

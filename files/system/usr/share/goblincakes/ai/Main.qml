@@ -3921,7 +3921,7 @@ Window {
                                         Label {
                                             // Three levels (25 Oct): reads = runs at once, changes = Tillåt, can't be undone = stopped
                                             text: (segItem.s.total ? segItem.s.num + " AV " + segItem.s.total + "  ·  " : "")
-                                                + (segItem.s.type === "command" ? (segItem.s.level === "read" ? "KOMMANDO – LÄSER" + (segItem.s.auto ? " · KÖRDES DIREKT" : "")
+                                                + (segItem.s.type === "command" ? (segItem.s.terminal === "direct" ? "ÖPPNAS I TERMINALEN" : segItem.s.level === "read" ? "KOMMANDO – LÄSER" + (segItem.s.auto ? " · KÖRDES DIREKT" : "")
                                                                                   : segItem.s.level === "change" ? "KOMMANDO – ÄNDRAR NÅGOT, BEHÖVER DITT OK" : "KOMMANDO")
                                                 : segItem.s.type === "blocked" ? "STOPPAT – GÅR INTE ATT ÅNGRA"
                                                 : segItem.s.type === "image" ? (segItem.s.report ? "RAPPORT" : "BILD")
@@ -4470,13 +4470,19 @@ Window {
                                                 running: parent.visible
                                                 onTriggered: parent.now = Date.now() / 1000
                                             }
+                                            readonly property bool open: segItem.s.terminal === "direct"  // btop, Moonbyte: open, not on its way
                                             Text {
-                                                text: "Kör… " + (segItem.s.started ? Math.max(0, Math.floor(parent.now - segItem.s.started)) + " s" : "")
+                                                width: parent.width
+                                                wrapMode: Text.WordWrap
+                                                text: parent.open ? "Öppet i ett terminalfönster"
+                                                    : (segItem.s.terminal ? "Kör i ett terminalfönster – svara där… " : "Kör… ")
+                                                      + (segItem.s.started ? Math.max(0, Math.floor(parent.now - segItem.s.started)) + " s" : "")
                                                 color: "#E6ECF5"
                                                 font.family: "IBM Plex Sans"
                                                 font.pixelSize: G.Type.body
                                             }
                                             Rectangle {
+                                                visible: !parent.open
                                                 width: Math.min(parent.width, 360)
                                                 height: 4
                                                 color: "#1A2438"
@@ -4492,10 +4498,17 @@ Window {
                                                     }
                                                 }
                                             }
+                                            FlatButton {
+                                                small: true
+                                                text: parent.open ? "Stäng av" : "Stoppa"
+                                                onClicked: backend.stopCommand(msgItem.index, segItem.index)
+                                            }
                                         }
                                         Text {
                                             visible: segItem.s.type === "command" && segItem.s.state !== "new" && segItem.s.state !== "running"
-                                            text: segItem.s.state === "running" ? "Kör…"
+                                            text: segItem.s.state === "stopped" ? (segItem.s.terminal === "direct" ? "Avstängt" : "Stoppat")
+                                                : segItem.s.terminal === "direct" && !segItem.s.failed ? "Stängt"
+                                                : segItem.s.failed ? "Gick inte"
                                                 : segItem.s.state === "skipped" ? (segItem.s.level === "change" ? "Inte tillåtet" : "Hoppades över")
                                                 : "Klart" + (segItem.s.code_result !== undefined && segItem.s.code_result !== null && segItem.s.code_result !== 0 ? " (fel " + segItem.s.code_result + ")" : "")
                                                   + (segItem.s.level === "change" ? "  ·  ångra under Inställningar → Körda kommandon" : "")

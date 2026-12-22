@@ -83,6 +83,11 @@ def music(what, conversation=""):
             return "Ingen musikspelare är igång."
         return "\n".join(f"{_app_name(p)}: {dict(Playing='spelar', Paused='pausad').get(p['status'], 'stoppad')}"
                          + (f" – {p['title']}" if p["title"] else "") for p in found)
+    if re.match(r"paus|stopp|tyst", what):  # her own song in a terminal (goblin moonbyte) is no player: ended (22 Dec)
+        import jobs  # noqa: PLC0415
+        ended = jobs.stop_songs()
+        if ended and not any(p["status"] == "Playing" for p in found):
+            return f"Stängde av {' och '.join(ended)}."
     if not found:
         return "Ingen musikspelare är igång (starta GoblinAmp eller Spotify först)."
     playing = [p for p in found if p["status"] == "Playing"]
