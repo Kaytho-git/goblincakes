@@ -90,8 +90,12 @@ def reason(log):
                     or line.startswith("ERROR:")), len(own))
         own = [line for line in own[:cut] if line.strip() and not NOISE.match(line)]
     else:  # a failure outside the image build (sign-in, cosign …): the lines before GitHub's ##[error]
+        # The error lines themselves too: check.py says what failed there (22 Dec: cut off, so the AI read a warning)
         end = next((i for i, line in enumerate(lines) if "##[error]" in line), len(lines))
-        own = [re.sub(r"^\S+Z ", "", line) for line in lines[max(0, end - REASON_LINES):end]]
+        start = max(0, end - REASON_LINES)
+        while end < len(lines) and "Process completed with exit code" not in lines[end]:
+            end += 1
+        own = [re.sub(r"^\S+Z ", "", line) for line in lines[start:end] if "##[warning]" not in line]
     return "\n".join(line[:300] for line in own[-REASON_LINES:])
 
 
@@ -309,8 +313,11 @@ def tell(title, run, fails):
         return  # older than a day: no notice (the user 16 Dec) – byggstatus still tells when asked
     import reminders  # noqa: PLC0415
     names = ", ".join(f["variant"] for f in fails) or "?"
-    first = next((line for f in fails for line in f["reason"].splitlines()
-                  if re.search(r"error|fel|failed|conflict|not found|denied", line, re.I)), "")
+    said = [line for f in fails for line in f["reason"].splitlines()]
+    # GitHub's ##[error] line first; "0 fel" is no fault (22 Dec: the notice showed check.py's count of lazy imports)
+    first = next((line.split("##[error]", 1)[1] for line in said if "##[error]" in line), "") or next(
+        (line for line in said if re.search(r"error|\bfel\b|failed|conflict|not found|denied", line, re.I)
+         and not re.search(r"\b0 fel\b", line)), "")
     body = f"{names} – steget \"{fails[0]['step'] if fails else '?'}\"" + (f"\n{first.strip()[:200]}" if first else "")
     question = (f"{title} på GitHub misslyckades ({when(run.get('created_at', ''))}, commit "
                 f"{run.get('head_sha', '')[:7]} \"{run.get('display_title', '')[:80]}\"):\n" + "\n".join(describe(fails)) +

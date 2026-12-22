@@ -23,6 +23,7 @@ notiser.NOTICES = TMP / "notiser.json"
 g.kakan_log = g.activity = g.activity_done = g.log_check = lambda *a, **k: None
 g.own_bosses = lambda: ["ragnaros"]
 g.last_played_question = lambda q: False
+g.cmd_level().missing_programs = lambda block: []  # the build machine has no `goblin`: the cards here must count as real
 g.sport_tools = lambda: type("S", (), {"find_teams": staticmethod(lambda t: ["Ducks"] if "ducks" in t.lower() else [])})
 right = wrong = 0
 
