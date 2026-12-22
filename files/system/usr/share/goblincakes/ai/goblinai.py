@@ -89,7 +89,10 @@ PROVIDERS = [
         "id": "gemini", "name": "Google Gemini", "env": "GEMINI_API_KEY",
         "url": "https://generativelanguage.googleapis.com/v1beta/openai",
         "keys_page": "https://aistudio.google.com/apikey",
-        "how": "Logga in med ditt Google-konto och tryck på Create API key.",
+        # 22 Dec: no advertising of the free tier – Google's terms ask for Paid Services in programs offered in the EEA
+        "how": "Din egen nyckel: logga in med ditt Google-konto och tryck på Create API key. Googles villkor kan kräva "
+               "ett betalkonto när nyckeln används i ett program inom EES, som i Sverige – kolla vad som gäller för dig "
+               "på ai.google.dev/gemini-api/terms.",
         "prefer": [r"^gemini-[\d.]+-flash$", r"^gemini-flash-latest$", r"^gemini-.*flash(?!.*(lite|image|tts|audio|live|thinking))"],
         # last resort when the big models are overloaded
         "fallback": [r"^gemini-[\d.]+-flash-lite$", r"^gemini-flash-lite-latest$"],

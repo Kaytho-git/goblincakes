@@ -152,8 +152,9 @@ Ord: kvot, kvoten, gräns, användning, usage, limit, 5 h, veckokvot, Claude, Co
   Koppla Claude i kvotrutan (lägger statusLine i ~/.claude/settings.json). "Siffran kommer efter nästa svar" = skriv något i
   Claude Code. "från 18:26" = ingen använde Claude Code här sedan dess, inget fel. Egen statusrad = rörs aldrig, ingen siffra.
   Ta bort: be Claude Code ta bort raden med /statusline.
-- Codex läses med ~/.codex/auth.json; går det inte används Codex senaste sessionslogg (~/.codex/sessions/).
-- Codex-vägen är inofficiell: ändrar OpenAI den står det "Kunde inte läsas" och senast lästa värden visas.
+- Codex (22 dec): hjälparen startar ditt eget Codex (`codex app-server`) och frågar det – ingen inloggning läses. Går det inte
+  används Codex senaste sessionslogg (~/.codex/sessions/).
+- Går ingetdera står det "Kunde inte läsas" och senast lästa värden visas.
 Kontroll: `/usr/libexec/goblincakes-quota` (skriver svaret, inga nycklar)
 
 ## Dockan och AppGrid

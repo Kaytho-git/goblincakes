@@ -6466,7 +6466,7 @@ Window {
                     visible: win.settingsGroup === "tjanster"
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Goblin AI använder gratisnivåerna hos Gemini och OpenRouter – en gratis nyckel räcker, men fler gör att Goblin AI kan byta när en tjänst har slut på gratisfrågor. Tjänsterna märkta betald (Claude, OpenAI, DeepSeek, Grok, Perplexity, Mistral) kostar per fråga och används bara om du lägger in en nyckel – då före gratistjänsterna. Tjänsterna används i den här ordningen."
+                    text: "Här lägger du in dina egna nycklar. En räcker, men med fler kan Goblin AI byta när en tjänst har slut på frågor. Du skapar nyckeln själv hos tjänsten, och det är deras villkor och priser som gäller. OpenRouter har gratismodeller. För Gemini kan Google kräva betalkonto inom EES, som i Sverige. Tjänsterna märkta betald (Claude, OpenAI, DeepSeek, Grok, Perplexity, Mistral) kostar per fråga och används före de andra. Tjänsterna används i den här ordningen."
                     color: "#8B98AD"
                     font.family: "IBM Plex Sans"
                     font.pixelSize: G.Type.body
@@ -6475,7 +6475,7 @@ Window {
                     visible: win.settingsGroup === "tjanster"
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Obs: på gratisnivåerna får tjänsterna oftast använda frågorna för att förbättra sina AI:er. Skriv inga lösenord eller annat hemligt."
+                    text: "Obs: utan betalkonto får tjänsterna ofta använda frågorna för att förbättra sina AI:er. Skriv inga lösenord eller annat hemligt."
                     color: "#E6ECF5"
                     font.family: "IBM Plex Sans"
                     font.pixelSize: G.Type.small

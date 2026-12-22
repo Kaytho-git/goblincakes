@@ -1384,10 +1384,11 @@ def session(keys, first=None):
 def setup():
     keys = load_keys()
     print(f"{RULE}▌{RESET} {ACCENT_BOLD}goblin ai – AI-tjänster{RESET}\n")
-    print("Gemini och OpenRouter är gratis – en nyckel räcker, men fler gör att goblin ai kan byta")
-    print("när en tjänst har slut på gratisfrågor. De märkta betald kostar per fråga och används")
-    print("bara med en egen nyckel, då före gratistjänsterna. De används i den här ordningen.")
-    muted("Obs: på gratisnivåerna får tjänsterna oftast använda frågorna för att förbättra sina AI:er –")
+    print("Här lägger du in dina egna nycklar. En räcker, men med fler kan goblin ai byta när en tjänst")
+    print("har slut på frågor. Du skapar nyckeln själv hos tjänsten, med deras villkor och priser.")
+    print("OpenRouter har gratismodeller. För Gemini kan Google kräva betalkonto inom EES, som i Sverige.")
+    print("De märkta betald kostar per fråga och används före de andra. Tjänsterna används i den här ordningen.")
+    muted("Obs: utan betalkonto får tjänsterna ofta använda frågorna för att förbättra sina AI:er –")
     muted("skriv inga lösenord eller annat hemligt i frågorna.\n")
     for p in SERVICES:
         have = bool(keys.get(p["env"]))

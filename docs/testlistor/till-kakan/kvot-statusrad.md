@@ -1,4 +1,4 @@
-# Kvoten via Claude Codes statusrad
+# Kvoten från Claude Code och Codex
 - Hjälparen finns
   kör: ls -l /usr/libexec/goblincakes-claude-statusline
   väntat: filen finns och är körbar (x i rättigheterna)
@@ -22,3 +22,8 @@
 - Kom siffran från VS Code
   kör: date +%T; stat -c '%y' ~/.cache/goblincakes/claude-rate.json
   väntat: den andra tiden är nyare än i punkten "Tid före VS Code-provet". Är den oförändrad kör tillägget inte statusraden: skriv det som FEL så att Claude vet det.
+- Codex-kvoten
+  kör: /usr/libexec/goblincakes-quota
+  väntat: tjänsten codex har source "live", minst ett fönster i windows och tomt error. Står det source "log" svarade inte Codex-programmet: skriv det som FEL. "inte inloggad i Codex" är OK bara om användaren inte använder Codex.
+- Codex-siffran stämmer
+  fråga: Starta Codex i en terminal och skriv /status. Är det samma siffror som kvotrutan visar för ChatGPT/Codex? Ja = bra. Skriv "hoppa" om du inte använder Codex.

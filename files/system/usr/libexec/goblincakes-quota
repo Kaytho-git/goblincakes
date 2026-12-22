@@ -15,20 +15,21 @@ quota widget in the top bar (org.goblincakes.quota).
   subscription's login only in their own programs. So the number is as old as the last answer in Claude Code on this
   computer – older than CLAUDE_OLD s = "stale" (when it is from), without an error. "state" says why there is none:
   "connect" (the button), "own" (the user has another status line – never overwritten), "waiting" (no answer yet).
-- Codex: the login in ~/.codex/auth.json, the same request as Codex's /status – an unofficial way that may change:
-  then "error" and the last good values are kept with "stale". If it fails, the newest session log's rate_limits
-  (~/.codex/sessions/**/*.jsonl), source "log"; a window whose reset time has passed since then shows 0 %.
-The Codex token is only sent to the service it belongs to and never printed.
+- Codex (22 Dec): the user's own Codex program is started and asked (`codex app-server`, account/rateLimits/read – the
+  way OpenAI documents: https://developers.openai.com/codex/app-server). It uses its own login; we never read it and never
+  ask OpenAI ourselves. No answer = the newest session log's rate_limits (~/.codex/sessions/**/*.jsonl), source "log"; a
+  window whose reset time has passed since then shows 0 %. Neither = "error", the last good values kept with "stale".
 """
 import fcntl
 import json
 import os
 import shlex
 import shutil
+import signal
+import subprocess
 import sys
+import threading
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 HOME = Path.home()
@@ -39,30 +40,13 @@ CLAUDE_SETTINGS = CLAUDE_HOME / "settings.json"
 CLAUDE_RATE = CACHE.with_name("claude-rate.json")
 STATUSLINE = Path(__file__).resolve().with_name("goblincakes-claude-statusline")
 CODEX_HOME = Path(os.environ.get("CODEX_HOME", HOME / ".codex"))
-TIMEOUT = 10
+CODEX_TIMEOUT = 20        # it answers in under a second plus OpenAI's own time
 LOCK = CACHE.with_suffix(".lock")
 CLAUDE_OLD = 10 * 60      # an older number says when it is from
-LOGIN_REFUSED = "inloggningen godtogs inte"
-
-
-def get_json(url, headers):
-    request = urllib.request.Request(url, headers={**headers, "User-Agent": "goblincakes-quota"})
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
-        return json.loads(answer.read().decode())
 
 
 def window(label, percent, resets):
     return {"label": label, "percent": round(float(percent or 0)), "resets": int(resets or 0)}
-
-
-def http_error(error):
-    if isinstance(error, urllib.error.HTTPError) and error.code in (401, 403):
-        return LOGIN_REFUSED
-    if isinstance(error, urllib.error.HTTPError):   # an answer came, so it is not the network
-        return f"fel {error.code} från tjänsten"
-    if isinstance(error, (urllib.error.URLError, TimeoutError, OSError)):
-        return "inget svar (nätverket?)"
-    return "svaret gick inte att läsa"
 
 
 def claude_settings():
@@ -132,6 +116,14 @@ def claude(problem=""):
     return service
 
 
+def codex_window(part, slot, minutes_key, percent_key, resets_key):
+    """OpenAI: go by the window's length, not its place – a plan may have only a weekly one, in the first place."""
+    minutes = part.get(minutes_key) or {"primary": 300, "secondary": 10080}[slot]
+    label = "5 h" if minutes <= 300 else "Månad" if minutes >= 28 * 1440 else "Vecka" if minutes >= 7 * 1440 \
+        else f"{round(minutes / 60)} h"
+    return window(label, part.get(percent_key), part.get(resets_key))
+
+
 def codex_log():
     """The newest rate_limits in Codex's session logs: (windows, plan, when) or None."""
     logs = sorted((CODEX_HOME / "sessions").glob("*/*/*/*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -151,36 +143,77 @@ def codex_log():
             if not limits or not limits.get("primary"):
                 continue
             windows = []
-            for label, key in (("5 h", "primary"), ("Vecka", "secondary")):
-                part = limits.get(key)
+            for slot in ("primary", "secondary"):
+                part = limits.get(slot)
                 if part:
-                    resets = part.get("resets_at") or 0
-                    # Reset since the log was written: nothing used in that window as far as we know
-                    windows.append(window(label, 0 if resets and resets < time.time() else part.get("used_percent"), resets))
+                    found = codex_window(part, slot, "window_minutes", "used_percent", "resets_at")
+                    if found["resets"] and found["resets"] < time.time():
+                        found["percent"] = 0   # reset since the log was written: nothing used as far as we know
+                    windows.append(found)
             return windows, limits.get("plan_type") or "", path.stat().st_mtime
     return None
 
 
+def codex_ask(program):
+    """account/rateLimits/read from the Codex program (one JSON message per line on stdin/stdout)."""
+    messages = ({"id": 0, "method": "initialize",
+                 "params": {"clientInfo": {"name": "goblincakes", "title": "GOBLINCAKES", "version": "1"}}},
+                {"method": "initialized"},
+                {"id": 1, "method": "account/rateLimits/read"})
+    with subprocess.Popen([program, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True, cwd=HOME, start_new_session=True) as process:
+        def end():   # the whole group: npm's codex is a small program that starts the real one
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        stop = threading.Timer(CODEX_TIMEOUT, end)
+        stop.start()
+        try:
+            process.stdin.write("".join(json.dumps(m) + "\n" for m in messages))
+            process.stdin.flush()   # left open: Codex ends when it is closed
+            for line in process.stdout:
+                try:
+                    answer = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(answer, dict) and answer.get("id") == 1:
+                    return answer
+        finally:
+            stop.cancel()
+            try:
+                process.stdin.close()   # = goodbye; it ends by itself and closes its files
+                process.wait(3)
+            except (OSError, subprocess.TimeoutExpired):
+                end()
+    return {}
+
+
 def codex():
     service = {"id": "codex", "name": "ChatGPT/Codex", "plan": "", "error": "", "source": "live", "windows": []}
-    try:
-        tokens = json.loads((CODEX_HOME / "auth.json").read_text())["tokens"]
-        data = get_json("https://chatgpt.com/backend-api/wham/usage",
-                        {"Authorization": "Bearer " + tokens["access_token"],
-                         "ChatGPT-Account-Id": tokens.get("account_id") or ""})
-        service["plan"] = (data.get("plan_type") or "").capitalize()
-        limits = data["rate_limit"]
-        for label, key in (("5 h", "primary_window"), ("Vecka", "secondary_window")):
-            part = limits.get(key)
-            if part:
-                service["windows"].append(window(label, part.get("used_percent"), part.get("reset_at")))
-        if service["windows"]:
-            return service
-        service["error"] = "svaret gick inte att läsa"
-    except FileNotFoundError:
+    program = shutil.which("codex") or str(HOME / ".local/bin/codex")
+    if not CODEX_HOME.is_dir():   # never used: starting it would make the folder
         service["error"] = "inte inloggad i Codex"
-    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as error:
-        service["error"] = http_error(error)
+        return service
+    try:
+        answer = codex_ask(program)
+        if "authentication required" in str((answer.get("error") or {}).get("message")):
+            service["error"] = "inte inloggad i Codex"
+        else:
+            limits = answer["result"]["rateLimits"]
+            service["plan"] = (limits.get("planType") or "").capitalize()
+            for slot in ("primary", "secondary"):
+                if limits.get(slot):
+                    service["windows"].append(
+                        codex_window(limits[slot], slot, "windowDurationMins", "usedPercent", "resetsAt"))
+            if service["windows"]:
+                return service
+            service["error"] = "Codex lämnade ingen kvot"
+    except FileNotFoundError:
+        service["error"] = "Codex-programmet hittas inte"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        service["error"] = "Codex svarade inte (nätverket, eller en gammal version?)"
+        service["windows"] = []
     found = codex_log()
     if found:
         service["windows"], plan, when = found

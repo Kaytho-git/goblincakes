@@ -140,7 +140,7 @@ Ett eget fönster som öppnas vid första inloggningen – och sedan med **Meta+
 
 ### Goblin AI
 Fråga om datorn eller vad som helst – AI:n heter **Goblin AI** (eller det namn du ger den i Inställningar → Namn) och finns i ett eget fönster (**Meta+A**), i en snabbruta (**Meta+§**) eller i terminalen (`goblin ai`, med samma utseende och /kommandon – `/app` tar samtalet till fönstret). Föreslagna kommandon körs bara när du säger ja, och AI:n kan ändra filer du bifogar.
-- **Lokalt eller i molnet:** kör AI:n på din egen dator med Ollama (inget lämnar datorn; installeras med en knapp, förslag på modeller efter ditt grafikkort, stängs av medan du spelar) och/eller gratisnivåerna hos Gemini och OpenRouter – eller dina egna nycklar till Claude, OpenAI m.fl.
+- **Lokalt eller i molnet:** kör AI:n på din egen dator med Ollama (inget lämnar datorn; installeras med en knapp, förslag på modeller efter ditt grafikkort, stängs av medan du spelar) och/eller med dina egna nycklar till Claude, OpenAI, Gemini, OpenRouter m.fl. (tjänsternas egna villkor och priser gäller).
 - **Söker på nätet** själv när du frågar om något nytt (gratis Tavily-nyckel).
 - **Rösten** (slås på i Goblin AI → Inställningar → Röst): håll **F8** och prata – även mitt i ett spel. Hon spelar musik i Spotify eller GoblinAmp ("spela Trivium"), sköter enkla kommandon, startar lagmätningen när du säger "det laggar" och tar större frågor vidare till Goblin AI. En ruta uppe till höger visar vad hon hörde och vad hon svarar, och när hon frågar "Menade du …?" lär hon sig hur du säger namnen.
 - **Läser och skapar:** PDF:er, bilder och skärmbilder; ritar bilder – även pixelart – (på datorn eller gratis via Cloudflare); sparar svar som PDF, Word eller bild.
