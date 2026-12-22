@@ -156,6 +156,9 @@ def notice_questions():
         def check(answer, _):
             failed = next((r for r in items if r.get("conclusion") == "failure"
                            and calendar_ts(r.get("updated_at")) <= (at or time.time()) + 120), None)
+            if not failed:  # none among the latest: the right answer is to say so
+                right = bool(re.search(r"hittar inget misslyckat", answer, re.I))
+                return right, False, "" if right else "sa inte att det inte finns något misslyckat bygge"
             later_ok = failed and any(r.get("conclusion") == "success" for r in items[:items.index(failed)])
             days = {(d.day, MONTHS[d.month - 1]) for d in (dt.datetime.fromtimestamp(calendar_ts(r.get("created_at")))
                                                             for r in items)}
@@ -307,8 +310,8 @@ def info_questions():
 
         def crash(answer, _):
             day = re.search(rf"\b{when.day}\s*(?:e\s+|:e\s+)?{MONTHS[when.month - 1]}", answer, re.I) or \
-                re.search(r"\bi\s*går\b" if when.date() == today - dt.timedelta(days=1) else r"\bi\s*dag\b|\bidag\b",
-                          answer, re.I) if when.date() >= today - dt.timedelta(days=1) else None
+                (when.date() >= today - dt.timedelta(days=1) and
+                 re.search(r"\bi\s*går\b" if when.date() < today else r"\bi\s*dag\b|\bidag\b", answer, re.I))
             clock = f"{when:%H:%M}" in answer
             wrong = old_dates(answer)
             right = bool(day) and clock and not wrong
