@@ -68,7 +68,6 @@ Källan: https://claude.ai/artifact/BqT4GjvtTacjAgiCnRKwqt – följ den exakt (
 - [ ] **GoblinJump** (hoppspel med musen, Godot) – planerat 27 nov, byggs vid användarens dator; två frågor obesvarade (grep "GoblinJump – planen").
 - [ ] **Engelsk version** (qsTr/gettext; 2–3 långa sessioner).
 - [ ] **Fönster-funktionen (rutorna) smidigare** – användaren 11 dec: inte så smidig som hen vill; titta på hur Hyprland gör för inspiration (grep "Fönster-funktionen smidigare").
-- [ ] **Kakan ändrar samma bild** – användaren provar först `tools/bild-andra-prov.py` vid sin dator, bygg sedan om det duger (grep "Kakan ändrar samma bild").
 
 ## Framtida idéer
 Byggs bara på begäran – grep "Framtida idéer" i anteckningarna.

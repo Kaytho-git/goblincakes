@@ -12,6 +12,8 @@ AI-tjänster → Skapa bilder). stable-diffusion.cpp with Z-Image-Turbo or FLUX.
     goblincakes-image rm <model>
     goblincakes-image uninstall [--models]
     goblincakes-image generate <out> <width> <height> [model] [--style pixelart]   the description on stdin
+    goblincakes-image generate <out> 0 0 --ref <picture>   changes that picture instead (23 Dec): the change in
+                                              English on stdin, always FLUX.2 [klein], the picture's own shape
     goblincakes-image pull-style <style>      download a style (pixelart) – generate --style fetches it itself too
 
 Nothing stays in the graphics memory: every picture is its own sd-cli run (loads the model, draws,
@@ -200,6 +202,29 @@ def pull_style(data, sid):
     except (OSError, urllib.error.URLError) as e:
         return f"stilen kunde inte hämtas ({getattr(e, 'reason', e)})"
     return ""
+
+
+EDIT_MODELS = ("flux2-klein-9b", "flux2-klein-4b")  # can start from a picture (sd-cli -r), best first
+EDIT_PIXELS = 1024 * 1024  # bigger pictures are made smaller: more doesn't fit in the graphics memory
+
+
+def prepare_ref(src, folder):
+    """The picture to change as a PNG in folder, turned the right way and at most EDIT_PIXELS, sides a multiple
+    of 16. Returns (file, width, height); ValueError when it can't be read."""
+    from PySide6.QtCore import QSize, Qt  # noqa: PLC0415 – only needed here
+    from PySide6.QtGui import QImageReader  # noqa: PLC0415
+    reader = QImageReader(str(src))
+    reader.setDecideFormatFromContent(True)
+    reader.setAutoTransform(True)  # a phone's photo lying on its side
+    image = reader.read()
+    if image.isNull():
+        raise ValueError("bilden som ska ändras gick inte att läsa")
+    k = min(1.0, (EDIT_PIXELS / (image.width() * image.height())) ** 0.5)
+    width, height = (max(64, round(x * k / 16) * 16) for x in (image.width(), image.height()))
+    dest = Path(folder) / "ref.png"
+    if not image.scaled(QSize(width, height), Qt.IgnoreAspectRatio, Qt.SmoothTransformation).save(str(dest)):
+        raise ValueError("bilden som ska ändras gick inte att förbereda")
+    return dest, width, height
 
 
 def game_running():
@@ -446,8 +471,17 @@ def cmd_generate(args):
         if style not in STYLES:
             print("okänd stil: " + style + " (" + ", ".join(STYLES) + ")", file=sys.stderr)
             return 2
+    ref = ""
+    if "--ref" in args:
+        i = args.index("--ref")
+        ref = args[i + 1] if i + 1 < len(args) else ""
+        args = args[:i] + args[i + 2:]
+        if not Path(ref).is_file() or style:
+            print("stilen går inte att använda när en bild ändras" if style else
+                  "bilden som ska ändras finns inte längre", file=sys.stderr)
+            return 1
     if len(args) < 3:
-        print("Använd: goblincakes-image generate <fil> <bredd> <höjd> [modell] [--style pixelart]  "
+        print("Använd: goblincakes-image generate <fil> <bredd> <höjd> [modell] [--style pixelart | --ref <bild>]  "
               "(beskrivningen på stdin)", file=sys.stderr)
         return 2
     out, width, height = Path(args[0]), int(args[1]), int(args[2])
@@ -465,6 +499,12 @@ def cmd_generate(args):
         print(f"stilen {STYLES[style]['name']} kräver {MODELS[mid]['name']} – hämta den under "
               "AI-tjänster → Skapa bilder", file=sys.stderr)
         return 1
+    if ref:
+        mid = next((m for m in EDIT_MODELS if model_ready(m, data)), "")
+        if not mid:
+            print("för att ändra en bild behövs FLUX.2 [klein] – hämta den under AI-tjänster → Skapa bilder",
+                  file=sys.stderr)
+            return 1
     if not model_ready(mid, data):
         mid = next((m for m in MODELS if model_ready(m, data)), "")
         if not mid:
@@ -487,11 +527,20 @@ def cmd_generate(args):
         st = STYLES[style]
         prompt = f"<lora:{Path(st['path']).stem}:{st['weight']}> {st['trigger']} {prompt}"
         extra = ["--lora-model-dir", str(style_file(data, style).parent)]
+    if ref:
+        # Private pictures: in the session's own memory folder, removed when this program ends
+        temp = tempfile.TemporaryDirectory(prefix="goblin-bild-", dir=os.environ.get("XDG_RUNTIME_DIR") or None)
+        try:
+            ref_file, width, height = prepare_ref(ref, temp.name)
+        except (ImportError, OSError, ValueError) as e:
+            print(e, file=sys.stderr)
+            return 1
+        extra = ["-r", str(ref_file)]
     cmd = [str(cli(data)), "--diffusion-model", str(diff), "--llm", str(llm), "--vae", str(vae), *extra,
            "-p", prompt, "--cfg-scale", "1.0", "--steps", str(MODELS[mid]["steps"]),
            "-W", str(width), "-H", str(height), "-s", str(int.from_bytes(os.urandom(4), "big") >> 1),
            "-o", str(out)]
-    say(f"Ritar med {MODELS[mid]['name']}" + (f" · {STYLES[style]['name']}" if style else "") + "…")
+    say(f"{'Ändrar' if ref else 'Ritar'} med {MODELS[mid]['name']}" + (f" · {STYLES[style]['name']}" if style else "") + "…")
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             env=dict(os.environ, LD_LIBRARY_PATH=str(cli(data).parent)), start_new_session=True)
     os.set_blocking(proc.stdout.fileno(), False)

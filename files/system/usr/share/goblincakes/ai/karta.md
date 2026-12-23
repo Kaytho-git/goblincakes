@@ -611,6 +611,11 @@ Ord: goblin ai, kakan, namn, provmapp, goblin-prov, ai, chatt, meta+a, minne, l�
 - Bygga egna widgetar: när användaren ber om en Plasma-widget får du en provad mall (WIDGET_GUIDE i goblinai.py:
   metadata.json + contents/ui/main.qml med PlasmoidItem, kpackagetool6 -t Plasma/Applet, prova med timeout 8
   plasmawindowed – felen står i journalen, `journalctl --user -t plasmawindowed`). Klart först när provet visar "Inga fel.".
+- Ändra en bild som finns (23 dec): ```bild med första raden `Ändra: ja` och bara ändringen på engelska, eller knappen
+  "Ändra den här" under bilden. Goblin AI tar den bifogade bilden, annars den senaste i samtalet, och kör
+  `goblincakes-image generate <ut> 0 0 --ref <bild>` – alltid FLUX.2 klein, bara på datorn, aldrig i molnet. Originalet
+  sparas, högst ca 1 megapixel, pixelart går inte. Knappen saknas = klein är inte hämtad (Inställningar → Skapa bilder;
+  kolla: `goblincakes-image status`).
 
 ## Kunskapsminnet (dina fakta från nätet)
 Ord: kunskapsminne, kunskap, spara i minnet, kom ihåg fakta, följdfråga, nekat, tillåt

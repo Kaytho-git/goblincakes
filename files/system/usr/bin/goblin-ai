@@ -3404,6 +3404,11 @@ class Backend(QObject):
     def canDraw(self):
         return goblinai.images_possible(self._keys)
 
+    @Property(bool, notify=keysChanged)
+    def canEdit(self):
+        """Ändra den här: FLUX.2 [klein] is on this computer."""
+        return bool(goblinai.edit_model())
+
     @Slot()
     def refreshImage(self):
         def work():
@@ -3448,7 +3453,28 @@ class Backend(QObject):
     def _start_images(self, index):
         for seg, part in enumerate(self._display[index]["segments"]):
             if part["type"] == "image" and part["state"] == "new":
+                if part.get("edit") and not part.get("ref"):
+                    part["ref"], error = self._edit_source(index)
+                    if error:
+                        part.update(state="error", error=error)
+                        self._update(index)
+                        self._save()
+                        continue
                 self._draw(index, seg)
+
+    def _edit_source(self, index):
+        """(picture, "") – the one "ändra den" means: the nearest before the answer, attached or drawn – or ("", why not)."""
+        for m in reversed(self._display[:index]):
+            for path in reversed(m.get("images") or []):
+                if Path(path).is_file():
+                    return path, ""
+            for part in reversed(m.get("segments") or []):
+                if (part.get("type") == "image" and part.get("state") == "done" and not part.get("report")
+                        and part.get("path") and Path(part["path"]).is_file()):
+                    if goblinai.split_style(part.get("prompt", ""))[0]:
+                        return "", "Pixelart går inte att ändra än – be om en ny bild i stället."
+                    return part["path"], ""
+        return "", "Det finns ingen bild att ändra i samtalet – bifoga en, eller be om en ny."
 
     def _draw(self, index, seg):
         """Draws a picture card in a thread; the card follows along (and is saved when done, also when
@@ -3464,7 +3490,8 @@ class Backend(QObject):
             self._update(index)
             self._save()
             return
-        part.update(state="waiting", progress="Väntar på bilden före…" if self._image_lock.locked() else "Ritar bilden…",
+        doing = "Ändrar bilden…" if part.get("ref") else "Ritar bilden…"
+        part.update(state="waiting", progress="Väntar på bilden före…" if self._image_lock.locked() else doing,
                     fraction=-1.0, error="")
         self._image_jobs[(conv, index, seg)] = part
         self._update(index)
@@ -3474,7 +3501,7 @@ class Backend(QObject):
 
         def work():
             with self._image_lock:
-                part.update(state="running", progress="Ritar bilden…")
+                part.update(state="running", progress=doing)
                 emit()
                 last = [0.0]
 
@@ -3486,7 +3513,8 @@ class Backend(QObject):
                 try:
                     path, where = goblinai.make_image(part["prompt"], part.get("format", "1:1"), self._keys,
                                                       project=project, status=lambda t: progress(t, -1.0),
-                                                      notice=self.notice.emit, progress=progress)
+                                                      notice=self.notice.emit, progress=progress,
+                                                      ref=part.get("ref", ""))
                     part.update(state="done", path=str(path), service=where, progress="", fraction=-1.0)
                 except goblinai.ServiceError as e:
                     part.update(state="error", error=str(e))
@@ -3541,17 +3569,40 @@ class Backend(QObject):
         self._save()
         self._start_images(len(self._display) - 1)
 
+    @Slot(str, str)
+    def editImage(self, text, path):
+        """Ändra den här under a picture (23 Dec): the words go straight to the picture program with that picture,
+        on this computer only. The chat gets the words, never the picture."""
+        text = text.strip()
+        if not text:
+            return
+        shown = {"role": "user", "text": text, "segments": [], "service": "", "file": "", "picture": True}
+        self._display.append(shown)
+        self.messageAdded.emit(json.dumps(shown))
+        block = f"```bild\nÄndra: ja\n{text}\n```"
+        self._api += [{"role": "user", "content": f"Ändra bilden: {text}"},
+                      {"role": "assistant", "content": block}]
+        answer = {"role": "assistant", "text": block, "service": "", "file": "",
+                  "segments": [{"type": "image", "prompt": text, "format": "1:1", "state": "new", "edit": True, "ref": path}]}
+        self._display.append(answer)
+        self.messageAdded.emit(json.dumps(answer))
+        self._save()
+        self._start_images(len(self._display) - 1)
+
     @Slot(int, int)
     def retryImage(self, index, seg):
-        if self._display[index]["segments"][seg].get("state") == "error":
-            self._draw(index, seg)
+        part = self._display[index]["segments"][seg]
+        if part.get("state") == "error":
+            part["state"] = "new"
+            self._start_images(index)  # finds the picture to change too, when there was none before
 
     @Slot(int, int)
     def anotherImage(self, index, seg):
         """One more with the same description (a new picture every time)."""
         old = self._display[index]["segments"][seg]
         answer = {"role": "assistant", "text": "", "service": "", "file": "",
-                  "segments": [{"type": "image", "prompt": old["prompt"], "format": old.get("format", "1:1"), "state": "new"}]}
+                  "segments": [{"type": "image", "prompt": old["prompt"], "format": old.get("format", "1:1"), "state": "new",
+                                **{k: old[k] for k in ("edit", "ref") if old.get(k)}}]}
         self._display.append(answer)
         self.messageAdded.emit(json.dumps(answer))
         self._start_images(len(self._display) - 1)

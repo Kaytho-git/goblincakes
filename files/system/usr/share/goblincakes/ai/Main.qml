@@ -109,6 +109,8 @@ Window {
     property var pendingSave: null // {index, seg} while the "save as" dialog is open
     property string pendingImage: "" // the picture being saved with "Spara som…"
     property bool pictureMode: false // the Skapa bild button: the words go straight to the picture
+    property string editPicture: ""  // Ändra den här (23 Dec): the picture the words change, while pictureMode is on
+    onPictureModeChanged: if (!pictureMode) editPicture = ""
 
     readonly property var examples: [
         "Rätta stavningen i en fil",
@@ -231,7 +233,9 @@ Window {
                 return;
             if (override === undefined)
                 remember(text);
-            if (backend.canDraw)
+            if (editPicture !== "")
+                backend.editImage(text, editPicture);
+            else if (backend.canDraw)
                 backend.createImage(text);
             else
                 backend.drawChatGPT(text); // only ChatGPT can draw here
@@ -4153,10 +4157,16 @@ Window {
                                                     onClicked: { win.pendingImage = segItem.s.path; saveImageDialog.open(); }
                                                 }
                                                 FlatButton { small: true; text: "Kopiera bilden"; onClicked: backend.copyImage(segItem.s.path) }
+                                                FlatButton {
+                                                    visible: !segItem.s.report && backend.canEdit && !/^\s*(stil|style)\s*:/i.test(segItem.s.prompt || "")
+                                                    small: true
+                                                    text: "Ändra den här"
+                                                    onClicked: { win.pictureMode = true; win.editPicture = segItem.s.path; input.forceActiveFocus(); }
+                                                }
                                                 FlatButton { visible: !segItem.s.report; small: true; text: "Gör en till"; onClicked: backend.anotherImage(msgItem.index, segItem.index) }
                                                 FlatButton { visible: !segItem.s.report; small: true; text: "Använd som avatar"; onClicked: backend.setAvatar(segItem.s.path) }
                                                 FlatButton { visible: !segItem.s.report; small: true; text: "Som tänkande avatar"; onClicked: backend.setAvatarThinking(segItem.s.path) }
-                                                FlatButton { visible: !segItem.s.report && backend.chatgpt; small: true; text: "Gör om i ChatGPT"; onClicked: backend.imageChatGPT(msgItem.index, segItem.index) }
+                                                FlatButton { visible: !segItem.s.report && !segItem.s.edit && backend.chatgpt; small: true; text: "Gör om i ChatGPT"; onClicked: backend.imageChatGPT(msgItem.index, segItem.index) }
                                             }
                                             Text {
                                                 visible: segItem.s.state === "error"
@@ -5038,7 +5048,7 @@ Window {
                             }
                             TextAction {
                                 chip: win.v2
-                                visible: win.pictureMode && backend.chatgpt && backend.canDraw
+                                visible: win.pictureMode && backend.chatgpt && backend.canDraw && win.editPicture === ""
                                 text: "rita i chatgpt"
                                 enabledState: input.text.trim() !== ""
                                 onClicked: win.sendChatGPT()
@@ -5060,7 +5070,7 @@ Window {
                             visible: (win.pictureMode || !backend.stoppable) && tools.childrenRect.height < 30
                                      && tools.childrenRect.width + 24 + implicitWidth <= parent.width
                             text: win.historySearch ? "↑↓ välj · enter tar · ctrl+r äldre · esc avbryter"
-                                : win.pictureMode ? (backend.canDraw ? "enter ritar" : "enter öppnar chatgpt") + " · shift+enter ny rad"
+                                : win.pictureMode ? (win.editPicture !== "" ? "enter ändrar" : backend.canDraw ? "enter ritar" : "enter öppnar chatgpt") + " · shift+enter ny rad"
                                 : "/ kommandon · ↑ tidigare · ctrl+r sök"
                             color: "#5C6880"
                             font.family: "IBM Plex Mono"
@@ -5074,6 +5084,41 @@ Window {
                         visible: !win.v2
                         antialiasing: true   // a 1-unit line at 90–94 % is < 1 px – without this it can vanish (22 Nov)
                         color: input.activeFocus || win.pictureMode ? accent.color : "#1E2A40"
+                    }
+
+                    Row {   // Ändra den här: which picture the words change
+                        visible: win.editPicture !== ""
+                        spacing: 8
+                        Image {
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: win.editPicture !== "" ? "file://" + encodeURI(win.editPicture) : ""
+                            sourceSize.height: 56
+                            height: 56
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, win.width * 0.4)
+                            elide: Text.ElideMiddle
+                            textFormat: Text.PlainText
+                            text: "Ändrar: " + win.editPicture.split("/").pop()
+                            color: "#E6ECF5"
+                            font.family: "IBM Plex Mono"
+                            font.pixelSize: G.Type.small
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "×"
+                            color: "#8B98AD"
+                            font.pixelSize: G.Type.body
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.pictureMode = false
+                            }
+                        }
                     }
 
                     Row {
@@ -5165,6 +5210,7 @@ Window {
                                 Text {
                                     visible: input.text === ""
                                     text: win.historySearch ? "sök i det du skrivit tidigare…"
+                                        : win.editPicture !== "" ? "vad ska ändras? t.ex. gör det till natt"
                                         : win.pictureMode ? "beskriv bilden – t.ex. en goblin som skjuter pilbåge i solnedgången, målning"
                                         : backend.aiName ? "skriv till " + backend.aiName + "…" : "skriv din fråga…"
                                     color: "#5C6880"

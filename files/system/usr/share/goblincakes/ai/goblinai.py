@@ -7882,7 +7882,7 @@ def system_prompt():
     text += self_prompt()
     text += REPORT_PROMPT + SOLVED_PROMPT + DONE_PROMPT
     if images_possible(load_keys()):
-        text += IMAGE_PROMPT
+        text += IMAGE_PROMPT.replace("{edit}", EDIT_PROMPT if edit_model() else NO_EDIT_PROMPT)
     return text
 
 
@@ -8021,7 +8021,8 @@ def segments(text):
         elif lang.lower() in ("bild", "image", "picture"):
             prompt, fmt = image_request(code)
             if prompt:
-                parts.append({"type": "image", "prompt": prompt, "format": fmt, "state": "new"})
+                parts.append({"type": "image", "prompt": prompt, "format": fmt, "state": "new",
+                              **({"edit": True} if is_edit(code) else {})})
         elif lang.lower().startswith(("fil:", "file:")):
             parts.append({"type": "file", "name": lang.split(":", 1)[1].strip(), "code": code, "state": "new"})
         else:
@@ -8175,12 +8176,26 @@ Ber användaren dig kolla online/söka hur något ser ut (en logga, en figur, en
 sök om du kan, och beskriv sedan utseendet noga i ```bild – färger, former, figurer, var allt sitter – för
 bildmodellen känner inte till namnet. Skriv inte "logo of X" och hoppas; beskriv vad den visar. 1080p, bakgrundsbild
 och skrivbordsbakgrund = Format: 16:9.
-Ska bilden ändras: skriv en ny, hel beskrivning (den förra bilden följer inte med). Ett block per bild.
+{edit} Ett block per bild.
 Vill användaren att du får en avatar/profilbild (en bild av dig själv): rita den med ```bild, Format: 1:1, ett tydligt
 porträtt eller en figur mitt i bilden mot en enkel bakgrund (den visas liten och beskärs till en fyrkant). Säg sedan
 att knappen "Använd som avatar" under bilden gör den till din avatar, och att "Gör en till" ger ett nytt förslag."""
 
 
+# How she changes a picture (23 Dec): with FLUX.2 klein on this computer the picture itself is changed (--ref)
+EDIT_PROMPT = """Ändra en bild som redan finns ("gör det till natt", "ge honom en hatt", "byt bakgrund" – din förra bild eller en
+bild användaren bifogat): skriv Ändra: ja som första rad och sedan BARA ändringen på engelska, följd av vad som ska vara
+kvar – beskriv inte om hela bilden. Goblin AI skickar med bilden själv. Exempel:
+```bild
+Ändra: ja
+Make it night with a bright full moon. Keep everything else exactly the same.
+```
+Vill användaren ha något nytt eller helt annat (ett annat motiv, "gör en ny"), eller är den förra bilden pixelart: skriv
+en ny, hel beskrivning utan den raden."""
+NO_EDIT_PROMPT = """Ska bilden ändras: skriv en ny, hel beskrivning (den förra bilden följer inte med, så det blir en ny bild). Vill
+användaren ändra just samma bild: säg att det går när FLUX.2 [klein] är hämtad under Inställningar → Skapa bilder."""
+
+EDIT_LINE = re.compile(r"\s*(ändra|andra|edit)\s*:\s*(ja|yes|true)\s*\.?\s*", re.I)
 STYLE_LINE = re.compile(r"\s*(stil|style)\s*:\s*(pixel\w*|16-?bit|snes)\s*\.?\s*", re.I)
 PIXEL_CLOUD = ", 16-bit SNES-era pixel art, crisp square pixels on an even grid, limited palette, no anti-aliasing"
 
@@ -8190,6 +8205,7 @@ def image_request(code):
     "Stil: pixelart" (13 Nov) – the style stays at the start of the description as "Stil: pixelart"."""
     lines = code.strip().splitlines()
     fmt, style = "1:1", False
+    lines = [l for i, l in enumerate(lines) if i > 2 or not EDIT_LINE.fullmatch(l)]  # is_edit reads that one
     for _ in range(2):
         if not lines:
             break
@@ -8202,6 +8218,11 @@ def image_request(code):
             style, lines = True, lines[1:]
     prompt = " ".join(" ".join(lines).split())
     return ("Stil: pixelart " + prompt if style else prompt), fmt
+
+
+def is_edit(code):
+    """A ```bild block that changes a picture there already is ("Ändra: ja" among its first lines)."""
+    return any(EDIT_LINE.fullmatch(l) for l in code.strip().splitlines()[:3])
 
 
 def split_style(prompt):
@@ -8218,6 +8239,19 @@ def local_image_status():
         return {"ready": False, "model": ""}
     ready = bool(data.get("dir")) and (Path(data["dir"]) / "bin/sd-cli").is_file() and bool(data.get("files"))
     return {"ready": ready, "model": data.get("model") or next(iter(data.get("files") or {}), "")}
+
+
+def edit_model():
+    """The model that changes a picture (goblincakes-image generate --ref), or "" when none is downloaded."""
+    try:
+        data = json.loads(IMAGE_FILE.read_text())
+        files = data.get("files") or {}
+        if not (Path(data["dir"]) / "bin/sd-cli").is_file():
+            return ""
+        return next((m for m in ("flux2-klein-9b", "flux2-klein-4b")
+                     if files.get(m) and (Path(data["dir"]) / "models" / Path(files[m]).name).is_file()), "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
 
 
 def images_possible(keys):
@@ -8319,10 +8353,16 @@ def save_picture(data, folder, prompt):
     return path
 
 
-def make_image(prompt, fmt, keys, project=None, status=None, notice=None, progress=None):
-    """Draws a picture; returns (path, "where · model"). status(text), progress(text, 0–1 or -1)."""
-    activity("image", "ritar en bild")
+def make_image(prompt, fmt, keys, project=None, status=None, notice=None, progress=None, ref=""):
+    """Draws a picture; returns (path, "where · model"). status(text), progress(text, 0–1 or -1).
+    ref = a picture to change instead: only on this computer, never the cloud (the user's decision 23 Dec)."""
+    activity("image", "ändrar en bild" if ref else "ritar en bild")
     try:
+        if ref:
+            if not edit_model():
+                raise ServiceError("För att ändra en bild behövs FLUX.2 [klein] på datorn – hämta den under "
+                                   "Inställningar → Skapa bilder.")
+            return local_image(prompt, fmt, pictures_folder(project), status, progress, "", ref)
         return _make_image(prompt, fmt, keys, project, status, notice, progress)
     finally:
         activity_done()
@@ -8365,16 +8405,17 @@ EXHAUSTED_IMAGES = set()
 IMAGE_NAMES = {"cloudflare": "Cloudflare", "gemini": "Google Gemini", "openai": "OpenAI", "xai": "Grok"}
 
 
-def local_image(prompt, fmt, folder, status=None, progress=None, style=""):
+def local_image(prompt, fmt, folder, status=None, progress=None, style="", ref=""):
     width, height = FORMATS.get(fmt, FORMATS["1:1"])
     path = image_path(folder, prompt)
-    model = "z-image-turbo" if style == "pixelart" else local_image_status()["model"]
+    model = "z-image-turbo" if style == "pixelart" else edit_model() if ref else local_image_status()["model"]
     names = {"z-image-turbo": "Z-Image-Turbo", "flux2-klein-4b": "FLUX.2 klein 4B", "flux2-klein-9b": "FLUX.2 klein 9B"}
-    activity("image", "ritar en bild · din dator", True)
+    doing = "ändrar" if ref else "ritar"
+    activity("image", f"{doing} en bild · din dator", True)
     if status:
-        status("Ritar bilden på din dator…")
+        status(f"{doing.capitalize()} bilden på din dator…")
     proc = subprocess.Popen([IMAGE_HELPER, "generate", str(path), str(width), str(height)]
-                            + (["--style", style] if style else []),
+                            + (["--style", style] if style else []) + (["--ref", str(ref)] if ref else []),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     proc.stdin.write(prompt)
     proc.stdin.close()
@@ -8383,9 +8424,9 @@ def local_image(prompt, fmt, folder, status=None, progress=None, style=""):
         if line.startswith("@@progress "):
             try:
                 ev = json.loads(line[11:])
-                activity("image", "ritar en bild · din dator", True, round(100 * ev["completed"] / ev["total"]))
+                activity("image", f"{doing} en bild · din dator", True, round(100 * ev["completed"] / ev["total"]))
                 if progress:
-                    progress(f"Ritar på din dator – steg {ev['completed']} av {ev['total']}", ev["completed"] / ev["total"])
+                    progress(f"{doing.capitalize()} på din dator – steg {ev['completed']} av {ev['total']}", ev["completed"] / ev["total"])
             except (ValueError, KeyError, ZeroDivisionError):
                 pass
         elif line.startswith("@@ ") and progress:
@@ -8393,7 +8434,7 @@ def local_image(prompt, fmt, folder, status=None, progress=None, style=""):
     err = proc.stderr.read().strip()
     if proc.wait() != 0 or not path.is_file():
         raise ServiceError((err.splitlines() or ["bilden blev inte klar"])[-1])
-    return path, f"Din dator · {names.get(model, model)}" + (" · pixelart" if style else "")
+    return path, f"Din dator · {names.get(model, model)}" + (" · pixelart" if style else "") + (" · ändrad" if ref else "")
 
 
 def post(url, headers, body, timeout=300, raw_body=None):
