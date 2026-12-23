@@ -1611,3 +1611,16 @@ Idén från github.com/PerseusArkouda/katopsis (installeras inte: QML stöds int
 **Provat:** 814 QML/JS/skal-funktioner har rimlig slutrad, alla 390 `backend`-anrop i QML hittar en funktion i rätt program, `paverkas` i en klon med två ändringar.
 **Mätt (Sonnet 5.5, 10 frågor om koden, facit med grep):** utan karta tre omgångar 794k/730k/725k token, 42/44 rätt i den första; med karta en omgång 532k, 44/44 (utan missades anropen i `bin/goblin-ai`, filen saknar .py). Snittet −29 %, mot den lägsta omgången −27 %. Bäst på "vem använder", ingen vinst på text i fönster. Ett första försök "med karta" räknas som utan: `claude -p --setting-sources project` läste inte CLAUDE.md, så kartan användes aldrig – uppmaningen gavs sedan via `--append-system-prompt`. Ej mätt: hur ofta raden i CLAUDE.md följs i vanliga sessioner.
 **Steg 2 (som verktyg åt Kakan + MCP) struket 21 dec, användarens beslut:** 0 av 275 frågor i de sparade chattarna gällde kod, hon har redan 39 verktyg, och Claude Code får kartan via CLAUDE.md. Codex läser AGENTS.md (finns inte) – också bortvalt.
+
+## Kakan ändrar samma bild – planen (23 dec, väntar på användarens prov, inget byggt)
+**Användaren:** Kakan kan göra en jättefin bild, men nästa gång blir det en helt annan – hon kan inte fortsätta på samma bild. **Orsaken:** `IMAGE_PROMPT` i `goblinai.py` säger "skriv en ny, hel beskrivning (den förra bilden följer inte med)", och `cmd_generate` i `goblincakes-image` tar bara text och slumpar `-s`.
+
+**Lösningen:** stable-diffusion.cpp tar en referensbild (`-r`/`--ref-image`) med FLUX.2 klein 4B/9B, som redan finns i `MODELS` (sett i deras docs/models/flux2.md och docs/guides/edit.md 23 dec – ej kört på riktigt).
+
+**Användarens beslut 23 dec:** både Kakans egna bilder och bilder användaren lägger in; bara på datorn (inte molntjänsterna); provet först, bygget efteråt om det duger.
+
+**Steg 1 – provet (användaren kör vid sin dator):** `/usr/libexec/goblincakes-image pull flux2-klein-4b` (~7 GB med 12 GB grafikminne; `pull` gör den till vald modell – tillbaka: `goblincakes-image use z-image-turbo`), sedan `/usr/bin/python3 tools/bild-andra-prov.py` (väljer bild och skriver ändringen på engelska i kdialog; sparar "<namn> ändrad <tid>.png" bredvid originalet). Skriptet är bara provat mot en attrapp av sd-cli. Prova: (1) röd hatt på en av Kakans bilder, (2) fortsätt på den ändrade bilden: natt, (3) eget foto med ny bakgrund. Bedöm: är figuren sig lik, är resten kvar, sekunder. Duger inte 4B → prova 9B.
+
+**Steg 2 – bygget (först när användaren sagt kör):** `goblincakes-image generate` får ta emot en bild; Kakan får veta när hon ska ändra och när hon ska rita nytt (bara ändringen på engelska skickas); knappen "Ändra den här" under varje bild, så att man kan gå tillbaka till en äldre version. **Orörs:** nya bilder, pixelart, spelvakten; originalet sparas alltid. **Gränser:** resten blir mycket lik, inte garanterat exakt; fel kan växa efter många ändringar; pixelart osäkrast (LoRA:n hör till Z-Image-Turbo).
+
+**ComfyUI (utrett samma dag, användaren frågade):** bra men byts inte in – ingen färdig Linux-installation (Python + PyTorch), ingen spelvakt, tillägg är fri Python-kod (skadliga har förekommit). Reserv om provet inte duger, eller om användaren vill ha video, musik eller bild → 3D.
