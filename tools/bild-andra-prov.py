@@ -5,7 +5,10 @@ import os, subprocess as sp, sys, time
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from PySide6.QtGui import QImage
-B = SourceFileLoader("gbild", os.environ.get("HJ", "/usr/libexec/goblincakes-image")).load_module()
+import importlib.util as u
+sys.dont_write_bytecode = True
+l = SourceFileLoader("gbild", os.environ.get("HJ", "/usr/libexec/goblincakes-image"))
+B = u.module_from_spec(u.spec_from_loader("gbild", l)); l.exec_module(B)
 d = B.load()
 m = next((x for x in ("flux2-klein-9b", "flux2-klein-4b") if B.model_ready(x, d)), None)
 if not m: sys.exit("FLUX.2 klein är inte hämtad – hämta den först.")
