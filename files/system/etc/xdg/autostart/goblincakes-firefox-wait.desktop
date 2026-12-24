@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GOBLINCAKES Firefox
+Comment=Says that Firefox is being fetched after a new installation, and when it is ready
+Exec=/usr/libexec/goblincakes-firefox-wait
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2
+X-KDE-autostart-after=panel

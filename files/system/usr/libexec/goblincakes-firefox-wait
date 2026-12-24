@@ -1,0 +1,61 @@
+#!/usr/bin/bash
+# Firefox after a new installation (24 Dec): the dock has its launcher from the first login, but the program itself is
+# fetched in the background after the first start (BlueBuild's system-flatpak-setup) – a click did nothing and nobody
+# said why. Says that it is on its way and when it is ready. Runs at login (/etc/xdg/autostart), only until Firefox has
+# been there once: someone who removes it later hears nothing.
+# GOBLINCAKES_FF_* : only for the tests (tools/firefox-prov.sh)
+done_file=${XDG_STATE_HOME:-$HOME/.local/state}/goblincakes/firefox-klar
+desktop=${GOBLINCAKES_FF_DESKTOP:-/var/lib/flatpak/exports/share/applications/org.mozilla.firefox.desktop}
+pause=${GOBLINCAKES_FF_PAUSE:-5}
+[ -e "$done_file" ] && exit 0
+finished() { mkdir -p "${done_file%/*}" && : >"$done_file"; }
+if [ -e "$desktop" ]; then
+    finished
+    exit 0
+fi
+
+say() { notify-send --app-name=GOBLINCAKES --icon=goblincakes "$@"; }
+online() { case $(nmcli -t networking connectivity 2>/dev/null) in none | limited | portal) return 1 ;; esac; }
+# Tried and ended without Firefox: nothing more happens before the next start
+gave_up() {
+    local state="" ended=0 key value
+    while IFS='=' read -r key value; do
+        case $key in ActiveState) state=$value ;; ExecMainExitTimestampMonotonic) ended=$value ;; esac
+    done < <(systemctl show system-flatpak-setup.service -p ActiveState,ExecMainExitTimestampMonotonic 2>/dev/null)
+    [ "$state" != activating ] && [ "${ended:-0}" -gt 0 ]
+}
+offline_text() {
+    say "Firefox kan inte hämtas utan internet" "Anslut datorn till internet och starta om, så hämtas Firefox av sig själv."
+}
+
+# The network may need a moment after the login
+for _ in 1 2 3 4; do online && break; sleep "$pause"; done
+told=""
+if online; then
+    gave_up || say "Firefox hämtas" "Det tar några minuter. Du får en notis när den är klar."
+else
+    offline_text
+    told=1
+fi
+
+for ((n = 0; n < 720; n++)); do # an hour at most
+    if [ -e "$desktop" ]; then
+        finished
+        if [ "$(timeout 600 notify-send --app-name=GOBLINCAKES --icon=org.mozilla.firefox --wait \
+            --action=open=Öppna "Firefox är klar" "Du hittar den i dockan och i appmenyn.")" = open ]; then
+            exec flatpak run org.mozilla.firefox
+        fi
+        exit 0
+    fi
+    if gave_up && [ ! -e "$desktop" ]; then
+        if [ -z "$told" ]; then
+            if online; then
+                say "Firefox kunde inte hämtas" "Starta om datorn för att försöka igen, eller installera den från Discover."
+            else
+                offline_text
+            fi
+        fi
+        exit 0
+    fi
+    sleep "$pause"
+done

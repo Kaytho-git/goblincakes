@@ -1110,6 +1110,11 @@ Ord: webbläsare, chrome, firefox, brave, webapp, webbapp
   Adressraden med fokus (Ctrl+L/Ctrl+T/klick) blir en ruta 50 px ner i Goblin AI-snabbfrågans stil
   (förslagen när man skriver); Esc stänger den. Står den fel/syns inte: Firefox har bytt namn på adressradens delar.
 
+- Firefox på en ny installation: hämtas efter första starten av system-flatpak-setup.service (Flatpak, tillsammans med
+  Piper och Chromium), länken i dockan finns före programmet. Notiserna "Firefox hämtas"/"Firefox är klar":
+  /usr/libexec/goblincakes-firefox-wait (autostart, tyst när ~/.local/state/goblincakes/firefox-klar finns). Kolla:
+  `systemctl status system-flatpak-setup.service` och `flatpak list --app`. Gick det inte: starta om med internet på.
+
 ## Musinställningar (Piper och OpenMouse)
 Ord: mus, musen, dpi, musknappar, polling, openmouse, piper, ratbag, musinställningar, spelmus
 - Piper (i imagen) ställer in Logitech-möss via ratbagd (libratbag, systemtjänst). Musen syns inte → `ratbagctl list`.

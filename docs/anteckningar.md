@@ -1641,3 +1641,6 @@ Användaren bytte knapparna Ducks och Nhl Total till gemma4:12b; Nhl Total gav e
 4. `WRONG` + `read_again()` i `_ask`: "det är inte rätt", "matcher efter" → samma länkar/ESPN hämtas igen; förut söktes meningen på nätet (Allsvenskan, matchfixning). Bara när frågan före hade en länk eller var en ESPN-knapp, inte vid ämnesbyte.
 5. Hjälptexten vid knapparna: även den lokala modellen kan söka.
 *Provat 24 dec:* båda knapparna och invändningen genom `goblinai.ask` med riktiga gemma4:12b (dagens siffror, 7/14/37 s), `tools/ord-prov.py`. *Ej provat:* i fönstret (testlista `knappar-farska.md`).
+
+## Firefox-notisen på en ny installation (24 dec)
+Användaren hittade i provinstallationen: Firefox-länken i dockan finns innan Flatpaken är hämtad (`system-flatpak-setup`, 30 s efter start, låg prioritet). `libexec/goblincakes-firefox-wait` (autostart `goblincakes-firefox-wait.desktop`, bort i live-systemet i `iso/src/build.sh`): "Firefox hämtas" → "Firefox är klar" (knappen Öppna); utan internet eller misslyckad hämtning sägs det. Bara första gången (användarens val): flaggan `~/.local/state/goblincakes/firefox-klar` sätts när Firefox finns, även på befintliga datorer (då tyst). BlueBuilds engelska notis av (`notify: false`). Högst en timmes väntan. *Provat:* `tools/firefox-prov.sh` (8 fall med attrapper). *Ej provat:* riktig ny installation – nästa ISO.
