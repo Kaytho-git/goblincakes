@@ -62,6 +62,34 @@ for name, q in (("notis", RAIDER), ("knapp", BUTTON), ("lärläge", LESSON)):
 check("lärlägets fel hör inte till datorn", omraden.area([{"role": "user", "content": LESSON}]), "")
 check("en sparad knapp gäller nu", g.fresh_question("Ställningen i serien" + g.DAILY_PROMPT), True)
 
+# ── Buttons: today's date, fresh pages, an answer said to be wrong (24 Dec) ──
+check("knappens datum", str(g.date.today()) in g.daily_prompt() and egnaord.own("Ducks" + g.daily_prompt()) == "Ducks", True)
+check("tabell under fetstil får en tom rad", g.table_gaps("**X**\n| A | B |\n|---|---|\n| 1 | 2 |"),
+      "**X**\n\n| A | B |\n|---|---|\n| 1 | 2 |")
+for same in ("Text\n\n| A |\n|---|\n| 1 |", "```\nx\n| A | B |\n|---|---|\n```", "a | b\nc"):
+    check("ingen tom rad i onödan", g.table_gaps(same), same)
+check("en meny är inget innehåll", g.has_content("Hem\nNyheter\nSlå på JavaScript"), False)
+real_page, real_fetch = g.page_text, g.fetch_pages
+g.page_text = lambda url: "| Lag | GP | P |\n|---|---|---|\n" + "| Ducks | 39 | 39 |\n" * 4
+check("knappens sida läses från sajten, inte Tavily", "39" in g.fetch_pages(["https://x.se/t"], "nyckel", fresh=True)["https://x.se/t"], True)
+g.page_text, g.fetch_pages = real_page, lambda urls, key, fresh=False: dict.fromkeys(urls, "sidan nu")
+PAGE_Q = {"role": "user", "content": "Tabellen från https://x.se/t" + g.DAILY_PROMPT}
+
+
+def again(text, *between):
+    q = {"role": "user", "content": text}
+    return g.read_again([PAGE_Q, *({"role": "user", "content": b} for b in between), q], q, {})[0]
+
+
+for text in ("Det är inte rätt", "Det är inte heller rätt, du ligger flera spelade matcher efter, kolla ifrån idag",
+             "tabellen är gammal", "det stämmer inte", "Det är fel"):
+    check(f"läser om: {text}", again(text), ["https://x.se/t"])
+check("läser om: andra invändningen", again("inte rätt nu heller, det är fel", "Det är inte rätt"), ["https://x.se/t"])
+for text in ("Tack!", "Vem gör störst fel i laget?", "Vad är det för fel på datorn?", "När är nästa match?"):
+    check(f"läser inte om: {text}", again(text), [])
+check("läser inte om: annat ämne emellan", again("Det är inte rätt", "Hur kokar man ägg?"), [])
+g.fetch_pages = real_fetch
+
 # ── Lessons and known solutions ──
 def item(kind, question, lesson, **more):
     return {"id": question[:20], "kind": kind, "question": question, "lesson": lesson, "tools": [], "used": 200, **more}

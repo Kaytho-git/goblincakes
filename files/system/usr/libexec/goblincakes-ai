@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, "/usr/share/goblincakes/ai")
 sys.path.insert(1, "/usr/share/goblincakes")
-from goblinai import (DAILY_PROMPT, laga_message, after_commands, installed_apps, reported_code, FORMAT_WORDS, LOOK_UP_FIRST, ONLY_COMMANDS, SERVICES, SEARCH, ServiceError, Steps, Stopped,  # noqa: E402
+from goblinai import (daily_prompt, laga_message, after_commands, installed_apps, reported_code, FORMAT_WORDS, LOOK_UP_FIRST, ONLY_COMMANDS, SERVICES, SEARCH, ServiceError, Steps, Stopped,  # noqa: E402
                       ask as ask_services, receipt, receipt_back, chosen_model, cmd_level, file_message, forget, has_keys,
                       image_request, images_possible, is_image, last_done, last_tools, load_daily, load_keys, load_memory, load_projects,
                       make_image, make_report, model_choices, project_prompt, remember, run_in_folder, save_keys, save_solution,
@@ -773,7 +773,7 @@ def send(chat, keys, text, attachment=None, choice="", daily=False):
         question["search"] = shown["searched"] = True
         chat.search_next = False
     if daily:  # an own button: the AI is told what it is (the chat shows only the wish)
-        question["content"] += DAILY_PROMPT
+        question["content"] += daily_prompt()
         question["button"] = True
     handle(chat, keys, shown, question, choice)
 

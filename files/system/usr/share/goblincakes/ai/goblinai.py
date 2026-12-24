@@ -662,11 +662,47 @@ def read_links(messages, keys, status=None):
         return bool(teams)
     if status:
         status("Läser länkarna…")
-    pages = fetch_pages(urls, keys.get(SEARCH["env"]))
-    wish = LINK_RE.sub("", wish)
-    parts = [f"--- {url} ---\n{relevant_part(pages.get(url) or '', wish) or '(gick inte att läsa)'}" for url in urls]
-    question["content"] += ("\n\n(Sidorna i instruktionen, hämtade nu – utgå från dem:)\n" + "\n\n".join(parts))
+    question["content"] += ("\n\n(Sidorna i instruktionen, hämtade nu – utgå från dem:)\n"
+                            + pages_now(urls, LINK_RE.sub("", wish), keys))
     return True
+
+
+def pages_now(urls, wish, keys):
+    """The pages as they are right now (the site itself first), with the parts the wish is about."""
+    pages = fetch_pages(urls, keys.get(SEARCH["env"]), fresh=True)
+    return "\n\n".join(f"--- {url} ---\n{relevant_part(pages.get(url) or '', wish) or '(gick inte att läsa)'}"
+                       for url in urls)
+
+
+# "Det är inte rätt", "du ligger flera matcher efter": the answer built on a page or ESPN is read again. Before,
+# the user's sentence itself was searched for – "flera spelade matcher" gave Allsvenskan and match fixing (24 Dec)
+WRONG = re.compile(r"\b(?:inte (?:heller |alls |riktigt )?(?:rätt|sant|aktuell\w*|uppdaterad\w*)|stämmer (?:inte|ej)|"
+                   r"(?:är|blev|var|blir) (?:(?:helt|också|ju|fortfarande|nog|alltså|väl) )?fel\b(?! (?:på|med|i)\b)|fel (?:siffror|tabell\w*|ställning\w*|poäng|datum)|"
+                   r"(?:gammal|gamla|gammalt|föråldra\w*|inaktuell\w*)|(?:matcher|omgångar|dagar) efter|släpar|"
+                   r"(?:kolla|läs|hämta) (?:igen|om)\b)", re.I)
+
+
+def read_again(messages, asked, keys):
+    """(what was read, text) when the user says that an answer from links or ESPN is wrong; otherwise ([], "")."""
+    said = egnaord().own(asked.get("content")).strip()
+    if len(said) > 200 or links_in(said) or not WRONG.search(said):
+        return [], ""
+    before = [m for m in messages if m["role"] == "user" and m is not asked and isinstance(m.get("content"), str)]
+    for m in reversed(before[-6:]):
+        wish = egnaord().own(m["content"])[:600]
+        urls, names = links_in(wish), LINK_RE.sub("", wish)
+        teams = ""
+        if egnaord().button(m["content"]):
+            try:
+                teams = sport_tools().sport_info(names) if sport_tools().find_teams(names) else ""
+            except Exception:  # noqa: BLE001 – ESPN doesn't answer: the pages, or the usual way
+                teams = ""
+        if urls or teams:
+            parts = ([teams] if teams else []) + ([pages_now(urls, names, keys)] if urls else [])
+            return (["ESPN"] if teams else []) + urls, "\n\n".join(parts)
+        if not WRONG.search(wish):
+            return [], ""  # another subject since then
+    return [], ""
 
 
 QUICK = threading.local()  # .on: the answer needs no thinking (a local model is told not to)
@@ -716,21 +752,43 @@ def relevant_part(text, wish, words=None):
 
 
 def page_text(url):
-    """A page's text without Tavily (no JavaScript – may be almost empty for some sites)."""
+    """A page's text without Tavily (no JavaScript – may be almost empty for some sites). Tables keep their rows."""
     from html.parser import HTMLParser
 
     class Text(HTMLParser):
-        skip, out = 0, []
+        skip, out, row, rows = 0, [], None, 0
+
+        def end_row(self):
+            cells, self.row = [" ".join(c).replace("|", "/") for c in self.row or []], None
+            if any(cells):
+                self.out.append("| " + " | ".join(cells) + " |")
+                self.rows += 1
+                if self.rows == 1:
+                    self.out.append("|" + "---|" * len(cells))
 
         def handle_starttag(self, tag, attrs):
             self.skip += tag in ("script", "style", "noscript", "svg")
+            if tag == "table":
+                if self.row:  # a table inside a cell (old layouts): the outer row is no table row
+                    self.out += [" ".join(c) for c in self.row if c]
+                self.row, self.rows = None, 0
+                self.out.append("")
+            elif tag == "tr":
+                self.end_row()  # </tr> may be left out
+                self.row = []
+            elif tag in ("td", "th") and self.row is not None:
+                self.row.append([])
 
         def handle_endtag(self, tag):
             self.skip -= tag in ("script", "style", "noscript", "svg") and self.skip > 0
+            if tag in ("tr", "table"):
+                self.end_row()
+            if tag == "table":
+                self.out.append("")
 
         def handle_data(self, data):
             if not self.skip and data.strip():
-                self.out.append(" ".join(data.split()))
+                (self.row[-1] if self.row else self.out).append(" ".join(data.split()))
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) goblincakes-ai"})
         with urllib.request.urlopen(req, timeout=30) as resp:
@@ -743,13 +801,27 @@ def page_text(url):
     return "\n".join(parser.out)
 
 
-def fetch_pages(urls, key):
-    """{url: text}: Tavily's extract with a key (pages built with JavaScript too), otherwise plain HTML."""
-    pages = {}
-    if key:
+def has_content(text):
+    """Did the page itself give something to answer from – a table with numbers, or running text? Not only a menu or
+    "turn on JavaScript"."""
+    lines = text.splitlines()
+    return (sum(ln.startswith("|") and len(re.findall(r"\d+", ln)) >= 2 for ln in lines) >= 3
+            or sum(len(ln) for ln in lines if len(ln) >= 80) >= 800)
+
+
+def fetch_pages(urls, key, fresh=False):
+    """{url: text}: Tavily's extract with a key (pages built with JavaScript too), otherwise plain HTML.
+    fresh = the site itself first, Tavily only for pages that give nothing that way: Tavily's copy of a standings
+    page was weeks old – Ducks 30 games when the page said 39 (24 Dec)."""
+    pages, direct = {}, {}
+    if fresh and key:
+        direct = {url: page_text(url) for url in urls}
+        pages = {url: text for url, text in direct.items() if has_content(text)}
+    left = [url for url in urls if url not in pages]
+    if key and left:
         try:
             req = urllib.request.Request(
-                SEARCH["url"] + "/extract", data=json.dumps({"urls": urls, "extract_depth": "advanced"}).encode(),
+                SEARCH["url"] + "/extract", data=json.dumps({"urls": left, "extract_depth": "advanced"}).encode(),
                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                          "User-Agent": "goblincakes-ai"})
             with urllib.request.urlopen(req, timeout=60) as resp:
@@ -760,7 +832,7 @@ def fetch_pages(urls, key):
             pass
     for url in urls:
         if url not in pages:
-            pages[url] = page_text(url)
+            pages[url] = direct[url] if url in direct else page_text(url)
     return pages
 
 
@@ -4150,6 +4222,26 @@ def _ask(messages, keys, status=None, notice=None, project=None, choice="", step
                          f"[Goblin AI läste länken i frågan åt dig innan du svarar – det här skrev eller klistrade "
                          f"användaren inte in]\n\n{text}\n\n[Slut på sidan]\n\nSå här svarar du med det:\n{PAGE_GUIDE.strip()}\n\n"
                          f"Användarens fråga var: \"{question}\""})
+    if not (report or typed or forced or to_mcp) and "sida" in tools and WRONG.search(said):
+        again, text = read_again(messages, asked, keys)
+        if again:
+            if status:
+                status("Hämtar igen…")
+            steps.start(f"Hämtar igen: {', '.join(again)[:80]}")
+            steps.done()
+            typed = again  # read: the user's sentence is not searched for
+            used += 1
+            sources.extend({"title": u, "url": u, "content": ""} for u in again if u != "ESPN")
+            for what in again:
+                LAST.tools.append(("sida", what))
+                LAST.done.append(("sida", what, ""))
+            messages.append({"role": "user", "content":
+                             "[Goblin AI hämtade samma källa igen, nu, eftersom användaren säger att svaret inte stämmer – "
+                             f"det här skrev användaren inte in]\n\n{text}\n\n[Slut]\n\nJämför med ditt förra svar. Skiljer "
+                             "det sig: säg kort vad som var fel och ge hela det rätta svaret härifrån. Är det samma: säg "
+                             "det rakt ut, att källan visar just det här nu – be inte om ursäkt för ett fel du inte ser, "
+                             "och hitta inte på andra siffror. Idag är det "
+                             f"{date.today().isoformat()}.\n\nAnvändaren skrev: \"{question}\""})
     if only_tools(messages) == ["wiki"] and "wiki" in tools and not LAST.tools:
         # /wiki: Goblin AI looks it up before she answers – asked once more she still answered from memory, with a
         # made-up album ("Amber Harvest", 30 Oct). She only words what to look up.
@@ -6006,6 +6098,13 @@ DAILY_MAX = 10
 DAILY_PROMPT = ("\n\n(Det här är en sparad knapp som användaren tryckt på. Ge det senaste just nu – får du lagens fakta "
                 "från ESPN eller sidornas text nedan, utgå från dem (räkna inte om något); sök annars på nätet om du kan. "
                 "Kort och överskådligt, med datum.)")
+
+
+def daily_prompt():
+    """DAILY_PROMPT with today's date last – gemma4 wrote "uppdaterat 2024-05-23" over a table (24 Dec)."""
+    days = ("måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag")
+    now = datetime.now()
+    return DAILY_PROMPT[:-1] + f" Idag är det {days[now.weekday()]} {now:%Y-%m-%d} – skriv aldrig ett annat datum som dagens.)"
 
 
 def load_daily():
@@ -7972,8 +8071,25 @@ def _linkify_plain(text):
     return LINK_PATH.sub(path_link, text)
 
 
+def table_gaps(text):
+    """An empty line before a table that has text right above it: "**Ställning**\\n| Lag | …" was shown as plain text
+    with | in it (24 Dec). Not inside a code block."""
+    out, code = [], False
+    lines = text.split("\n")
+    for n, line in enumerate(lines):
+        if line.lstrip().startswith("```"):
+            code = not code
+        elif (not code and line.lstrip().startswith("|") and n + 1 < len(lines) and out and out[-1].strip()
+              and not out[-1].lstrip().startswith("|")
+              and re.fullmatch(r"\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*", lines[n + 1]) and "|" in lines[n + 1]):
+            out.append("")
+        out.append(line)
+    return "\n".join(out)
+
+
 def segments(text):
     """An answer split into parts for the window: text, command, file (a new version of a file) and code."""
+    text = table_gaps(text)
     parts = []
     pos = 0
     for m in re.finditer(r"```([^\n`]*)\n(.*?)```", text, re.S):

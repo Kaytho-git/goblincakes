@@ -1632,3 +1632,12 @@ Idén från github.com/PerseusArkouda/katopsis (installeras inte: QML stöds int
 **Beslut 23 dec:** nya bilder ritas med Z-Image-Turbo igen; pixelart kan inte ändras (knappen dold, tydligt fel i chatten).
 
 **Provat från repot:** riktig ändring med svensk text, saknad/trasig bild, utan klein, riktiga gemma4:12b (5 av 5 rätt mellan ändra och ny), fönstret offscreen med låtsashjälpare (ingen bild, ändra, gör en till, knappen, pixelart). **Ej provat:** riktiga fönstret, bifogad bild, eget foto – testlistan `kakan-andra-bild.md`.
+
+## Egna knappar: färska sidor och invändningar (24 dec)
+Användaren bytte knapparna Ducks och Nhl Total till gemma4:12b; Nhl Total gav en veckor gammal tabell. Kakan skrev av rätt – Tavilys `/extract` gav en gammal kopia av hockeydesk.com (Ducks 30 matcher, sidan 39). Allt i `ai/goblinai.py`:
+1. `fetch_pages(…, fresh=True)` (knapparnas sidor och omläsningen, via `pages_now`): sajten själv först, Tavily bara när `has_content()` säger att sidan inte gav något (JavaScript, meny). `read_page` (verktyget sida) tar fortfarande Tavily först. `page_text` behåller tabeller som Markdown-rader.
+2. `table_gaps()` i `segments()`: tom rad före en tabell med text direkt ovanför – Qt visade den annars som text.
+3. `daily_prompt()` = DAILY_PROMPT + dagens datum (hon skrev 2024-05-23). Fönstret och `goblin ai`.
+4. `WRONG` + `read_again()` i `_ask`: "det är inte rätt", "matcher efter" → samma länkar/ESPN hämtas igen; förut söktes meningen på nätet (Allsvenskan, matchfixning). Bara när frågan före hade en länk eller var en ESPN-knapp, inte vid ämnesbyte.
+5. Hjälptexten vid knapparna: även den lokala modellen kan söka.
+*Provat 24 dec:* båda knapparna och invändningen genom `goblinai.ask` med riktiga gemma4:12b (dagens siffror, 7/14/37 s), `tools/ord-prov.py`. *Ej provat:* i fönstret (testlista `knappar-farska.md`).

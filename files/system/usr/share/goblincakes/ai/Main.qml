@@ -7995,7 +7995,7 @@ Window {
                                 width: parent.width
                                 wrapMode: Text.WordWrap
                                 text: "Knapparna ligger ovanför rutan där du skriver. Ett tryck = en ny chatt där modellen du valt får instruktionen – "
-                                      + "t.ex. Ducks: \"Senaste om Anaheim Ducks: ställning, senaste och nästa match\". Skriv länkar i instruktionen så läses de sidorna när du trycker. Välj en modell som kan söka på nätet (en tjänst i molnet med Tavily-nyckel)."
+                                      + "t.ex. Ducks: \"Senaste om Anaheim Ducks: ställning, senaste och nästa match\". Skriv länkar i instruktionen så läses de sidorna när du trycker. Alla modeller som kan använda verktyg kan söka på nätet (med Tavily-nyckel), även den lokala."
                                 color: "#8B98AD"
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.small

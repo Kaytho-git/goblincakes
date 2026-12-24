@@ -680,7 +680,7 @@ class Backend(QObject):
             self._search_next = False
             self.searchNextChanged.emit()
         if self._daily_running:  # a daily update: the AI is told what it is (the chat shows only the wish)
-            question["content"] += goblinai.DAILY_PROMPT
+            question["content"] += goblinai.daily_prompt()
             question["button"] = True  # its links and sports teams are read in the ask thread (goblinai.read_links)
         # A command outright ("pausa", "starta wow", 20 Nov): done without the AI (voicecmd.typed) – only a plain
         # written message, never /laga, /planering, /wiki, Sök, the reserve or a daily run
