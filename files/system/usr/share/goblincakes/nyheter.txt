@@ -1,3 +1,4 @@
+2026-12-29  GoblinRecorder: fuskkollen i CS2 Stats är vassare. Den mäter reaktioner rätt, ser skott som går i samma ögonblick som siktet når fienden och visar vilka dueller som är värda att titta på i demon. Fortfarande bara en misstanke, aldrig ett bevis.
 2026-12-29  Startmenyn visar rätt datum och vilken version som är vilken: "(Latest)" är den senaste och "(Backup)" den förra, om något strular. Texten blir rätt från andra starten efter uppdateringen.
 2026-12-24  Ny installation: en notis säger att Firefox hämtas och när den är klar, i stället för en länk som inte gör något de första minuterna.
 2026-12-24  Goblin AI: dina egna knappar med länkar visar dagens siffror i stället för en gammal kopia av sidan, och säger du att svaret inte stämmer läser Kakan om sidan. Tabeller visas alltid som tabeller.

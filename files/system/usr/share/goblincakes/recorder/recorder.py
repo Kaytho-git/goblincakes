@@ -1351,6 +1351,19 @@ def _team(value):
         return 0
 
 
+def cs2_view_lag(shots):
+    """{steamid: ticks} – how far back in time each player saw the others when shooting (ping + interpolation, 4–7
+    ticks), from the demo's bullet_damage: the server rewinds the enemy to render_tick (checked 29 Dec against
+    player_bullet_hit's victim_pos). Only for the cheat check: TTD and sikte are compared with Leetify as they are."""
+    lags = {}
+    for r in shots:
+        lag = _float(r.get("attack_tick_count")) + _float(r.get("attack_tick_frac")) \
+            - _float(r.get("render_tick_count")) - _float(r.get("render_tick_frac"))
+        if 0 < lag < 30:
+            lags.setdefault(_sid(r.get("attacker_steamid")), []).append(lag + SHOT_DELAY)
+    return {sid: statistics.median(xs) for sid, xs in lags.items() if len(xs) >= 3}
+
+
 def cs2_demo_load(path):
     """What we use of a demo, as plain lists (no pandas outside this function)."""
     if str(DEMO_LIB) not in sys.path:
@@ -1398,6 +1411,7 @@ def cs2_demo_load(path):
     header = p.parse_header()
     return {
         "map": header.get("map_name", ""), "server": str(header.get("server_name") or ""),
+        "lag": cs2_view_lag(rows("bullet_damage")),
         "addons": str(header.get("addons") or ""), "players": players, "start": start,
         "roundEnds": round_ends, "freeze": [{"tick": t, "players": at.get(t, {})} for t in freeze],
         "deaths": [{"tick": r["tick"], "victim": _sid(r.get("user_steamid")), "killer": _sid(r.get("attacker_steamid")),
@@ -1647,7 +1661,7 @@ WALL_GAP = 4            # ticks the crosshair may slip off and still be the same
 TRACK_TICKS = TICKRATE // 4  # … for a quarter of a second at least …
 TRACK_MOVE = 6.0        # … while he moved this many degrees across your screen (you had to follow him)
 CLEAN_BEFORE = TICKRATE // 2
-FAST_REACT_MS = 150     # people need ~200 ms or more from seeing to shooting
+FAST_REACT_MS = 200     # people need ~200 ms or more from seeing to shooting (150 until 29 Dec, with the lag left out)
 SNAP_BEFORE = 8         # ticks before a kill to look for a snap
 SNAP_DEG = 15.0         # degrees in one tick (960°/s) – on the user's demos no one went over 10 just before a hit
 # Triggerbot (22 Nov, the user suspected one): a first shot while the crosshair is on an enemy who walked into it (it moved
@@ -1655,10 +1669,23 @@ SNAP_DEG = 15.0         # degrees in one tick (960°/s) – on the user's demos 
 # A human needs ~150 ms; one who hears steps may pre-fire, so it takes many such shots (SUSPECT_TRIGGER_MIN).
 ON_MIN_DEG = 0.8
 HEAD_R, BODY_R = 5.0, 13.0          # units: what counts as "on him"
-CHEST, DUCK_CHEST = 40.0, 10.0
+CHEST_DOWN = 24.0                   # … the chest, below the head
 TRIGGER_STILL_TICKS = 8
 TRIGGER_STILL_DEG = 2.0
 TRIGGER_QUICK_TICKS = 2
+# 29 Dec (the user's Mirage match 20 Dec: an enemy turned 18° onto them and fired one tick after arriving – no sign saw it):
+# the check now looks at the enemy where the shooter saw him (cs2_view_lag), a kill with the first bullet counts
+# (the victim is dead on that very tick), and shots after a turn are measured too: did it go off as the crosshair arrived?
+VIEW_LAG = 5.5          # ticks, when the demo doesn't say (too few hits)
+SHOT_DELAY = 1.1        # the demo's tick for a shot comes this much after the shooter's own
+DEAD_SLACK = 3          # ticks after his death an enemy still counts
+HEAD_FWD = 9.0          # the head leans forward of the player's middle (fitted on the demo's own head hits)
+TRAIL = 32              # ticks of everyone's positions kept
+TURN_TICKS = 15
+TURN_DEG = 3.0          # the crosshair turned at least this much towards him just before the shot
+ARRIVE_TICKS = 2        # fired on the tick it reached him or the next (16 ms)
+BODY_LINE, BODY_W = (0, 8, 16, 24, 32, 40), 8.0  # units below the head's middle; half the body's width
+DUEL_DEG, DUEL_BRAKE = 6.0, 0.6  # a duel to look at: a bigger turn, still ≥ 60 % of its top speed on arrival, and a hit
 
 
 def _deg(u, v):
@@ -1874,7 +1901,8 @@ def _seg_dist(a, b, c):
 def cs2_demo_aim(dem, raw, a, me):
     """{"ttd": ms (median), "cp": degrees (mean – 15 Nov, compared with Leetify on two Premier matches:
     the median came out ~5° for everyone, the mean is close to Leetify's level), and how many encounters each} or {}.
-    Also the cheat check's raw numbers (cs2_suspicion): wallTrack, fastReact/cleanReact, snapKills/snapChecked, aliveSec."""
+    Also the cheat check's raw numbers (cs2_suspicion): wallTrack, quickReact/cleanReact, reactMs, snapKills/snapChecked,
+    triggerQuick/triggerHeld, arriveQuick/arriveShots, duels, aliveSec – measured with cs2_view_lag."""
     official = raw["map"] and not raw["map"].startswith("workshop/")
     mesh = (cs2_map_mesh(raw["map"]) if official else None) or cs2_workshop_mesh(raw.get("addons", ""), raw["map"])
     if not mesh:
@@ -1891,10 +1919,16 @@ def cs2_demo_aim(dem, raw, a, me):
             spans.append((f["tick"], end))
     if not spans:
         return {}
-    df = p.parse_ticks(["X", "Y", "Z", "pitch", "yaw", "duck_amount", "is_alive", "team_num"],
-                       ticks=[t for s, e in spans for t in range(s, e + 1)])
-    df = df.sort_values("tick")
-    cols = {c: df[c].tolist() for c in ("tick", "steamid", "X", "Y", "Z", "pitch", "yaw", "duck_amount", "is_alive", "team_num")}
+    cols = raw.get("ticks")  # everyone's positions: read once, the same for all ten players
+    if cols is None:
+        df = p.parse_ticks(["X", "Y", "Z", "pitch", "yaw", "duck_amount", "is_alive", "team_num"],
+                           ticks=[t for s, e in spans for t in range(s, e + 1)])
+        df = df.sort_values("tick")
+        cols = {c: df[c].tolist() for c in ("tick", "X", "Y", "Z", "pitch", "yaw")}
+        cols.update(steamid=[_sid(v) for v in df["steamid"].tolist()], duck_amount=[_float(v) for v in df["duck_amount"].tolist()],
+                    is_alive=[_flag(v) for v in df["is_alive"].tolist()], team_num=[_int(v) for v in df["team_num"].tolist()])
+        del df
+        raw["ticks"] = cols
     smokes, started = [], {}
     try:
         for r in p.parse_event("smokegrenade_detonate").to_dict("records"):
@@ -1914,6 +1948,8 @@ def cs2_demo_aim(dem, raw, a, me):
     seen_at, cp, ttd, react, fight = {}, [], [], [], set()
     # the cheat check (cs2_suspicion): following hidden enemies, reactions without a shot just before, snaps at kills
     tracks, wall_ticks, clean_react, steps, alive = {}, set(), [], {}, [0]
+    lag, trail, eyes, shown_at = raw.get("lag", {}).get(me, VIEW_LAG), {}, {}, {}
+    arrive, duels = [0, 0], []  # shots after a turn: [as the crosshair arrived, all]; the ones to look at
     last_view = [None, None]  # tick, view
     # triggerbot: your first shots while on an enemy who walked into a still crosshair – how long had you been on him?
     first_shots = {f["tick"] for f in raw["fires"] if f["who"] == me and f.get("n") == 0
@@ -1927,47 +1963,82 @@ def cs2_demo_aim(dem, raw, a, me):
                     and dth["tick"] - 3 * TICKRATE <= h["tick"] <= dth["tick"]]
             my_kills.append(min(hits) if hits else dth["tick"])
 
-    def tick_done(tick, rows):
-        mine = rows.get(me)
-        if not mine or not mine[6]:
-            seen_at.clear()
-            tracks.clear()
-            on_since.clear()
-            views.clear()
-            last_view[0] = None
+    def on_screen(sid, tick):
+        """The enemy's head as you saw it on this tick (the cheat check)."""
+        t = math.floor(tick - lag)
+        r0, r1 = trail.get(t, {}).get(sid), trail.get(t + 1, {}).get(sid)
+        if not r0 or not r1 or any(v != v for v in r0[:5] + r1[:5]):
+            return None
+        k = tick - lag - t
+        x, y, z, duck = (r0[i] + k * (r1[i] - r0[i]) for i in (0, 1, 2, 5))
+        yaw = math.radians(r0[4])
+        return (x + HEAD_FWD * math.cos(yaw), y + HEAD_FWD * math.sin(yaw), z + EYE - DUCK * duck)
+
+    def off_by(tick, point):
+        """(degrees from the crosshair to a point, the distance)"""
+        eye = eyes[tick]
+        d = math.dist(eye, point) or 1.0
+        return _deg(views[tick], tuple((point[i] - eye[i]) / d for i in range(3))), d
+
+    def off_body(tick, head):
+        return min(off_by(tick, (head[0], head[1], head[2] - down))[0] for down in BODY_LINE)
+
+    def in_smoke(tick, eye, point):
+        return any(t0 <= tick <= t1 and _seg_dist(eye, point, c) < SMOKE_RADIUS for t0, t1, c in smokes)
+
+    def any_part(tick, head):
+        """Is some of him in sight (head, shoulders, hips)?"""
+        eye = eyes[tick]
+        if in_smoke(tick, eye, head):
+            return False
+        dx, dy = head[0] - eye[0], head[1] - eye[1]
+        flat = math.hypot(dx, dy) or 1.0
+        return any(vc.is_visible(eye, (head[0] - dy / flat * side, head[1] + dx / flat * side, head[2] - down))
+                   for side, down in ((0, 0), (13, 12), (-13, 12), (8, 34), (-8, 34)))
+
+    def turned_shot(tick, heads):
+        """A first shot after turning onto an enemy: did it go off as the crosshair arrived?"""
+        near = sorted((off_body(tick, head), sid) for sid, head in heads.items() if off_by(tick, head)[0] < 25)
+        sid = next((s for off, s in near if off < 12 and any_part(tick, heads[s])), None)
+        if sid is None:
             return
-        x, y, z, pitch, yaw, duck, alive_now, team = mine[:8]
-        if x != x or pitch != pitch:
+        off, d = off_by(tick, heads[sid])
+        limit = max(0.4, math.degrees(math.atan(BODY_W / d)))
+        if off_body(tick, heads[sid]) > limit:
             return
-        alive[0] += 1
-        eye = (x, y, z + EYE - DUCK * duck)
-        pr, yr = math.radians(pitch), math.radians(yaw)
-        view = (math.cos(pr) * math.cos(yr), math.cos(pr) * math.sin(yr), -math.sin(pr))
-        if last_view[0] == tick - 1:  # how far the crosshair moved since the tick before
-            steps[tick] = _deg(view, last_view[1])
-        last_view[0], last_view[1] = tick, view
-        views[tick] = view
-        views.pop(tick - TRIGGER_STILL_TICKS - 1, None)
-        now_on = set()
-        for sid, (ex, ey, ez, _p, _y, educk, ealive, eteam) in rows.items():
-            if sid == me or not ealive or eteam in (team, 0, 1) or ex != ex or ey != ey or ez != ez:
-                continue  # NaN: a player the server didn't send you (a demo you recorded yourself)
-            head = (ex, ey, ez + EYE - DUCK * educk)
-            d = math.dist(eye, head) or 1.0
-            cosang = sum(view[i] * (head[i] - eye[i]) / d for i in range(3))
-            angle = math.degrees(math.acos(max(-1.0, min(1.0, cosang))))
-            if angle <= max(ON_MIN_DEG, math.degrees(math.atan(HEAD_R / d))):
+        turn = max((off_by(t, h)[0] for t in range(tick - TURN_TICKS, tick)
+                    if t in views and (h := on_screen(sid, t))), default=off) - off
+        if turn < TURN_DEG:
+            return
+        came = next((t for t in range(tick, tick - ARRIVE_TICKS, -1)  # the tick it reached him, if just now
+                     if t - 1 in views and (h := on_screen(sid, t - 1)) and off_body(t - 1, h) > limit), None)
+        arrive[1] += 1
+        arrive[0] += came is not None
+        if came is not None and turn >= DUEL_DEG and any(tick <= t <= tick + 1 for t in my_hits.get(sid, [])):
+            top = max(steps.get(t, 0.0) for t in range(came - 10, came + 1))
+            if top and steps.get(came, 0.0) >= DUEL_BRAKE * top:
+                duels.append({"round": 1 + sum(e < tick for e in ends), "vs": raw["players"].get(sid, ""),
+                              "tick": tick, "deg": round(turn)})
+
+    def cheat_tick(tick, team, rows):
+        """The cheat check's part of a tick: every enemy where you saw him, not where the server had him."""
+        eye, view, before, heads, now_on = eyes[tick], views[tick], trail.get(tick - DEAD_SLACK, {}), {}, set()
+        for sid, row in rows.items():
+            if sid == me or row[7] in (team, 0, 1) or not (row[6] or before.get(sid, row)[6]):
+                continue
+            head = on_screen(sid, tick)
+            if head is None:
+                continue
+            heads[sid] = head
+            angle, d = off_by(tick, head)
+            if angle <= max(ON_MIN_DEG, math.degrees(math.atan(HEAD_R / d))) or (
+                    angle < 15 and off_by(tick, (head[0], head[1], head[2] - CHEST_DOWN))[0]
+                    <= max(ON_MIN_DEG, math.degrees(math.atan(BODY_R / d)))):
                 now_on.add(sid)
-            elif angle < 15:  # the body (chest height)
-                chest = (ex, ey, ez + CHEST - DUCK_CHEST * educk)
-                dc = math.dist(eye, chest) or 1.0
-                if _deg(view, tuple((chest[i] - eye[i]) / dc for i in range(3))) <= max(ON_MIN_DEG, math.degrees(math.atan(BODY_R / dc))):
-                    now_on.add(sid)
             if angle > AIM_FOV:
                 tracks.pop(sid, None)
                 continue
-            if not vc.is_visible(eye, head) or any(t0 <= tick <= t1 and _seg_dist(eye, head, c) < SMOKE_RADIUS
-                                                   for t0, t1, c in smokes):
+            if not vc.is_visible(eye, head) or in_smoke(tick, eye, head):
                 # hidden: is the crosshair following him through the wall/smoke?
                 if angle <= WALL_DEG and d >= WALL_MIN_DIST:
                     bearing = tuple((head[i] - eye[i]) / d for i in range(3))
@@ -1981,6 +2052,61 @@ def cs2_demo_aim(dem, raw, a, me):
                     tracks.pop(sid, None)
                 continue
             tracks.pop(sid, None)
+            if tick - shown_at.get(sid, -10 ** 9) > AIM_GAP:  # he came into sight: how long to your first shot?
+                i = bisect.bisect_left(my_fires, tick)
+                # clean = no shot of yours in the half second before (spraying/prefiring is not a reaction)
+                if i < len(my_fires) and my_fires[i] <= tick + TTD_WINDOW \
+                        and not (i > 0 and my_fires[i - 1] >= tick - CLEAN_BEFORE):
+                    clean_react.append((my_fires[i] - tick) * 1000 / TICKRATE)
+            shown_at[sid] = tick
+        for sid in list(on_since):
+            if sid not in now_on:
+                del on_since[sid]
+        if tick in first_shots:
+            still = views.get(tick - TRIGGER_STILL_TICKS)
+            if now_on and still is not None and _deg(still, view) < TRIGGER_STILL_DEG:  # he walked into your crosshair
+                trigger[1] += 1
+                trigger[0] += min(tick - on_since.get(sid, tick) for sid in now_on) <= TRIGGER_QUICK_TICKS
+            turned_shot(tick, heads)
+        for sid in now_on:
+            on_since.setdefault(sid, tick)
+
+    def tick_done(tick, rows):
+        trail[tick] = rows
+        trail.pop(tick - TRAIL, None)
+        mine = rows.get(me)
+        if not mine or not mine[6]:
+            seen_at.clear()
+            shown_at.clear()
+            tracks.clear()
+            on_since.clear()
+            views.clear()
+            eyes.clear()
+            last_view[0] = None
+            return
+        x, y, z, pitch, yaw, duck, alive_now, team = mine[:8]
+        if x != x or pitch != pitch:
+            return
+        alive[0] += 1
+        eye = (x, y, z + EYE - DUCK * duck)
+        pr, yr = math.radians(pitch), math.radians(yaw)
+        view = (math.cos(pr) * math.cos(yr), math.cos(pr) * math.sin(yr), -math.sin(pr))
+        if last_view[0] == tick - 1:  # how far the crosshair moved since the tick before
+            steps[tick] = _deg(view, last_view[1])
+        last_view[0], last_view[1] = tick, view
+        views[tick], eyes[tick] = view, eye
+        views.pop(tick - TRAIL, None)
+        eyes.pop(tick - TRAIL, None)
+        cheat_tick(tick, team, rows)
+        for sid, (ex, ey, ez, _p, _y, educk, ealive, eteam) in rows.items():
+            if sid == me or not ealive or eteam in (team, 0, 1) or ex != ex or ey != ey or ez != ez:
+                continue  # NaN: a player the server didn't send you (a demo you recorded yourself)
+            head = (ex, ey, ez + EYE - DUCK * educk)
+            d = math.dist(eye, head) or 1.0
+            cosang = sum(view[i] * (head[i] - eye[i]) / d for i in range(3))
+            angle = math.degrees(math.acos(max(-1.0, min(1.0, cosang))))
+            if angle > AIM_FOV or not vc.is_visible(eye, head) or in_smoke(tick, eye, head):
+                continue
             if tick - seen_at.get(sid, -10 ** 9) > AIM_GAP:  # a new encounter
                 cp.append(angle)
                 # your hit on him – in a demo you recorded yourself the other team has no names: any nameless hit
@@ -1992,21 +2118,8 @@ def cs2_demo_aim(dem, raw, a, me):
                 i = bisect.bisect_left(my_fires, tick)
                 if i < len(my_fires) and my_fires[i] <= tick + TTD_WINDOW:
                     react.append((my_fires[i] - tick) * 1000 / TICKRATE)
-                    # clean = no shot of yours in the half second before (spraying/prefiring is not a reaction)
-                    if not (i > 0 and my_fires[i - 1] >= tick - CLEAN_BEFORE):
-                        clean_react.append(react[-1])
             seen_at[sid] = tick
             fight.add(tick)
-        for sid in list(on_since):
-            if sid not in now_on:
-                del on_since[sid]
-        if tick in first_shots and now_on:
-            before = views.get(tick - TRIGGER_STILL_TICKS)
-            if before is not None and _deg(before, view) < TRIGGER_STILL_DEG:  # he walked into your crosshair
-                trigger[1] += 1
-                trigger[0] += min(tick - on_since.get(sid, tick) for sid in now_on) <= TRIGGER_QUICK_TICKS
-        for sid in now_on:
-            on_since.setdefault(sid, tick)
 
     rows, cur = {}, None
     c = cols
@@ -2016,8 +2129,8 @@ def cs2_demo_aim(dem, raw, a, me):
             if cur is not None:
                 tick_done(cur, rows)
             rows, cur = {}, t
-        rows[_sid(c["steamid"][i])] = (c["X"][i], c["Y"][i], c["Z"][i], c["pitch"][i], c["yaw"][i],
-                                       _float(c["duck_amount"][i]), _flag(c["is_alive"][i]), _int(c["team_num"][i]))
+        rows[c["steamid"][i]] = (c["X"][i], c["Y"][i], c["Z"][i], c["pitch"][i], c["yaw"][i],
+                                 c["duck_amount"][i], c["is_alive"][i], c["team_num"][i])
     if cur is not None:
         tick_done(cur, rows)
     snaps = [max((steps.get(t, 0.0) for t in range(k - SNAP_BEFORE, k + 1)), default=0.0) for k in my_kills]
@@ -2025,9 +2138,11 @@ def cs2_demo_aim(dem, raw, a, me):
             "cp": round(statistics.fmean(cp), 1) if cp else None, "cpCount": len(cp),
             "reaction": round(statistics.median(react)) if react else None, "reactionCount": len(react),
             "wallTrack": round(len(wall_ticks) / TICKRATE, 1), "aliveSec": round(alive[0] / TICKRATE),
-            "fastReact": sum(r < FAST_REACT_MS for r in clean_react), "cleanReact": len(clean_react),
+            "quickReact": sum(r < FAST_REACT_MS for r in clean_react), "cleanReact": len(clean_react),
+            "reactMs": round(statistics.median(clean_react)) if clean_react else None,
             "snapKills": sum(st >= SNAP_DEG for st in snaps), "snapChecked": len(snaps),
             "triggerQuick": trigger[0], "triggerHeld": trigger[1],
+            "arriveQuick": arrive[0], "arriveShots": arrive[1], "duels": duels,
             **cs2_demo_shots(raw, me, fight)}
 
 
@@ -2089,19 +2204,23 @@ def cs2_demo_shots(raw, me, fight=None):
 
 PLAYER_KEYS = ("kills", "deaths", "assists", "kd", "adr", "kast", "hs", "entryWon", "entryLost", "trades",
                "clutchWon", "clutches", "ttd", "cp", "reaction", "firstShot", "spray", "strafe",
-               "wallTrack", "aliveSec", "fastReact", "cleanReact", "snapKills", "snapChecked", "triggerQuick", "triggerHeld")
+               "wallTrack", "aliveSec", "quickReact", "cleanReact", "reactMs", "snapKills", "snapChecked",
+               "triggerQuick", "triggerHeld", "arriveQuick", "arriveShots", "duels")
 # When a sign counts (22 Nov, from the user's own 7 demos – 40 players with numbers: following hidden enemies 0.5–3.7 %
 # of the time alive, at most 12 % reactions under 150 ms, no jump over 10° per tick just before a first hit)
 SUSPECT_MIN_ALIVE = 120   # seconds alive before following through walls is judged
 SUSPECT_WALL = 0.045      # … this share of the time alive, and at least …
 SUSPECT_WALL_X = 2.0      # … this many times the others' median
-SUSPECT_FAST = 0.25       # reactions under FAST_REACT_MS
+SUSPECT_FAST = 0.25       # reactions under FAST_REACT_MS …
+SUSPECT_FAST_MS = 270     # … and the median at most this (29 Dec, 110 players in 11 demos: 3 of them)
 SUSPECT_FAST_MIN = 15     # … out of at least this many clean ones
 SUSPECT_SNAP = 0.2        # kills that began with a snap …
 SUSPECT_SNAP_MIN = 3      # … at least this many
 SUSPECT_TRIGGER = 0.5     # quick shots into a still crosshair (the user's Premier friends: 20–29 %) …
 SUSPECT_TRIGGER_MIN = 15  # … out of at least this many (the user's decision: enough shots, else no sign)
 SUSPECT_TRIGGER_X = 2.0   # … and this many times the others' median
+SUSPECT_ARRIVE = 0.9      # shots after a turn that went off as the crosshair arrived (others 40 %, at most 80 %) …
+SUSPECT_ARRIVE_MIN = 6    # … out of at least this many
 
 
 def _pct(x):
@@ -2116,9 +2235,10 @@ def cs2_suspicion(players):
         return p[part] / p[whole] if p.get(part) is not None and (p.get(whole) or 0) >= least else None
 
     wall = [share(p, "wallTrack", "aliveSec", SUSPECT_MIN_ALIVE) for p in players]
-    fast = [share(p, "fastReact", "cleanReact", SUSPECT_FAST_MIN) for p in players]
+    fast = [share(p, "quickReact", "cleanReact", SUSPECT_FAST_MIN) for p in players]
     snap = [share(p, "snapKills", "snapChecked", SUSPECT_SNAP_MIN) for p in players]
     trig = [share(p, "triggerQuick", "triggerHeld", SUSPECT_TRIGGER_MIN) for p in players]
+    turned = [share(p, "arriveQuick", "arriveShots", SUSPECT_ARRIVE_MIN) for p in players]
 
     def others(xs, i):
         rest = [x for j, x in enumerate(xs) if j != i and x is not None]
@@ -2131,9 +2251,10 @@ def cs2_suspicion(players):
             why.append(f"siktet följde fiender bakom väggar eller rök i {p['wallTrack']:g} s".replace(".", ",")
                        + f" ({_pct(w)} av tiden vid liv; de andra i matchen: {_pct(ow) if ow is not None else '–'})")
         f, of = fast[i], others(fast, i)
-        if f is not None and f >= SUSPECT_FAST:
-            why.append(f"{p['fastReact']} av {p['cleanReact']} reaktioner under {FAST_REACT_MS} ms – människor behöver "
-                       f"oftast 200 ms eller mer (de andra i matchen: {_pct(of) if of is not None else '–'})")
+        if f is not None and f >= SUSPECT_FAST and (p.get("reactMs") or 10 ** 9) <= SUSPECT_FAST_MS:
+            why.append(f"{p['quickReact']} av {p['cleanReact']} reaktioner under {FAST_REACT_MS} ms, hälften under "
+                       f"{p['reactMs']} ms – människor behöver oftast 200 ms eller mer (under {FAST_REACT_MS} ms för de "
+                       f"andra i matchen: {_pct(of) if of is not None else '–'})")
         sn = snap[i]
         if sn is not None and sn >= SUSPECT_SNAP and p["snapKills"] >= SUSPECT_SNAP_MIN:
             why.append(f"{p['snapKills']} av {p['snapChecked']} kills började med ett blixtsnabbt ryck rakt på fienden")
@@ -2142,11 +2263,16 @@ def cs2_suspicion(players):
             why.append(f"{p['triggerQuick']} av {p['triggerHeld']} skott kom inom 31 ms efter att fienden gick in i ett stilla "
                        f"sikte – som en triggerbot; människor behöver oftast 150 ms (de andra i matchen: "
                        f"{_pct(ot) if ot is not None else '–'})")
+        ar, oa = turned[i], others(turned, i)
+        if ar is not None and ar >= SUSPECT_ARRIVE:
+            why.append(f"{p['arriveQuick']} av {p['arriveShots']} skott efter en vridning gick i samma ögonblick som siktet "
+                       f"nådde fienden – som när ett program skjuter"
+                       + (f" (de andra i matchen: {_pct(oa)})" if oa is not None else ""))
         signs = len(why)
         through = (p.get("smokeKills") or 0) + (p.get("wallKills") or 0)
         if signs and (p.get("kills") or 0) >= 5 and through >= max(3, 0.3 * p["kills"]):
             why.append(f"{through} av {p['kills']} kills genom rök eller vägg")
-        measured = any(x is not None for x in (w, f, sn, tq))
+        measured = any(x is not None for x in (w, f, sn, tq, ar))
         p["suspect"] = ("hög" if signs >= 2 else "medel" if signs else "låg") if measured else None
         p["suspectWhy"] = why
     return players
@@ -2383,7 +2509,8 @@ def cs2_demo_recheck(meta_path):
             + (", ".join(flagged) if flagged else "ingen misstänkt" if measured else "kunde inte mätas (kartans väggar saknas)")}
 
 
-SUSPECT_KEYS = ("wallTrack", "aliveSec", "fastReact", "cleanReact", "snapKills", "snapChecked", "triggerQuick", "triggerHeld")
+SUSPECT_KEYS = ("wallTrack", "aliveSec", "quickReact", "cleanReact", "reactMs", "snapKills", "snapChecked", "triggerQuick",
+                "triggerHeld", "arriveQuick", "arriveShots", "duels")
 
 
 # ---------------------------------------------------------------- videos

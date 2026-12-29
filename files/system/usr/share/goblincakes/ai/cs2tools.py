@@ -129,9 +129,10 @@ def average_text(ms):
 
 
 CHEAT_NOTE = """Fuskkollen (GOBLINCAKES egen, ur demon) letar tecken: siktet följer fiender bakom väggar/rök, reaktioner
-under 150 ms, blixtsnabba ryck rakt på fienden före en träff, skott inom 31 ms när fienden går in i ett stilla sikte
-(triggerbot, bara med minst 15 sådana skott), kills genom rök/vägg. Varje spelare jämförs med de andra i
-samma match. "hög" = två tecken eller fler, "medel" = ett, "låg" = inget. Det är bara en misstanke, aldrig ett bevis –
+under 200 ms (minst en fjärdedel, och hälften under 270 ms), blixtsnabba ryck rakt på fienden före en träff, skott inom
+31 ms när fienden går in i ett stilla sikte (triggerbot, bara med minst 15 sådana skott), skott som går i samma ögonblick
+som siktet når fienden efter en vridning (minst 6 skott, 90 %), kills genom rök/vägg. Fienden mäts där skytten såg honom.
+"Dueller att titta på" = ryck som landade och träffade direkt; de höjer inte nivån, vanliga spelare har också någon. "hög" = två tecken eller fler, "medel" = ett, "låg" = inget. Det är bara en misstanke, aldrig ett bevis –
 säg det till användaren, och kalla ingen fuskare. Bannlysningar syns senare på Leetify/csstats.gg."""
 
 
@@ -150,12 +151,20 @@ def cheat_text(v):
                 continue
             w = f"{100 * p['wallTrack'] / p['aliveSec']:.1f} %".replace(".", ",") \
                 if p.get("wallTrack") is not None and p.get("aliveSec") else "–"
+            if "quickReact" in p:  # 29 Dec: measured where the shooter saw the enemy; older matches keep their numbers
+                fast = (f"reaktioner under 200 ms {p['quickReact']} av {p.get('cleanReact', '–')}"
+                        + (f" (hälften under {p['reactMs']} ms)" if p.get("reactMs") else "")
+                        + f" · skott i samma ögonblick som siktet nådde fienden {p.get('arriveQuick', '–')} av "
+                          f"{p.get('arriveShots', '–')} efter en vridning")
+            else:
+                fast = f"reaktioner under 150 ms {p.get('fastReact', '–')} av {p.get('cleanReact', '–')} (äldre mätning)"
             lines.append(f"- {p['name']}{' (du)' if p.get('me') else ''}: {p.get('suspect') or 'kunde inte mätas'} misstanke"
-                         f" · sikte bakom väggar {w} av tiden · reaktioner under 150 ms {p.get('fastReact', '–')} av "
-                         f"{p.get('cleanReact', '–')} · snäpp {p.get('snapKills', '–')} av {p.get('snapChecked', '–')} kills · "
+                         f" · sikte bakom väggar {w} av tiden · {fast} · snäpp {p.get('snapKills', '–')} av {p.get('snapChecked', '–')} kills · "
                          f"triggerskott (inom 31 ms in i stilla sikte) {p.get('triggerQuick', '–')} av {p.get('triggerHeld', '–')} · "
                          f"kills genom rök/vägg {(p.get('smokeKills') or 0) + (p.get('wallKills') or 0)} av {p.get('kills', '–')}"
-                         + (" – " + "; ".join(p["suspectWhy"]) if p.get("suspectWhy") else ""))
+                         + (" – " + "; ".join(p["suspectWhy"]) if p.get("suspectWhy") else "")
+                         + (" · dueller att titta på: " + ", ".join(f"mot {d['vs']} runda {d['round']} (tick {d['tick']})"
+                                                                    for d in p["duels"]) if p.get("duels") else ""))
     return "\n".join(lines)
 
 

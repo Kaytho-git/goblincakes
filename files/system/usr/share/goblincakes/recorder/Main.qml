@@ -3468,8 +3468,22 @@ Window {
                                 text: !measured ? "Fuskkoll: kunde inte göras på den här kartan (kartans väggar saknas)."
                                     : flagged.length ? "Fuskkoll: " + flagged.map(p => p.name + " (" + p.suspect + " misstanke)").join(", ")
                                                        + " – håll musen över namnet för skälen. Bara en misstanke, inget bevis."
-                                    : "Fuskkoll: ingen spelare stack ut (sikte genom väggar, reaktionstid, snäpp)."
+                                    : "Fuskkoll: ingen spelare stack ut (sikte genom väggar, reaktionstid, ryck och skott)."
                                 color: flagged.length ? "#E6ECF5" : "#8B98AD"
+                                font.family: "IBM Plex Sans"
+                                font.pixelSize: G.Type.small
+                            }
+                            // turns that landed and hit at once (recorder.cs2_demo_aim "duels") – to look at, never a sign (29 Dec)
+                            Text {
+                                readonly property var duels: [].concat(...(mrow.m.players || []).map(
+                                    p => (p.duels || []).map(d => ({ round: d.round, tick: d.tick, text: p.name + " mot " + d.vs + " (runda " + d.round + ", tick " + d.tick + ")" }))))
+                                    .sort((a, b) => a.tick - b.tick)
+                                visible: duels.length > 0
+                                width: mrow.width
+                                wrapMode: Text.WordWrap
+                                text: "Dueller att titta på i demon: " + duels.map(d => d.text).join(", ")
+                                      + ". Siktet ryckte till och träffade direkt – det händer vanliga spelare också."
+                                color: "#8B98AD"
                                 font.family: "IBM Plex Sans"
                                 font.pixelSize: G.Type.small
                             }
