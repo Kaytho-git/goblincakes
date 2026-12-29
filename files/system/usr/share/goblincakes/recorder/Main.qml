@@ -200,7 +200,7 @@ Window {
     function num(x) { return x === undefined || x === null ? "–" : String(x).replace(".", ","); }
     function pct(x) { return x === undefined || x === null ? "–" : Math.round(x) + " %"; }
     function ms(x) { return x === undefined || x === null ? "–" : Math.round(x) + " ms"; }
-    // One value per measure (15 Nov, the user): Leetify's TTD, sikte, spray and counter-strafe when the
+    // One value per measure (15 Nov, the user): Leetify's ADR, TTD, sikte, spray and counter-strafe when the
     // match is on Leetify, else ours – the same as recorder.cs2_leetify_shown (CS2 Stats, Kakan)
     function leetifyShown(s, lt) {
         const L = lt && lt.stats ? lt.stats : null;
@@ -209,7 +209,7 @@ Window {
         out.own = {};
         if (!L)
             return out;
-        for (const [ours, theirs, mul, nd] of [["ttd", "reaction_time", 1000, 0], ["cp", "preaim", 1, 1],
+        for (const [ours, theirs, mul, nd] of [["adr", "dpr", 1, 1], ["ttd", "reaction_time", 1000, 0], ["cp", "preaim", 1, 1],
                                               ["spray", "spray_accuracy", 100, 0], ["strafe", "counter_strafing_shots_good_ratio", 100, 0]]) {
             const x = L[theirs];
             if (typeof x !== "number")
@@ -528,7 +528,8 @@ Window {
             Repeater {
                 model: [["K–D–A", ds.s.kills + "–" + ds.s.deaths + "–" + ds.s.assists, "Kills, dödsfall och assist"],
                         ["K/D", win.num(ds.s.kd), "Kills per dödsfall"],
-                        ["ADR", win.num(ds.s.adr), "Skada per runda (bara skada som tog liv, inte överskott)"],
+                        ["ADR", win.num(ds.s.adr), win.fromLeetify(ds.s, "adr") ? win.leetifyTip("Skada per runda", win.num(ds.s.own.adr))
+                         : "Skada per runda (bara skada som tog liv, inte överskott)", win.fromLeetify(ds.s, "adr")],
                         ["KAST", ds.s.kast + " %", "Rundor där du fick en kill, en assist, överlevde eller blev hämnad (trade)"],
                         ["HS", ds.s.hs + " %", "Kills med huvudskott"],
                         ["ENTRY", ds.s.entryWon + "–" + ds.s.entryLost, "Rundans första kill: vunna–förlorade"],
@@ -540,15 +541,15 @@ Window {
                          + (ds.s.ttdCount || 0) + " gånger). Ungefärligt: väggar och smokes räknas, inte flashar.", win.fromLeetify(ds.s, "ttd")],
                         ["SIKTE", ds.s.cp === undefined || ds.s.cp === null ? "–" : win.num(ds.s.cp) + "°",
                          win.fromLeetify(ds.s, "cp") ? win.leetifyTip("Crosshair placement – lägre är bättre", win.num(ds.s.own.cp) + "°")
-                         : "Crosshair placement: hur långt från fiendens huvud siktet var när du kunde se honom (snitt av "
+                         : "Crosshair placement: hur mycket du flyttade siktet från att du kunde se fienden till din första träff (snitt av "
                          + (ds.s.cpCount || 0) + " gånger) – lägre är bättre. Ungefärligt: väggar och smokes räknas, inte flashar.", win.fromLeetify(ds.s, "cp")],
                         ["REAKTION", win.ms(ds.s.reaction), "Från att du kunde se fienden till ditt första skott (median av "
                          + (ds.s.reactionCount || 0) + " gånger) – lägre är bättre."],
                         ["1:A SKOTTET", win.pct(ds.s.firstShot), "Första kulan träffar – av " + (ds.s.firstShots || 0)
                          + " första skott när en fiende syntes. Egen mätning – jämför med dig själv över tid, inte med Leetify."],
                         ["SPRAY", win.pct(ds.s.spray), win.fromLeetify(ds.s, "spray") ? win.leetifyTip("Spray accuracy", win.pct(ds.s.own.spray))
-                         : "Spray accuracy: skotten i sprayer på 3+ skott som träffar, bara gevär – av "
-                         + (ds.s.sprayShots || 0) + " skott. Som Leetify räknar, men träffarna räknas lite olika – ungefärligt.", win.fromLeetify(ds.s, "spray")],
+                         : "Spray accuracy: skotten i sprayer på 3+ skott som träffar, från tredje kulan när en fiende syns, bara gevär – av "
+                         + (ds.s.sprayShots || 0) + " skott. Ungefär som Leetify räknar.", win.fromLeetify(ds.s, "spray")],
                         ["STRAFE", win.pct(ds.s.strafe), win.fromLeetify(ds.s, "strafe") ? win.leetifyTip("Counter-strafe", win.pct(ds.s.own.strafe))
                          : "Counter-strafe: gevärsskott avlossade så stilla att de var träffsäkra (under 34 % "
                          + "av vapnets fart), hukade skott räknas inte – av " + (ds.s.strafeShots || 0) + " skott. Som Leetify räknar.", win.fromLeetify(ds.s, "strafe")]]
@@ -3265,13 +3266,13 @@ Window {
                 StatTile { label: "KILLS / RUNDA"; value: win.num(parent.a.kpr); now: parent.n.kpr; before: parent.b.kpr; tip: "Kills per runda, snitt." }
                 StatTile { label: "DÖD / RUNDA"; value: win.num(parent.a.dpr); now: parent.n.dpr; before: parent.b.dpr; lowerBetter: true; tip: "Dödsfall per runda, snitt – lägre är bättre." }
                 StatTile { label: "HS"; value: parent.a.hs === null || parent.a.hs === undefined ? "–" : Math.round(parent.a.hs) + " %"; now: parent.n.hs; before: parent.b.hs; tip: "Kills med huvudskott." }
-                StatTile { label: "ADR"; value: win.num(parent.a.adr); now: parent.n.adr; before: parent.b.adr; tip: "Skada per runda, snitt (demon)." }
+                StatTile { label: "ADR"; value: win.num(parent.a.adr); now: parent.n.adr; before: parent.b.adr; leetify: !win.cs2Private; tip: win.cs2Private ? "Skada per runda, snitt (demon)." : "Skada per runda – Leetifys värde (L) per match, snitt; GOBLINCAKES egen mätning för matcher Leetify inte har." }
                 StatTile { label: "KAST"; value: parent.a.kast === null || parent.a.kast === undefined ? "–" : Math.round(parent.a.kast) + " %"; now: parent.n.kast; before: parent.b.kast; tip: "Rundor med kill, assist, överlevt eller trade (demon)." }
                 StatTile { label: "TTD"; value: parent.a.ttd ? Math.round(parent.a.ttd) + " ms" : "–"; now: parent.n.ttd; before: parent.b.ttd; lowerBetter: true; leetify: !win.cs2Private; tip: win.cs2Private ? "Time to damage (ungefärlig, GOBLINCAKES egen mätning), snitt av matchernas median (demon) – lägre är bättre." : "Time to damage – Leetifys värde (L) per match, snitt; GOBLINCAKES egen mätning för matcher Leetify inte har – lägre är bättre." }
-                StatTile { label: "SIKTE"; value: parent.a.cp ? win.num(parent.a.cp.toFixed(1)) + "°" : "–"; now: parent.n.cp; before: parent.b.cp; lowerBetter: true; leetify: !win.cs2Private; tip: win.cs2Private ? "Crosshair placement (ungefärlig, GOBLINCAKES egen mätning, demon) – lägre är bättre." : "Crosshair placement – Leetifys värde (L) per match, snitt; GOBLINCAKES egen mätning för matcher Leetify inte har – lägre är bättre." }
+                StatTile { label: "SIKTE"; value: parent.a.cp ? win.num(parent.a.cp.toFixed(1)) + "°" : "–"; now: parent.n.cp; before: parent.b.cp; lowerBetter: true; leetify: !win.cs2Private; tip: win.cs2Private ? "Crosshair placement: hur mycket du flyttar siktet från att fienden syns till din första träff (ungefärlig, GOBLINCAKES egen mätning, demon) – lägre är bättre." : "Crosshair placement – Leetifys värde (L) per match, snitt; GOBLINCAKES egen mätning för matcher Leetify inte har – lägre är bättre." }
                 StatTile { label: "REAKTION"; value: win.ms(parent.a.reaction); now: parent.n.reaction; before: parent.b.reaction; lowerBetter: true; tip: "Från att du kunde se fienden till ditt första skott (demon) – lägre är bättre." }
                 StatTile { label: "1:A SKOTTET"; value: win.pct(parent.a.firstShot); now: parent.n.firstShot; before: parent.b.firstShot; tip: "Första kulan träffar när en fiende syns (demon). Egen mätning – jämför med dig själv över tid, inte med Leetify." }
-                StatTile { label: "SPRAY"; value: win.pct(parent.a.spray); now: parent.n.spray; before: parent.b.spray; leetify: !win.cs2Private; tip: win.cs2Private ? "Spray accuracy: skotten i sprayer på 3+ skott som träffar, bara gevär (demon, som Leetify räknar, ungefärligt)." : "Spray accuracy – Leetifys värde (L) per match, snitt; GOBLINCAKES egen mätning för matcher Leetify inte har." }
+                StatTile { label: "SPRAY"; value: win.pct(parent.a.spray); now: parent.n.spray; before: parent.b.spray; leetify: !win.cs2Private; tip: win.cs2Private ? "Spray accuracy: skotten i sprayer på 3+ skott som träffar, från tredje kulan när en fiende syns, bara gevär (demon, ungefär som Leetify räknar)." : "Spray accuracy – Leetifys värde (L) per match, snitt; GOBLINCAKES egen mätning för matcher Leetify inte har." }
                 StatTile { label: "COUNTER-STRAFE"; value: win.pct(parent.a.strafe); now: parent.n.strafe; before: parent.b.strafe; leetify: !win.cs2Private; tip: win.cs2Private ? "Gevärsskott avlossade under 34 % av vapnets fart, hukade skott räknas inte (demon, som Leetify räknar)." : "Counter-strafe – Leetifys värde (L) per match, snitt; GOBLINCAKES egen mätning för matcher Leetify inte har." }
                 StatTile { label: "ENTRY / MATCH"; value: win.num(parent.p.entryWon) + "–" + win.num(parent.p.entryLost); now: parent.n.entryWon; before: parent.b.entryWon; tip: "Rundans första kill: vunna–förlorade per match (demon). Pilen: vunna." }
                 StatTile { label: "TRADES / MATCH"; value: win.num(parent.p.trades); now: parent.n.trades; before: parent.b.trades; tip: "Du hämnades en lagkamrat inom 5 s (demon)." }
@@ -3403,7 +3404,7 @@ Window {
                                 StatTile { label: "KILLS / RUNDA"; value: win.num(mrow.s.kpr); now: mrow.s.kpr; before: mrow.a.kpr; tip: "Snittet: " + win.num(mrow.a.kpr) }
                                 StatTile { label: "DÖD / RUNDA"; value: win.num(mrow.s.dpr); now: mrow.s.dpr; before: mrow.a.dpr; lowerBetter: true; tip: "Snittet: " + win.num(mrow.a.dpr) }
                                 StatTile { label: "HS"; value: win.pct(mrow.s.hs); now: mrow.s.hs; before: mrow.a.hs; tip: "Snittet: " + win.pct(mrow.a.hs) }
-                                StatTile { label: "ADR"; value: win.num(mrow.s.adr); now: mrow.s.adr; before: mrow.a.adr; tip: "Snittet: " + win.num(mrow.a.adr) }
+                                StatTile { leetify: win.fromLeetify(mrow.s, "adr"); label: "ADR"; value: win.num(mrow.s.adr); now: mrow.s.adr; before: mrow.a.adr; tip: "Snittet: " + win.num(mrow.a.adr) }
                                 StatTile { label: "KAST"; value: win.pct(mrow.s.kast); now: mrow.s.kast; before: mrow.a.kast; tip: "Snittet: " + win.pct(mrow.a.kast) }
                                 StatTile { leetify: win.fromLeetify(mrow.s, "ttd"); label: "TTD"; value: win.ms(mrow.s.ttd); now: mrow.s.ttd; before: mrow.a.ttd; lowerBetter: true; tip: "Snittet: " + win.ms(mrow.a.ttd) }
                                 StatTile { leetify: win.fromLeetify(mrow.s, "cp"); label: "SIKTE"; value: mrow.s.cp ? win.num(mrow.s.cp) + "°" : "–"; now: mrow.s.cp; before: mrow.a.cp; lowerBetter: true; tip: "Snittet: " + win.num(mrow.a.cp) + "°" }
@@ -3442,8 +3443,9 @@ Window {
                                             required property var modelData
                                             cols: teamCol.cols
                                             readonly property bool suspect: modelData.suspect === "medel" || modelData.suspect === "hög"
-                                            tip: (modelData.me ? "Du – bara dina siffror räknas i snitten" + ((modelData.leetifyKeys || []).length ? ". TTD, sikte, spray och counter-strafe är Leetifys värden (de andra nio: GOBLINCAKES egen mätning)" : "") : "")
-                                                 + (suspect ? (modelData.me ? "\n" : "") + "Fuskkollen: " + modelData.suspect + " misstanke – " + modelData.suspectWhy.join("; ") + ". Bara en misstanke, inget bevis." : "")
+                                            readonly property string source: (modelData.leetifyKeys || []).length ? "ADR, TTD, sikte, spray och counter-strafe är Leetifys värden." : ""
+                                            tip: [modelData.me ? "Du – bara dina siffror räknas i snitten." : "", source].filter(t => t).join(" ")
+                                                 + (suspect ? (modelData.me || source ? "\n" : "") + "Fuskkollen: " + modelData.suspect + " misstanke – " + modelData.suspectWhy.join("; ") + ". Bara en misstanke, inget bevis." : "")
                                             cells: [modelData.name, modelData.kills + "–" + modelData.deaths + "–" + modelData.assists,
                                                     win.num(modelData.adr), win.pct(modelData.kast), win.pct(modelData.hs),
                                                     win.ms(modelData.ttd), modelData.cp ? win.num(modelData.cp) + "°" : null,

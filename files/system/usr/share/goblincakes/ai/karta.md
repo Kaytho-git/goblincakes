@@ -688,10 +688,11 @@ Ord: goblinrecorder, recorder, inspelning, spela in, obs, film, raid, mythic, m+
   kills genom rök/vägg – jämfört med de andra i matchen. Fienden mäts där skytten såg honom (`cs2_view_lag`). `duels` =
   dueller att titta på (runda + tick), höjer inte nivån. Kartans väggar: nyaste awpy-release som har kartan. None = kartans väggar
   saknas (då inga siktessiffror heller). Läs om en gammal match: `python3.14 -I /usr/share/goblincakes/recorder/recorder.py
-  cs2-recheck <match.json>` (ändrar bara demoPlayers). Kakan: verktyget cs2 med `fusk`. Bara misstanke, aldrig bevis.
+  cs2-recheck <match.json>` (ändrar demoPlayers och dina ADR/TTD/sikte/spray). Kakan: verktyget cs2 med `fusk`. Bara misstanke, aldrig bevis.
 - Leetify: tjänsten slår upp Premier/Competitive-matcher hos Leetify (3 min–48 h efter matchen, nyckeln
-  ~/.config/goblincakes/leetify.key – visa den aldrig). Hittad = officiell i CS2 Stats + Leetifys TTD/sikte/spray/
-  counter-strafe (L i rutan); inte hittad efter 48 h = PRIVAT. För hand: `goblincakes-recorder leetify`;
+  ~/.config/goblincakes/leetify.key – visa den aldrig). Hittad = officiell i CS2 Stats + Leetifys ADR/TTD/sikte/
+  spray/counter-strafe (L i rutan), för alla tio i matchens tabell (`leetify.players`; saknas de visas GOBLINCAKES egna);
+  egna uträkningen (`cs2_demo_aim`/`cs2_demo_shots`, HIT_WINDOW) ligger nära men inte exakt. Inte hittad efter 48 h = PRIVAT. För hand: `goblincakes-recorder leetify`;
   journalen skriver "Leetify:" vid träff eller fel. Senaste anropet: ~/.cache/goblincakes/leetify.json.
 - "GoblinRecorder spelar inte in" o.d. i Goblin AI kollas av felkortet (ai/felkoll.py): påslaget, tjänsten, statusen
   (~/.cache/goblincakes/recorder-status.json: error/obsError/cs2Error/screen/logging), OBS, raid/M+/CS2 på,

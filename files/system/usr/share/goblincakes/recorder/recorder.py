@@ -1555,10 +1555,13 @@ def cs2_demo_analyse(raw, me):
         return weapons.setdefault(base, {"shots": 0, "hits": 0, "kills": 0, "hs": 0})
     for h in raw["hurts"]:
         r = round_of(h["tick"])
-        if r is None or h["attacker"] != me or not enemy(r, h["victim"]):
+        if r is None:
             continue
-        real = min(h["dmg"], health.get((r, h["victim"]), 100) if h["victim"] else h["dmg"] + h["health"], 100)
-        health[(r, h["victim"])] = h["health"]
+        left = health.get((r, h["victim"]), 100) if h["victim"] else h["dmg"] + h["health"]
+        health[(r, h["victim"])] = h["health"]  # everyone's hits (29 Dec: only yours gave 4 ADR too much – a mate's damage twice)
+        if h["attacker"] != me or not enemy(r, h["victim"]):
+            continue
+        real = min(h["dmg"], left, 100)
         dmg += real
         rounds[r]["dmg"] += real
         w = h["weapon"].removeprefix("weapon_")
@@ -1626,13 +1629,21 @@ def cs2_demo_analyse(raw, me):
 # geometry (downloaded once per map release to ~/.cache/goblincakes/awpy) says whether you
 # could see the enemy through the walls; smokes come from the demo, flashes are not counted.
 # An encounter = an enemy you can see (free line of sight, inside the screen, no smoke between)
-# after he was out of sight for a second. Placement = the angle from your crosshair to his head
-# then; time to damage = from then to your first damage on him (within 2 s).
+# after he was out of sight. What counts as seen, time to damage and placement: see HIT_WINDOW.
 AWPY_DIR = CACHE_DIR / "awpy"
 AWPY_REFRESH = 7 * 24 * 3600  # look for newer map geometry (CS2 updates the maps) this often
 AIM_FOV = 53.0  # half of CS2's ~106° wide view (16:9) – an enemy farther out is not on the screen
 AIM_GAP = TICKRATE  # out of sight this long and back = a new encounter
 TTD_WINDOW = 2 * TICKRATE
+# TTD, sikte and spray as Leetify's glossary says (29 Dec, the user: "skiljer väldigt mycket"; fitted on 11 matches, all ten
+# players, against Leetify's own numbers): an enemy is seen when any part of him is; TTD = seen → your first hit, the median;
+# sikte = how far the crosshair turned from seen to that hit, the mean; spray = below. Off by 47 ms, 1.2° and 5.7 points
+# on average (before: 88 ms, 2.7°, 11.4). REAKT., 1:A and the cheat check keep their own ways of looking.
+HIT_WINDOW = 112        # ticks from seen to the hit
+TTD_GAP, CP_GAP = 32, 8  # ticks out of sight before it counts as seeing him anew
+SIGHT_PARTS = ((13, 14), (-13, 14), (0, 30), (0, 56))  # shoulders, hips, feet: units to the side, below the head
+SPRAY_SLACK = 6         # ticks since an enemy was in sight for a spray's shot to count …
+SPRAY_FROM = 2          # … from the third bullet on
 SMOKE_RADIUS = 144.0
 EYE, DUCK = 64.0, 18.0  # eye height standing, and how much lower crouched
 # Shots (22 Oct, the user's wish): only shots in a fight count – an enemy on your screen with free
@@ -1641,7 +1652,7 @@ FIGHT_SLACK = TICKRATE // 2
 NO_SHOT_STATS = re.compile(NOT_GUNS.pattern + r"|nova|xm1014|mag7|sawedoff")  # shotguns: many pellets
 # Spray and counter-strafe as Leetify's glossary defines them (15 Nov, the user's decision – compared on two
 # Premier matches, all ten players: counter-strafe off by 3.6 points on average, was 23 with only the
-# first bullet of every gun): rifles only; a spray = 3+ shots in a row, all of its shots count;
+# first bullet of every gun): rifles only; a spray = 3+ shots in a row (which of them count: SPRAY_FROM);
 # counter-strafe = every rifle shot not crouched, good below 34 % of the top speed
 RIFLES = {"ak47", "m4a1", "m4a1_silencer", "m4a1_silencer_off", "famas", "galilar", "aug", "sg556"}
 SPRAY_MIN = 3
@@ -1944,8 +1955,13 @@ def cs2_demo_aim(dem, raw, a, me):
     for h in raw["hurts"]:
         if h["attacker"] == me and h["victim"] != me:
             my_hits.setdefault(h["victim"], []).append(h["tick"])
+    gun_hits = {}  # the same with guns only (TTD and sikte)
+    for h in raw["hurts"]:
+        if h["attacker"] == me and h["victim"] != me and not NOT_GUNS.search(h["weapon"]):
+            gun_hits.setdefault(h["victim"], []).append(h["tick"])
     my_fires = sorted(f["tick"] for f in raw["fires"] if f["who"] == me and not NO_SHOT_STATS.search(f["weapon"]))
     seen_at, cp, ttd, react, fight = {}, [], [], [], set()
+    part_at, sight, turning = {}, set(), {}  # enemy → last tick any part of him was in sight; those ticks; hit tick → views when seen
     # the cheat check (cs2_suspicion): following hidden enemies, reactions without a shot just before, snaps at kills
     tracks, wall_ticks, clean_react, steps, alive = {}, set(), [], {}, [0]
     lag, trail, eyes, shown_at = raw.get("lag", {}).get(me, VIEW_LAG), {}, {}, {}
@@ -2071,12 +2087,20 @@ def cs2_demo_aim(dem, raw, a, me):
         for sid in now_on:
             on_since.setdefault(sid, tick)
 
+    def peeks(eye, head):
+        """The head is hidden: is a shoulder, the hips or the feet in sight?"""
+        dx, dy = head[0] - eye[0], head[1] - eye[1]
+        flat = math.hypot(dx, dy) or 1.0
+        return any(vc.is_visible(eye, (head[0] - dy / flat * side, head[1] + dx / flat * side, head[2] - down))
+                   for side, down in SIGHT_PARTS)
+
     def tick_done(tick, rows):
         trail[tick] = rows
         trail.pop(tick - TRAIL, None)
         mine = rows.get(me)
         if not mine or not mine[6]:
             seen_at.clear()
+            part_at.clear()
             shown_at.clear()
             tracks.clear()
             on_since.clear()
@@ -2098,6 +2122,7 @@ def cs2_demo_aim(dem, raw, a, me):
         views.pop(tick - TRAIL, None)
         eyes.pop(tick - TRAIL, None)
         cheat_tick(tick, team, rows)
+        cp.extend(_deg(seen, view) for seen in turning.pop(tick, []))
         for sid, (ex, ey, ez, _p, _y, educk, ealive, eteam) in rows.items():
             if sid == me or not ealive or eteam in (team, 0, 1) or ex != ex or ey != ey or ez != ez:
                 continue  # NaN: a player the server didn't send you (a demo you recorded yourself)
@@ -2105,15 +2130,26 @@ def cs2_demo_aim(dem, raw, a, me):
             d = math.dist(eye, head) or 1.0
             cosang = sum(view[i] * (head[i] - eye[i]) / d for i in range(3))
             angle = math.degrees(math.acos(max(-1.0, min(1.0, cosang))))
-            if angle > AIM_FOV or not vc.is_visible(eye, head) or in_smoke(tick, eye, head):
+            if angle > AIM_FOV or in_smoke(tick, eye, head):
+                continue
+            seen = vc.is_visible(eye, head)
+            if seen or peeks(eye, head):
+                gap, part_at[sid] = tick - part_at.get(sid, -10 ** 9), tick
+                sight.add(tick)
+                if gap > CP_GAP:  # you see him: your first hit on him from here
+                    # in a demo you recorded yourself the other team has no names: any nameless hit
+                    hit = next((t for t in sorted(gun_hits.get(sid, []) + gun_hits.get("", [])) if tick <= t <= tick + HIT_WINDOW),
+                               None)
+                    if hit is not None:
+                        if hit > tick:
+                            turning.setdefault(hit, []).append(view)
+                        else:
+                            cp.append(0.0)
+                        if gap > TTD_GAP:
+                            ttd.append((hit - tick) * 1000 / TICKRATE)
+            if not seen:
                 continue
             if tick - seen_at.get(sid, -10 ** 9) > AIM_GAP:  # a new encounter
-                cp.append(angle)
-                # your hit on him – in a demo you recorded yourself the other team has no names: any nameless hit
-                hit = next((t for t in sorted(my_hits.get(sid, []) + my_hits.get("", [])) if tick <= t <= tick + TTD_WINDOW),
-                           None)
-                if hit is not None:
-                    ttd.append((hit - tick) * 1000 / TICKRATE)
                 # reaction time: seen → your first shot
                 i = bisect.bisect_left(my_fires, tick)
                 if i < len(my_fires) and my_fires[i] <= tick + TTD_WINDOW:
@@ -2143,14 +2179,15 @@ def cs2_demo_aim(dem, raw, a, me):
             "snapKills": sum(st >= SNAP_DEG for st in snaps), "snapChecked": len(snaps),
             "triggerQuick": trigger[0], "triggerHeld": trigger[1],
             "arriveQuick": arrive[0], "arriveShots": arrive[1], "duels": duels,
-            **cs2_demo_shots(raw, me, fight)}
+            **cs2_demo_shots(raw, me, fight, sight)}
 
 
-def cs2_demo_shots(raw, me, fight=None):
+def cs2_demo_shots(raw, me, fight=None, sight=None):
     """Your shots in fights: first-shot accuracy (the spray's first bullet hits, every gun but
     shotguns – our own measure), spray accuracy and counter-strafe (Leetify's definitions, see RIFLES).
     A hit = your player_hurt on the same tick with the same gun.
-    fight = ticks with an enemy in sight (cs2_demo_aim), else near one of your hits."""
+    fight = ticks with an enemy's head in sight (cs2_demo_aim), else near one of your hits; sight = with any part of
+    one in sight (the spray: from the third bullet, 29 Dec)."""
     def gun(w):
         w = str(w or "").removeprefix("weapon_")
         return SAME_GUN.get(w, w)
@@ -2167,8 +2204,23 @@ def cs2_demo_shots(raw, me, fight=None):
         i = bisect.bisect_left(hit_ticks, t - TICKRATE)
         return i < len(hit_ticks) and hit_ticks[i] <= t + TICKRATE
 
+    def spray_hits():
+        """Hit or not for each shot that counts in your rifle sprays."""
+        sprays, cur = [], []
+        for f in sorted((f for f in raw["fires"] if f["who"] == me), key=lambda f: f["tick"]):
+            if str(f["weapon"]).removeprefix("weapon_") not in RIFLES:
+                continue
+            n, t = f.get("n") or 0, f["tick"]
+            if n == 0 and cur:
+                sprays.append(cur)
+                cur = []
+            seen = any(t - k in sight for k in range(SPRAY_SLACK + 1)) if sight is not None else in_fight(t)
+            cur.append((n >= SPRAY_FROM and seen, any(x in gun_hit for x in (t, t + 1))))
+        return [hit for sp in sprays + [cur] if len(sp) >= SPRAY_MIN for counts, hit in sp if counts]
+
+    gun_hit = {t for t, guns in hits.items() if any(not NOT_GUNS.search(g) for g in guns)}
+    spray = spray_hits()
     first = [0, 0]
-    sprays, cur = [], []  # each rifle spray: hit or not per shot
     strafe = [0, 0]
     for f in sorted((f for f in raw["fires"] if f["who"] == me), key=lambda f: f["tick"]):
         name = str(f["weapon"]).removeprefix("weapon_")
@@ -2187,16 +2239,9 @@ def cs2_demo_shots(raw, me, fight=None):
             first[1] += 1
         if name not in RIFLES:
             continue
-        if n == 0 and cur:
-            sprays.append(cur)
-            cur = []
-        cur.append(hit)
         if f.get("duck", 0) < CROUCHED:
             strafe[0] += f.get("speed", 0) < STILL * MAX_SPEED.get(name, 240)
             strafe[1] += 1
-    if cur:
-        sprays.append(cur)
-    spray = [h for sp in sprays if len(sp) >= SPRAY_MIN for h in sp]
     return {"firstShot": round(100 * first[0] / first[1]) if first[1] >= 5 else None, "firstShots": first[1],
             "spray": round(100 * sum(spray) / len(spray)) if len(spray) >= 10 else None, "sprayShots": len(spray),
             "strafe": round(100 * strafe[0] / strafe[1]) if strafe[1] >= 5 else None, "strafeShots": strafe[1]}
@@ -2466,8 +2511,8 @@ def cs2_demo_run(dem, meta_path=None):
 
 
 def cs2_demo_recheck(meta_path):
-    """A match read before the cheat check (22 Nov, the user: "gör det" on the demos still on disk): its demo is read
-    again for everyone's numbers – only demoPlayers changes (your numbers, the clips and the video stay as they are).
+    """A match read before the numbers were counted another way (the cheat check 22 Nov, ADR, TTD, sikte and spray 29 Dec):
+    its demo is read again – demoPlayers, and RECHECK_KEYS of yours; the rest, the clips and the video stay as they are.
     {"match": file, "text": …} or {"error": …}."""
     if not demoparser_ok():
         return {"error": "demoparser2 saknas."}
@@ -2490,17 +2535,22 @@ def cs2_demo_recheck(meta_path):
     try:
         aim = cs2_demo_aim(dem, raw, a, me)
         mine.update({k: aim.get(k) for k in SUSPECT_KEYS})
+        a["stats"].update(aim)
     except Exception:  # noqa: BLE001 – no map geometry: the others' numbers still count
         pass
     # read when the map's walls were missing (Inferno after 19 Nov): your TTD, sikte, shots as a normal read gives them
     fill = mine.get("cp") is None and aim.get("cp") is not None
     if fill:
         mine.update(aim)
+    again = {k: a["stats"][k] for k in RECHECK_KEYS if k in a["stats"]}
+    mine.update(again)
     players = cs2_demo_players(dem, raw, me, mine)
     data = json.loads(meta_path.read_text())  # again: the service may have written meanwhile
     data["demoPlayers"] = players
-    if fill and data.get("demoStats"):
-        data["demoStats"].update(aim)
+    if data.get("demoStats"):
+        data["demoStats"].update(aim if fill else {}, **again)
+        for old, new in zip(data.get("demoRounds") or [], a["perRound"]):
+            old["dmg"] = new["dmg"]
     meta_path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
     cs2_history_add([data])
     flagged = [f"{p['name']} ({p['suspect']})" for p in players if p.get("suspect") in ("medel", "hög")]
@@ -2511,6 +2561,7 @@ def cs2_demo_recheck(meta_path):
 
 SUSPECT_KEYS = ("wallTrack", "aliveSec", "quickReact", "cleanReact", "reactMs", "snapKills", "snapChecked", "triggerQuick",
                 "triggerHeld", "arriveQuick", "arriveShots", "duels")
+RECHECK_KEYS = ("adr", "heDmg", "fireDmg", "ttd", "ttdCount", "cp", "cpCount", "spray", "sprayShots")
 
 
 # ---------------------------------------------------------------- videos
@@ -4070,7 +4121,8 @@ def cs2_history_add(metas):
         st = cs2_leetify_shown(st, v.get("leetify"))
         e["stats"] = st  # only yours – the averages
         if v.get("demoPlayers"):
-            e["players"] = [cs2_leetify_shown(p, v.get("leetify"), keep=False) if p.get("me") else p
+            others = (v.get("leetify") or {}).get("players") or {}
+            e["players"] = [cs2_leetify_shown(p, v.get("leetify") if p.get("me") else {"stats": others.get(p["name"])}, keep=False)
                             for p in v["demoPlayers"]]  # everyone, shown under the match
         key = str(int(v.get("started", 0)))
         if v.get("demoServer") or v.get("demoFile"):
@@ -4141,13 +4193,15 @@ LEETIFY_STATE = CACHE_DIR / "leetify.json"  # {"last": the last call}
 LEETIFY_STEPS = (3 * 60, 15 * 60, 3600, 3 * 3600, 12 * 3600, 24 * 3600, 48 * 3600)  # Leetify needs Valve's demo first
 LEETIFY_PAIR = 45 * 60  # finished_at vs. our start (after the warmup)
 LEETIFY_SHORT = ("leetify_rating", "reaction_time", "preaim", "spray_accuracy", "counter_strafing_shots_good_ratio",
-                 "accuracy_head", "accuracy_enemy_spotted")  # kept in the CS2 Stats history
+                 "accuracy_head", "accuracy_enemy_spotted", "dpr")  # kept in the CS2 Stats history (dpr = damage
+                                                                    # per round = our adr, not our dpr: deaths)
 
 
 # One value per measure (15 Nov, the user: ours and Leetify's side by side was too much): where the
-# match is on Leetify, its TTD, sikte, spray and counter-strafe replace ours (ours stays in "own");
-# the same in the window (Main.qml leetifyShown) and for Kakan (ai/cs2tools.py)
-LEETIFY_SHOWN = (("ttd", "reaction_time", 1000, 0), ("cp", "preaim", 1, 1),
+# match is on Leetify, its ADR, TTD, sikte, spray and counter-strafe replace ours (ours stays in "own");
+# the same in the window (Main.qml leetifyShown) and for Kakan (ai/cs2tools.py). Everyone in the match since
+# 29 Dec ("players": name → numbers, one more call per match)
+LEETIFY_SHOWN = (("adr", "dpr", 1, 1), ("ttd", "reaction_time", 1000, 0), ("cp", "preaim", 1, 1),
                  ("spray", "spray_accuracy", 100, 0), ("strafe", "counter_strafing_shots_good_ratio", 100, 0))
 
 
@@ -4176,18 +4230,41 @@ def leetify_key():
         return None
 
 
+def _leetify_get(path, key):
+    req = urllib.request.Request(LEETIFY_API + path, headers={"_leetify_key": key, "Accept": "application/json",
+                                                              "User-Agent": "GOBLINCAKES-recorder"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
 def leetify_matches(steamid):
     """Your latest Valve matches on Leetify (a list), None without a key. Raises on network errors."""
     key = leetify_key()
     if not key or not steamid:
         return None
     import urllib.parse  # noqa: PLC0415
-    req = urllib.request.Request(f"{LEETIFY_API}/v3/profile/matches?steam64_id={urllib.parse.quote(str(steamid))}",
-                                 headers={"_leetify_key": key, "Accept": "application/json",
-                                          "User-Agent": "GOBLINCAKES-recorder"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        data = json.loads(r.read())
+    data = _leetify_get(f"/v3/profile/matches?steam64_id={urllib.parse.quote(str(steamid))}", key)
     return data if isinstance(data, list) else (data.get("matches") or [])
+
+
+def leetify_players(match_id):
+    """Everyone in the match on Leetify: {name: the numbers we show} – {} when it didn't work (ours are shown then).
+    Two with the same name are left out: the demo's list has only names."""
+    key = leetify_key()
+    if not key or not match_id:
+        return {}
+    for wait in (0, 3):
+        time.sleep(wait)
+        try:
+            people = _leetify_get(f"/v2/matches/{match_id}", key).get("stats") or []
+            break
+        except (OSError, ValueError, AttributeError):  # no network, a busy service: once more
+            continue
+    else:
+        return {}
+    names = [p.get("name") for p in people]
+    return {p["name"]: {theirs: p.get(theirs) for _, theirs, _, _ in LEETIFY_SHOWN}
+            for p in people if p.get("name") and names.count(p["name"]) == 1}
 
 
 def _leetify_time(m):
@@ -4279,7 +4356,7 @@ def leetify_check(folder, now=None, force=False):
             continue
         path = Path(v["path"]).with_suffix(".json")
         data = json.loads(path.read_text())
-        data["leetify"] = leetify_entry(m, steamid) if m else {"none": True}
+        data["leetify"] = dict(leetify_entry(m, steamid), players=leetify_players(m.get("id"))) if m else {"none": True}
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
         cs2_history_add([data])
         (found if m else gone).append(v["file"])

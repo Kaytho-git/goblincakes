@@ -14,19 +14,19 @@ sys.path.insert(0, os.environ.get("GOBLINCAKES_RECORDER_SHARE", "/usr/share/gobl
 import recorder as R  # noqa: E402
 
 DEFAULT_COUNT = 10
-# Rough guide values for an ordinary matchmaking player (not Leetify's). Compared with Leetify on two
-# Premier matches 15 Nov: K/D, ADR, KAST, HS and counter-strafe (Leetify's definition) match; TTD, sikte
-# (mean) and spray land near Leetify's level; first shot is our own measure – compare over time only.
-# A match on Leetify shows Leetify's TTD, sikte, spray and counter-strafe (marked "(Leetify)")
+# Rough guide values for an ordinary matchmaking player (not Leetify's). Compared with Leetify on 11 matches, all ten
+# players (29 Dec): K/D, HS and ADR match; counter-strafe is close; TTD, sikte and spray are counted as Leetify does and
+# land near (off by 47 ms, 1.2° and 5.7 points on average); first shot is our own measure – compare over time only.
+# A match on Leetify shows Leetify's ADR, TTD, sikte, spray and counter-strafe (marked "(Leetify)")
 GUIDE = """Ungefärliga riktvärden för en vanlig matchmaking-spelare (inte exakta, bara för jämförelse).
 Värden märkta (Leetify) är Leetifys egna – samma som användaren ser på leetify.com:
 - K/D ~1,0 · ADR ~75 (80+ bra, 90+ mycket bra) · KAST ~70 % (75+ bra) · HS ~40–50 %
 - Entry: ungefär lika många vunna som förlorade är normalt
 - TTD (time to damage, GOBLINCAKES egen uppskattning) ~500–650 ms, under 450 ms snabbt
-- Sikte (crosshair placement, snitt av grader från huvudet när fienden syntes, egen uppskattning) ~8–12°, under 7° bra
+- Sikte (crosshair placement, hur många grader siktet flyttas från att fienden syns till första träffen, snitt, egen uppskattning) ~8–12°, under 7° bra
 - Reaktion (från att fienden syns till första skottet, egen uppskattning) ~400–500 ms, under 350 ms snabbt
 - Counter-strafe (gevärsskott under 34 % av farten, ej hukad, som Leetify) ~70–85 %, 85+ bra
-- Spray (skotten i sprayer på 3+ skott som träffar, bara gevär, som Leetify ungefär) ~20–35 %, 40+ bra
+- Spray (skotten i sprayer på 3+ skott som träffar, från tredje kulan när en fiende syns, bara gevär, som Leetify ungefär) ~25–45 %, 50+ bra
 - Första skottet är GOBLINCAKES egen mätning – jämför den bara med användarens egna tidigare matcher,
   inte med riktvärden eller Leetify. Ungefär ~20–35 %
 - Träffsäkerhet med gevär (AK-47/M4) ~15–25 % (allt skjutande räknas, även spray)
@@ -68,8 +68,8 @@ def match_text(v):
     s = v["demoStats"]
     t = s.get("thrown", {})
     lines = [_title(v),
-             f"K–D–A {s['kills']}–{s['deaths']}–{s['assists']} · K/D {_n(s['kd'], 2)} · ADR {_n(s['adr'], 1)} · "
-             f"KAST {s['kast']} % · HS {s['hs']} %",
+             f"K–D–A {s['kills']}–{s['deaths']}–{s['assists']} · K/D {_n(s['kd'], 2)} · ADR {_n(s['adr'], 1)}"
+             f"{' (Leetify)' if 'adr' in (s.get('leetifyKeys') or []) else ''} · KAST {s['kast']} % · HS {s['hs']} %",
              f"Entry vunna–förlorade {s['entryWon']}–{s['entryLost']} · trades {s['trades']} · blev hämnad {s['traded']} gånger · "
              f"clutchar vunna {s['clutchWon']} av {s['clutches']} · " + " ".join(f"{k} {n}" for k, n in s["multi"].items() if n),
              f"TTD {_n(s.get('ttd'))} ms{_src(s, 'ttd', s.get('ttdCount', 0), 'gånger')} · "
