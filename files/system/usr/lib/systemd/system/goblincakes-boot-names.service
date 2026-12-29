@@ -1,0 +1,25 @@
+[Unit]
+Description=GOBLINCAKES: the right date and (Latest)/(Backup) in the boot menu
+Documentation=file:///usr/libexec/goblincakes-boot-names
+ConditionPathExists=/run/ostree-booted
+# Not in the live ISO
+ConditionKernelCommandLine=!rd.live.image
+# Units stop in the opposite order: "Before" makes ExecStop run after ostree has put the update in
+# place at shutdown. The rest is the same as in ostree-finalize-staged.service.
+DefaultDependencies=no
+RequiresMountsFor=/sysroot /boot
+After=local-fs.target
+Before=ostree-finalize-staged.service final.target
+Conflicts=final.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/goblincakes-boot-names
+ExecStop=/usr/libexec/goblincakes-boot-names
+TimeoutStartSec=30
+TimeoutStopSec=30
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

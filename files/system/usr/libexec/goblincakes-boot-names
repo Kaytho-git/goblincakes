@@ -1,0 +1,114 @@
+#!/usr/bin/python3
+"""GOBLINCAKES: the right date and (Latest)/(Backup) in the boot menu (29 Dec).
+
+ostree writes the menu's files (/boot/loader/entries/*.conf) only when the kernel, the initramfs or the
+kernel arguments change. After any other update the lines start the right version but keep the old text
+("GOBLINCAKES 2026.12.17" that started 2026.12.28). This follows each line to the version it starts and
+writes that version's date in `title` – nothing else in the file is touched.
+
+The line with the highest `version` is the first in the menu and the one that starts by itself: (Latest).
+The others are (Backup). A line that can't be read for certain is left as it is.
+
+Run by goblincakes-boot-names.service at start-up and at shutdown (after ostree has put the update in place).
+  goblincakes-boot-names [--root <folder>] [--dry-run]     --root: a copy to try on
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def fields(text):
+    """The file's keys (the first of each), as {key: value}."""
+    out = {}
+    for line in text.splitlines():
+        key, _, value = line.strip().partition(" ")
+        if key and not key.startswith("#"):
+            out.setdefault(key, value.strip())
+    return out
+
+
+def date_of(root, options):
+    """The GOBLINCAKES version (2026.12.28) that a line with these kernel arguments starts, or None."""
+    found = re.search(r"(?:^|\s)ostree=/(ostree/boot\.[01]/[^\s]+)", options)
+    if not found or ".." in found[1]:
+        return None
+    try:
+        deployment = (root / "sysroot" / found[1]).resolve(strict=True)
+        version = (deployment / "usr/share/goblincakes/version").read_text().strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return version if re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", version) else None
+
+
+def open_boot(boot):
+    """New installations mount /boot read-only (fstab). Open it for this process only, as ostree does for
+    itself: in a mount namespace of its own, so the rest of the computer still sees it read-only."""
+    if not os.statvfs(boot).f_flag & os.ST_RDONLY:
+        return
+    os.unshare(os.CLONE_NEWNS)
+    subprocess.run(["mount", "--make-rprivate", "/"], check=True)
+    subprocess.run(["mount", "-o", "remount,rw", str(boot)], check=True)
+
+
+def replace(path, text):
+    """The whole new file beside the old one, then swapped in – the menu never sees half a file.
+    The temporary name doesn't end in .conf, so GRUB doesn't read it."""
+    new = path.with_name(f".{path.name}.goblincakes")
+    try:
+        with open(new, "w", encoding="utf-8") as f:
+            f.write(text)
+            os.fchmod(f.fileno(), path.stat().st_mode & 0o777)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(new, path)
+    except BaseException:
+        new.unlink(missing_ok=True)
+        raise
+    folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path("/"))
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    entries = []
+    for path in sorted((args.root / "boot/loader/entries").glob("ostree-*.conf")):
+        try:
+            text = path.read_text(encoding="utf-8")
+            keys = fields(text)
+            entries.append((int(keys["version"]), path, text, keys))
+        except (OSError, UnicodeDecodeError, KeyError, ValueError) as error:
+            # Without every line's place in the menu, "Latest" would be a guess
+            print(f"{path.name}: kan inte läsas ({error!r}) – inget ändrat", file=sys.stderr)
+            return 0
+    entries.sort(key=lambda entry: entry[0], reverse=True)
+    if len({entry[0] for entry in entries}) != len(entries):
+        print("två rader har samma plats i menyn – inget ändrat", file=sys.stderr)
+        return 0
+
+    for place, (_, path, text, keys) in enumerate(entries):
+        date = date_of(args.root, keys.get("options", ""))
+        if not date or "title" not in keys:
+            print(f"{path.name}: versionen hittas inte – raden lämnas som den är", file=sys.stderr)
+            continue
+        title = f"GOBLINCAKES {date} ({'Backup' if place else 'Latest'})"
+        if keys["title"] == title:
+            continue
+        print(f"{path.name}: {keys['title']} -> {title}")
+        if not args.dry_run:
+            open_boot(args.root / "boot")
+            replace(path, re.sub(r"(?m)^[ \t]*title[ \t].*$", f"title {title}", text, count=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -60,7 +60,7 @@ Kontroll: `grep -n 'Command:' /usr/share/plasma/plasmoids/org.goblincakes.nowpla
   (ner till 50 %, under det visas musens egen siffra). Skiljer sig siffran från G HUB/upower är det inget fel.
 
 ## Toppfältet: uppdateringspilen och uppdateringar
-Ord: uppdatering, uppdatera, update, grön pil, pilen, goblin update, automatiska uppdateringar, ny version, stäng av, rpm-ostree, flatpak
+Ord: startmenyn, grub, latest, backup, uppdatering, uppdatera, update, grön pil, pilen, goblin update, automatiska uppdateringar, ny version, stäng av, rpm-ostree, flatpak
 - Grön pil i toppfältet = något nytt (ny GOBLINCAKES-version, en som hämtas, en som väntar på omstart, Flatpaks).
   Widget: /usr/share/plasma/plasmoids/org.goblincakes.updates. Den läser ~/.cache/goblincakes/updates.json som
   /usr/libexec/goblincakes-updates check skriver (tjänsten/timern goblincakes-updates, 2,5 min efter inloggning och var 4:e timme – tills dess visar pilen förra svaret).
@@ -76,6 +76,10 @@ Ord: uppdatering, uppdatera, update, grön pil, pilen, goblin update, automatisk
   -mandb-update) byggs bara om när imagen ändrats ("Skipped due to 'exec-condition'" i journalen = rätt). Tilläggsfilerna:
   /usr/lib/systemd/{system,user}/<tjänst>.d/goblincakes-*.conf. Kolla: `systemctl list-timers`, `systemd-analyze blame`.
 - "Ny Linux-kärna X" för en hämtad version: kärnan läses ur den mapp i dess /usr/lib/modules som har vmlinuz (högsta versionen); en mapp utan vmlinuz räknas inte (bygget tar bort sådana: remove-stray-kernels.sh). Kolla: `ls /usr/lib/modules/*/vmlinuz`.
+- Startmenyn (när datorn startar): "GOBLINCAKES <datum> (Latest)" = den senaste versionen, startar av sig själv; "(Backup)" = den
+  förra. /usr/libexec/goblincakes-boot-names (tjänsten goblincakes-boot-names, vid start och avstängning) sätter texten i
+  /boot/loader/entries – ostree skriver bara om den när kärnan byts. Fel datum där = bara texten, inte versionen som startar.
+  Kolla: `grep title /boot/loader/entries/*`, `journalctl -u goblincakes-boot-names`.
 - Kolla: `rpm-ostree status` (vilken version, väntar en på omstart?), `journalctl --user -u goblincakes-updates`.
 - Notisen "GOBLINCAKES finns nu på Fedora N": goblincakes-fedora-check.service, startas efter varje uppdateringskoll. Kolla: `journalctl --user -u goblincakes-fedora-check`, `cat ~/.local/state/goblincakes/fedora-notified`.
 Kontroll: `cat ~/.cache/goblincakes/updates.json`
