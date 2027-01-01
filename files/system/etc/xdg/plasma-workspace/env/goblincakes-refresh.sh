@@ -199,6 +199,17 @@ if [ ! -e "$_gc_flag" ]; then
     fi
 fi
 
+# Ianseo starts when it is opened, no longer at login (1 Jan 2027): its containers waited for the network and
+# held up everything that starts with the desktop. Installs from before have the line in their own copies;
+# systemd has read them already at this login, so it takes effect from the next one.
+_gc_flag="$_gc_state/ianseo-on-open"
+if [ ! -e "$_gc_flag" ]; then
+    for _gc_now in "$HOME"/.config/containers/systemd/ianseo*; do
+        [ -f "$_gc_now" ] && sed -i -e '/^\[Install\]$/d' -e '/^WantedBy=default\.target$/d' "$_gc_now"
+    done
+    mkdir -p "$_gc_state" && touch "$_gc_flag"
+fi
+
 # Web apps whose icon came from a small picture (blurry in AppGrid): a sharper one may
 # be in the browser's cache by now, once the site has been opened (no network used)
 if ls "$HOME"/.local/share/applications/goblincakes-webapp-*.desktop >/dev/null 2>&1; then

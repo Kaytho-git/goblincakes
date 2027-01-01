@@ -15,6 +15,3 @@ Exec=tunnel --no-autoupdate --url http://127.0.0.1:8181
 
 [Service]
 Restart=on-failure
-
-[Install]
-WantedBy=default.target

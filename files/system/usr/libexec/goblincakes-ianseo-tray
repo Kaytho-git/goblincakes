@@ -2,7 +2,8 @@
 # GOBLINCAKES: an icon in the system tray while Ianseo can be reached from other devices:
 # the local network (`goblincakes-ianseo network on`) and/or the internet through a
 # Cloudflare tunnel with a password (`goblincakes-ianseo internet on`). It goes away when
-# both are switched off. Started by those commands and at every login (exits at once if off).
+# both are switched off. Started by those commands and at every login (exits at once if off) –
+# at login it also starts Ianseo itself, which otherwise starts when it is opened.
 # Menu: the addresses (click = copy), the password, open Ianseo, switch access off.
 import fcntl
 import os
@@ -64,6 +65,12 @@ except OSError:
     sys.exit(0)
 if not (network_on() or internet_on()):
     sys.exit(0)
+
+# Shared: has to be up without anyone opening it here. Started from the autostart and not by the login's
+# own services – those wait for the network and held up everything else that starts (1 Jan 2027)
+if not running():
+    subprocess.Popen([IANSEO, "start"], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 # Qt only now: at most logins Ianseo isn't shared and the icon stops above (P9, 12 Nov)
 from PySide6.QtCore import QTimer  # noqa: E402

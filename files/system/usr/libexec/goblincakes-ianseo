@@ -3,6 +3,7 @@
 #
 #   goblincakes-ianseo install   set up (from the GOBLINCAKES setup window)
 #   goblincakes-ianseo open      start if needed and open in the browser
+#   goblincakes-ianseo start     only start (the tray icon at login, when Ianseo is shared)
 #   goblincakes-ianseo backup    database backup (run every 30 minutes by a timer)
 #   goblincakes-ianseo network on|off|status
 #                                tournament mode: tablets/phones on the same network (Ianseo's
@@ -11,6 +12,8 @@
 #                                remote access: a Cloudflare tunnel (https://….trycloudflare.com)
 #                                behind a password (user ianseo), also in Config → Inställningar
 #
+# Ianseo starts when it is opened, not at login (1 Jan 2027, the user's decision): the containers wait for
+# the network, and as a part of default.target they held up Plasma's whole autostart for 3.5 s.
 # Normally only reachable from this computer: http://127.0.0.1:8180/
 # Lines starting with "@@ " are shown in the setup window.
 set -euo pipefail
@@ -30,9 +33,18 @@ caddyfile="$HOME/.config/goblincakes/ianseo-Caddyfile"
 quadlets="$HOME/.config/containers/systemd"
 
 wait_for_web() {
+    for _ in $(seq 480); do
+        curl -fsS -o /dev/null "$url" 2>/dev/null && return 0
+        sleep 0.5
+    done
+    return 1
+}
+
+# The web server answers about a second before the database does after a cold start (measured 1 Jan)
+wait_for_db() {
     for _ in $(seq 120); do
-        curl -fsS -o /dev/null "$url" && return 0
-        sleep 2
+        podman exec ianseo-db mariadb-admin ping --silent >/dev/null 2>&1 && return 0
+        sleep 0.5
     done
     return 1
 }
@@ -164,7 +176,11 @@ Uppgifter till Ianseos installationssida (samma som Ianseos egen guide):
   root-lösenord (om Ianseo frågar efter det): $MARIADB_ROOT_PASSWORD
 
 Backuper av databasen sparas var 30:e minut i $backup_dir
-(bara när något har ändrats). Starta Ianseo från AppGrid.
+medan Ianseo är igång (bara när något har ändrats).
+
+Ianseo startar när du öppnar det från AppGrid, inte när du loggar in, och är sedan
+igång tills du loggar ut. Delar du det i nätverket eller via internet startar det
+även vid inloggning.
 EOF
 
     status "Väntar på att Ianseo svarar…"
@@ -174,7 +190,10 @@ EOF
 }
 
 open_ianseo() {
-    systemctl --user is-active --quiet ianseo-web.service || start
+    if ! systemctl --user is-active --quiet ianseo-web.service; then
+        start
+        wait_for_db || true
+    fi
     wait_for_web || true
     xdg-open "$url"
 }
@@ -306,8 +325,9 @@ backup() {
 case ${1:-} in
     install) install ;;
     open) open_ianseo ;;
+    start) start ;;
     backup) backup ;;
     network) network "${2:-status}" ;;
     internet) internet "${2:-status}" ;;
-    *) echo "Usage: $0 install|open|backup|network on|off|status|internet on|off|status|url" >&2; exit 2 ;;
+    *) echo "Usage: $0 install|open|start|backup|network on|off|status|internet on|off|status|url" >&2; exit 2 ;;
 esac

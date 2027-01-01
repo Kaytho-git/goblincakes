@@ -985,7 +985,9 @@ Kontroll: `/usr/libexec/goblincakes-discord-voice`
 ## Ianseo
 Ord: ianseo, bågskytte, tävling, resultat, container
 - Ianseo körs i containrar (podman, filer i /usr/share/goblincakes/ianseo/), styrs av /usr/libexec/goblincakes-ianseo.
-  Säkerhetskopia av databasen var 30:e minut (goblincakes-ianseo-backup). Ikon i systemfältet när den nås från andra
+  Startar när man öppnar det, inte vid inloggning (sedan 1 jan 2027). Är det delat i nätverket eller via internet startar
+  ikonen i systemfältet det efter inloggningen. Att behållarna inte är igång är alltså normalt, inget fel.
+  Säkerhetskopia av databasen var 30:e minut medan det är igång (goblincakes-ianseo-backup). Ikon i systemfältet när den nås från andra
   enheter (goblincakes-ianseo-tray). Rör aldrig dess lagring (volymerna).
 - Kolla: `podman ps`, `/usr/libexec/goblincakes-ianseo network status` och `internet status`.
 

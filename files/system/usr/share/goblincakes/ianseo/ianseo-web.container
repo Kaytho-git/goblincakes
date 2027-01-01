@@ -14,6 +14,3 @@ Volume=ianseo-socket:/run/mysqld
 
 [Service]
 Restart=on-failure
-
-[Install]
-WantedBy=default.target

@@ -16,4 +16,9 @@ stages:
   - from-file: nvidia-stages.yml
 
 modules:
+  # Before the initramfs module at the end of common-modules.yml: a smaller start image, without
+  # Intel's and AMD's drivers loaded first
+  - type: script
+    scripts:
+      - nvidia-faster-boot.sh
   - from-file: common-modules.yml

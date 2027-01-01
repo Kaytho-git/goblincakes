@@ -1,8 +1,6 @@
 # Ianseo: web server + database in one pod.
 # Only reachable from this computer (127.0.0.1), not from the network.
+# No [Install] in these files: started by `goblincakes-ianseo open`, or by the tray icon at login when shared.
 [Pod]
 PodName=ianseo
 PublishPort=127.0.0.1:8180:80
-
-[Install]
-WantedBy=default.target

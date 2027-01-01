@@ -14,6 +14,3 @@ Exec=--sql-mode=NO_ENGINE_SUBSTITUTION --character-set-server=utf8mb4 --collatio
 
 [Service]
 Restart=on-failure
-
-[Install]
-WantedBy=default.target
